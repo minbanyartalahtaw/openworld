@@ -21,7 +21,7 @@ export const makeLibrary = ({ panel, state, open, tell }: Shell) => {
   }
   const choice = (id: string, now: string, text: string) => `<option value="${safe(id)}" ${id === now ? 'selected' : ''}>${safe(text)}</option>`
   const draw = () => {
-    if (!files().length) return open('files', 'Library', pic('book'), bare(pic('library'), 'No files yet', residents.length ? 'Ask an agent to write something down for you, and the file shows up here.' : 'Create an agent first, so somebody can make some.', residents.length ? button('Open the shared folder', 'plain', 'data-common') : button('Create New Agent', 'main', 'data-shape=""', 'group')))
+    if (!files().length) return open('files', 'Library', pic('book'), bare(pic('library'), 'No files yet', residents.length ? 'Ask an agent to write something down for you, and the file shows up here.' : 'Create an agent first, so somebody can make some.', residents.length ? button('Open the shared folder', 'plain', 'data-common') : button('Create New Agent', 'main', 'data-shape=""', 'agent')))
     const makers = residents.filter((r) => files().some((f) => f.place === r.id || f.by === r.id))
     // What was chosen may be gone by now.
     if (want.who !== shared && !makers.some((r) => r.id === want.who)) want.who = ''

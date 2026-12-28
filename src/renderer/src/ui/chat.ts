@@ -45,7 +45,7 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
     if (!agent && !channel) return '<li class="quiet">No messages yet.</li>'
     const empty = channel && !channel.members.length
     const text = agent?.instructions ?? (empty ? 'Nobody is in this channel yet. Add agents, and they can answer.' : channel!.about || 'Write to all of them at once.')
-    return `<li class="fresh">${agent ? face(agent) : pic('chat')}<h3>${safe((agent ?? channel)!.name)}</h3><p>${safe(text)}</p><div class="ask">${empty ? button('Add agents', 'main', `data-edit="${key}"`) : starters[agent ? 'agent' : 'channel'].map((one) => `<button class="chip" data-starter="${one}">${one}</button>`).join('')}</div></li>`
+    return `<li class="fresh">${agent ? face(agent) : pic('channel')}<h3>${safe((agent ?? channel)!.name)}</h3><p>${safe(text)}</p><div class="ask">${empty ? button('Add agents', 'main', `data-edit="${key}"`) : starters[agent ? 'agent' : 'channel'].map((one) => `<button class="chip" data-starter="${one}">${one}</button>`).join('')}</div></li>`
   }
   const bubbles = (key: string) => {
     const chat = chatOf(key)
@@ -66,7 +66,7 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
     const cut = t.stopped ? `<em>${t.text ? 'Stopped here' : 'Stopped before it answered'}</em>` : ''
     const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}`
     if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}" ${when}>${text}</li>`
-    return `<li class="msg${more ? ' more' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('group')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
+    return `<li class="msg${more ? ' more' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('channel')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
   }
 
   const askCards = (agent: Resident, live: Live) => {

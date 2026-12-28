@@ -27,9 +27,9 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
   const list = () => {
     const full = residents.length >= limit
     word = ''
-    const create = button('Create New Agent', 'main', `data-shape="" ${full ? 'disabled' : ''}`, 'group')
-    if (!residents.length) return open('agents', 'Agents', pic('group'), bare(pic('group'), 'No agents yet', 'An agent is a helper with a name, instructions and its own house in your town.', create))
-    open('agents', 'Agents', pic('group'), `<input class="field" id="search" aria-label="Search agents" placeholder="Search agents"><ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask foot">${create}</div>`)
+    const create = button('Create New Agent', 'main', `data-shape="" ${full ? 'disabled' : ''}`, 'agent')
+    if (!residents.length) return open('agents', 'Agents', pic('agent'), bare(pic('agent'), 'No agents yet', 'An agent is a helper with a name, instructions and its own house in your town.', create))
+    open('agents', 'Agents', pic('agent'), `<input class="field" id="search" aria-label="Search agents" placeholder="Search agents"><ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask foot">${create}</div>`)
   }
   const looks = (r: Look) => `<h3>Look</h3><div class="hats">${hats.map(([kind, text]) => `<button aria-label="${text}" aria-pressed="${kind === r.kind}" data-hat="${kind}">${face({ ...r, kind })}</button>`).join('')}</div>
       <h3>Color</h3>${toneButtons(tones, r.color, 'paint')}`

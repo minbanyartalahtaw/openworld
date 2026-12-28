@@ -31,7 +31,7 @@ const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
     <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
     <div class="plate" id="welcome" hidden></div>
-    <div class="dock">${[[['agents', 'group', 'Agents'], ['channels', 'chat', 'Channels'], ['library', 'book', 'Library'], ['layout', 'layout', 'Layout']], [['me', 'player', 'Find me'], ['whole', 'tree', 'Whole town']]].map((set) => `<div class="tiles">${set.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div>`).join('')}</div>
+    <div class="dock">${[[['agents', 'agent', 'Agents'], ['channels', 'channel', 'Channels'], ['library', 'book', 'Library'], ['layout', 'layout', 'Layout']], [['me', 'player', 'Find me'], ['whole', 'tree', 'Whole town']]].map((set) => `<div class="tiles">${set.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
     <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
     <button class="btn plain x" id="help" data-open="help" aria-label="How to move around" title="How to move around"><span>?</span></button>
@@ -77,7 +77,7 @@ export const startUi = (game: Game) => {
     if (ref === 'mine') return { icon: pic('house'), name: 'My house' }
     if (ref === 'library') return { icon: pic('library'), name: 'Library' }
     const c = channels.find((o) => o.id === ref)
-    if (c) return { icon: pic('chat'), name: safe(c.name) }
+    if (c) return { icon: pic('channel'), name: safe(c.name) }
     const owner = ownerAt(Number(ref.slice(1)))!
     return { icon: face(owner), name: safe(owner.name) }
   })

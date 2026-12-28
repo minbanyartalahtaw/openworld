@@ -1,4 +1,4 @@
-import { type Sculpt, type V2, blob, box, chip, cut, drum, poly, starShape } from '../shapes'
+import { type Sculpt, type V2, blob, box, chip, cut, drum, poly, starShape, tube } from '../shapes'
 import type { Emblem, StylePack } from '../types'
 import { library } from './buildings'
 import { decor } from './decor'
@@ -27,6 +27,24 @@ const emblems: Emblem[] = ['chat', 'group', 'book', 'star', 'gear', 'house', 'al
 
 export const icons: StylePack['icons'] = {
   ...Object.fromEntries(emblems.map((name) => [name, (s: Sculpt) => s.within({ r: [name === 'book' ? 0.75 : 0, 0, 0] }, () => drawEmblem(s, name))])),
+  agent: (s) => {
+    for (const k of [-1, 1]) s.add('metal', '#ffc928', drum(0.34, 0.34, 0.3, 24, 0.08), { p: [k * 0.82, 0.78, 0], r: [0, 0, k * -Math.PI / 2] })
+    s.add('metal', '#ffc928', drum(0.09, 0.12, 0.42, 14), { p: [0, 1.5, 0] })
+    s.add('skin', '#f0503f', blob(0.4, 0.4, 0.4), { p: [0, 2.02, 0] })
+    s.add('plaster', '#2f9df4', box(1.8, 1.6, 1.2, 0.42))
+    s.add('plaster', '#fffdf6', box(1.46, 1.06, 0.2, 0.09), { p: [0, 0.25, 0.54] })
+    for (const k of [-1, 1]) s.add('skin', '#33241c', blob(0.27, 0.4, 0.14), { p: [k * 0.34, 0.9, 0.74] })
+    s.add('skin', '#33241c', tube([[-0.24, 0.55, 0.75], [0, 0.44, 0.76], [0.24, 0.55, 0.75]], 0.055, 0.055, 12, 10))
+  },
+  channel: (s) => {
+    s.add('plaster', '#8a5cf0', chip(2, 2, 0.44, 0.2))
+    s.within({ p: [0, 0, 0.27], r: [0, 0, -0.1] }, () => {
+      for (const k of [-1, 1]) {
+        s.add('plaster', '#fffdf6', chip(0.27, 1.4, 0.24, 0.1), { p: [k * 0.27, 0, 0] })
+        s.add('plaster', '#fffdf6', chip(1.4, 0.27, 0.24, 0.1), { p: [0, k * 0.27, 0] })
+      }
+    })
+  },
   tree: (s) => tree(s),
   brush: (s) => s.within({ r: [0, 0, -0.75], s: [2, 1.15, 2] }, () => drawTool(s, 'brush', '#f0503f')),
   hammer: (s) => s.within({ r: [0, 0, -0.6], s: [1.35, 1, 1.35] }, () => drawTool(s, 'hammer', '#2f9df4')),
