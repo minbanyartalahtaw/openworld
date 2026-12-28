@@ -28,11 +28,24 @@ const jobs: Partial<Record<AgentStatus, Job>> = { queued: 'wait', thinking: 'wor
 /** What an agent does with its memories and skills shows for a moment at the thing in its house. */
 const glows: Partial<Record<Doing, string>> = { recall: 'memory', remember: 'memory', change: 'memory', forget: 'memory', skill: 'skills', learn: 'skills' }
 
+const dock = [
+  [
+    ['agents', 'agent', 'Agents', 'Your AI helpers. Talk with one or create a new one.'],
+    ['channels', 'channel', 'Channels', 'Team chats where several agents work together.'],
+    ['library', 'book', 'Library', 'All the files your agents made.'],
+    ['layout', 'layout', 'Layout', 'Change your town. Move houses, roads and trees.']
+  ],
+  [
+    ['me', 'player', 'Find me', 'Bring the view back to you.'],
+    ['whole', 'tree', 'Whole town', 'See the whole town at once.']
+  ]
+]
+
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
     <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
     <div class="plate" id="welcome" hidden></div>
-    <div class="dock">${[[['agents', 'agent', 'Agents'], ['channels', 'channel', 'Channels'], ['library', 'book', 'Library'], ['layout', 'layout', 'Layout']], [['me', 'player', 'Find me'], ['whole', 'tree', 'Whole town']]].map((set) => `<div class="tiles">${set.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div>`).join('')}</div>
+    <div class="dock">${dock.map((set) => `<div class="tiles">${set.map(([a, i, t, about]) => `<button class="tile" data-open="${a}" aria-label="${t}" aria-describedby="tip-${a}">${pic(i)}<span>${t}</span><small class="tip" id="tip-${a}" role="tooltip">${about}</small></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
     <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
     <button class="btn plain x" id="help" data-open="help" aria-label="How to move around" title="How to move around"><span>?</span></button>
