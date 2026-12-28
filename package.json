@@ -19,14 +19,15 @@
     "dist:mac": "npm run build && electron-builder --mac"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@fontsource-variable/rubik": "^6.0.0",
+    "@fontsource/lilita-one": "^6.0.0",
     "@types/node": "^24.19.5",
     "@types/three": "^0.188.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "three": "^0.188.0",
     "typescript": "~6.0.3",
