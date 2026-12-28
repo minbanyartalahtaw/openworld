@@ -30,7 +30,7 @@ const start = (plays: Record<string, Play>, { atOnce = 3, budget = 1, usd = 0 } 
       fake.sessions.add(name)
       yield { type: 'session', id: name }
     }
-    const tell = async (to: string, text = `Please help, ${to}`) => (await turn.tools[0].call({ to, text })).text
+    const tell = async (to: string, text = `Please help, ${to}`) => (await turn.tools.find((one) => one.name === 'message_agent')!.call({ to, text })).text
     const text = await plays[name](turn, tell, n)
     if (usd) yield { type: 'cost', usd, total: turn.spent + usd, read: 100, cached: 0, written: 10 }
     if (text) yield { type: 'text', text }

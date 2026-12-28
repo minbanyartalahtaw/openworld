@@ -1,4 +1,4 @@
-import type { Doing, Fill, ModelChoice, Trouble } from '../../shared/agent-events'
+import type { FileDoing, Fill, ModelChoice, Trouble } from '../../shared/agent-events'
 
 /**
  * The line between the town and the AI services. Claude, Codex, Hermes, Pi or a local model each get
@@ -6,7 +6,7 @@ import type { Doing, Fill, ModelChoice, Trouble } from '../../shared/agent-event
  */
 
 /** Something an agent wants to do with a file or folder. */
-export interface Act { kind: Exclude<Doing, 'message'>; path: string; pattern?: string }
+export interface Act { kind: FileDoing; path: string; pattern?: string }
 
 /** The answer to an `Act`. `file` is the real, checked path: a provider must use it instead of what the model wrote. */
 export type Verdict = { go: 'yes' | 'ask'; file: string } | { go: 'no'; why: string }
@@ -24,7 +24,7 @@ export interface Tool {
 
 /** One answer to one or more messages. */
 export interface Turn {
-  /** The only folder the agent works in. */
+  /** The folder the agent works in. Paths without a beginning start here. */
   folder: string
   /** Who the agent is and how it lives here. */
   system: string
@@ -37,7 +37,7 @@ export interface Turn {
   keep: boolean
   /** What the service counted for `session` until now, in dollars. */
   spent: number
-  /** Whether the agent may use the files in its folder. */
+  /** Whether the agent may use files, as far as `check` allows. */
   files: boolean
   tools: Tool[]
   /** The most this turn may cost, in dollars, as far as the service can tell. */

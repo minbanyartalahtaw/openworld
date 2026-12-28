@@ -1,12 +1,14 @@
 import { expect, test } from 'vitest'
 import type { Message } from '../../shared/town'
-import { askedPrompt, chatPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt, talk } from './prompt'
+import { type Self, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt, talk } from './prompt'
 
 const says = (id: number, who: string, text: string): Message => ({ id, who, name: who, text, at: 0, stopped: false, to: null, use: null })
 const chat = [says(1, 'player', 'Hello'), says(2, 'a', 'Hi there'), says(3, 'player', 'Plant roses'), says(4, 'player', 'Red ones')]
 
+const ann: Self = { name: 'Ann', instructions: 'Help.', app: 'Open World', today: 'Monday', others: [], inChannel: false, memories: [], skills: [], shared: '/data/shared', forOther: false, saves: true }
+
 test('the system prompt has the name, the place, the day and the instructions', () => {
-  const text = systemPrompt({ name: 'Ann', instructions: 'Always answer in rhymes.', app: 'Open World', today: 'Monday', others: [], inChannel: false })
+  const text = systemPrompt({ ...ann, instructions: 'Always answer in rhymes.' })
   for (const part of ['You are Ann', 'Open World', 'Today is Monday', 'Always answer in rhymes.']) expect(text).toContain(part)
   expect(text.endsWith('Always answer in rhymes.')).toBe(true)
 })
@@ -43,7 +45,7 @@ test('after Stop the agent hears how far its answer got, once', () => {
 })
 
 test('the other agents are listed, and only by name when there are many', () => {
-  const self = { name: 'Ann', instructions: 'Help.', app: 'Open World', today: 'Monday', inChannel: false }
+  const self = ann
   const people = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Bo ${i}`, about: 'Draws logos' }))
   expect(systemPrompt({ ...self, others: [] })).not.toContain('message_agent')
   expect(systemPrompt({ ...self, others: people(2) })).toContain('- Bo 0: Draws logos\n- Bo 1: Draws logos')
@@ -71,4 +73,20 @@ test('an agent that is asked sees the question, and in a channel what was said t
   const member = askedPrompt('Ann', 'Draw a fox', room)
   for (const part of ['member of the channel "Garden", led by Ann', 'They like red.', 'Ann to Bo: Draw it', 'Draw a fox']) expect(member).toContain(part)
   expect(leadPrompt({ ...room, leads: true }, 'Plant it')).toMatch(/You lead the channel "Garden"[^]*Plant it$/)
+})
+
+test('the prompt has the rules, then the instructions, the essential memories and the names of skills', () => {
+  const text = systemPrompt({ ...ann, memories: [{ id: 'm1', text: 'Likes short answers', essential: true }], skills: [{ name: 'Letters', about: 'How to write letters' }] })
+  const at = ['How your memory works', 'Help.', '[m1] Likes short answers', '- Letters: How to write letters'].map((part) => text.indexOf(part))
+  expect(at.every((n) => n > 0)).toBe(true)
+  expect(at).toEqual([...at].sort((a, b) => a - b))
+  expect(text).toContain('/data/shared')
+  expect(systemPrompt({ ...ann, saves: false })).toContain('switched off saving')
+  // Work for another agent changes nothing about this one, so it does not need the rules.
+  expect(systemPrompt({ ...ann, forOther: true })).not.toContain('How your memory works')
+})
+
+test('a running conversation hears which memories are gone', () => {
+  expect(forgotPrompt([])).toBe('')
+  expect(forgotPrompt(['Likes tea'])).toContain('- Likes tea')
 })

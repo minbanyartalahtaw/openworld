@@ -2,16 +2,17 @@ import { randomUUID } from 'node:crypto'
 import { type AgentEvent, type ChainView, type Doing, type Fill, type Live, follow } from '../../shared/agent-events'
 import type { IpcEvent, IpcEvents } from '../../shared/ipc'
 import { type Message, type Thread, limits, pairOf } from '../../shared/town'
-import type { Store } from '../store'
+import { type Store, shared } from '../store'
+import { newTalk, talkVersion } from '../store/checks'
 import { Chain, type Job, type Why, limitNote, refusal } from './chains'
 import { leadOf, room } from './channels'
-import { judge, shortPath } from './permissions'
-import { againPrompt, askedPrompt, chatPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt } from './prompt'
-import { type Act, type AgentProvider, ProviderTrouble, type Step } from './provider'
+import { type Reach, type Spot, judge, spotOf } from './permissions'
+import { againPrompt, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt } from './prompt'
+import { type Act, type AgentProvider, ProviderTrouble, type Step, type Tool } from './provider'
 import type { Providers } from './providers'
 import { Slots } from './slots'
 import { Summaries } from './summary'
-import { messageTool } from './tools'
+import { messageTool, ownTools } from './tools'
 
 /** How often the model may be called for one answer, so an agent never runs forever. */
 export const maxSteps = 40
@@ -38,6 +39,10 @@ interface Run {
   fill: Fill | null
   used: { provider: string; model: string }
   from: number
+  /** The agent read a file, or words of other agents, in this turn. */
+  mixed: boolean
+  /** Forgotten memories that it hears about in this turn. */
+  forgot: string[]
   /** True while it takes one of the places for working agents. */
   placed: boolean
   asks: number
@@ -124,7 +129,7 @@ export class Runner {
     const chat = { kind: 'agent', id: agent } as const
     const { name, talk } = store.agents.brief(agent)
     const last = store.messagesSince(chat, 0, 1).at(-1)?.id ?? 0
-    store.agents.keepTalk(agent, { session: null, heard: last, since: last, cost: 0, fill: null })
+    store.agents.keepTalk(agent, { ...newTalk(), heard: last, since: last })
     this.failed.delete(agent)
     this.tell(agent, { type: 'status', status: 'idle' })
     if (last) this.note(chat, `${name} has forgotten everything above this line.`)
@@ -220,7 +225,7 @@ export class Runner {
     this.queues.set(agent, queue.filter((one) => one !== job))
     const run: Run = {
       job, stop: new AbortController(), text: '', unsent: '', timer: null, session: null, last: 0, cost: null, fill: null,
-      used: { provider: '', model: '' }, from: Date.now(), placed: false, asks: 0, closed: false, over: Promise.resolve()
+      used: { provider: '', model: '' }, from: Date.now(), mixed: false, forgot: [], placed: false, asks: 0, closed: false, over: Promise.resolve()
     }
     this.runs.set(agent, run)
     run.over = this.work(run)
@@ -394,7 +399,7 @@ export class Runner {
     const { name, asksFirst } = store.agents.brief(agent)
     this.tell(agent, { type: 'tool_use', name: 'message', label: this.nameOf(to) })
     this.tell(agent, { type: 'status', status: 'tool' })
-    if (asksFirst && !await this.ask(run, 'message', this.nameOf(to), text)) return no('Not sent: the user said no. Do not try it again; finish without it.')
+    if (asksFirst && !await this.ask(run, 'message', this.nameOf(to), { text })) return no('Not sent: the user said no. Do not try it again; finish without it.')
     // Things may have changed while the question was open.
     const now = refused()
     if (now) return no(now)
@@ -453,11 +458,12 @@ export class Runner {
     const answers = replies.length || missing.length ? repliesPrompt(replies, missing) : null
     if (isChat(job)) {
       const { talk } = store.agents.brief(agent)
-      const session = talk.session?.provider === provider.id && await provider.has(talk.session.id, folder) ? talk.session.id : null
+      const session = talk.session?.provider === provider.id && talk.version === talkVersion && await provider.has(talk.session.id, folder) ? talk.session.id : null
       const messages = store.messagesSince(root, session ? talk.heard : talk.since, lookBack)
       const asked = chatPrompt(messages, talk.heard, !session, answers) ?? (goOn && session ? { text: goOnPrompt(messages, talk.heard), last: talk.heard } : null)
       run.last = asked?.last ?? 0
-      return asked && { text: asked.text, session, spent: session ? talk.cost : 0 }
+      run.forgot = talk.forgot
+      return asked && { text: forgotPrompt(talk.forgot) + asked.text, session, spent: session ? talk.cost : 0 }
     }
     const around = root.kind === 'channel' ? room(store, root.id, agent, job.asked) : null
     job.brief ||= job.parent ? askedPrompt(this.nameOf(job.parent.agent), job.request, around) : leadPrompt(around!, job.request)
@@ -477,7 +483,7 @@ export class Runner {
     chain.start()
     job.began = true
     try {
-      const { name, instructions, mind } = store.agents.brief(agent)
+      const { name, instructions, mind, saves } = store.agents.brief(agent)
       const settings = store.settings.load()
       const model = mind.model ?? settings.model
       const provider = providers.get(model.provider)
@@ -488,24 +494,31 @@ export class Runner {
       Object.assign(job, { goOn: false, replies: [], missing: [] })
       if (!asked) return this.tell(agent, { type: 'status', status: 'idle' })
       const others = this.others(job)
+      run.mixed = !isChat(job) || been > 0 || read.replies.length > 0
+      const reach = (): Reach => ({
+        own: folder, shared: store.shared,
+        skills: store.listSkills(agent).filter((one) => one.on).map(({ place, id }) => ({ id, folder: store.skills(place).folder(id) }))
+      })
       const steps = provider.run({
         folder, prompt: asked.text, model: model.id, session: asked.session, spent: asked.spent, keep: isChat(job), files: true,
         budget: Math.max(0.01, chain.budget - chain.spent), steps: maxSteps, key: await providers.key(provider.id), signal,
         system: systemPrompt({
-          name, instructions, app: this.app, others, inChannel: chain.root.kind === 'channel',
+          name, instructions, app: this.app, others, inChannel: chain.root.kind === 'channel', saves, forOther: job.parent !== null, shared: store.shared,
+          memories: store.agents.memory(agent).essential(), skills: store.listSkills(agent).filter((one) => one.on),
           today: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         }),
-        tools: others.length ? [messageTool((to, text) => this.hand(run, to, text))] : [],
+        tools: [...(others.length ? [messageTool((to, text) => this.hand(run, to, text))] : []), ...this.ownTools(run, reach)],
         thinking: await providers.thinking(model, mind.thinking ?? settings.thinking),
-        check: (act) => judge(folder, act, (path) => store.works.isYours(agent, folder, path)),
-        ask: (act) => this.ask(run, act.kind, this.label(folder, act)),
+        check: (act) => judge(reach(), act, (spot) => store.works.isYours(this.ownerOf(agent, spot), spot.root, spot.path)),
+        ask: (act) => this.ask(run, act.kind, this.label(reach(), act)),
         started: (act) => {
-          this.tell(agent, { type: 'tool_use', name: act.kind, label: this.label(folder, act) })
+          if (act.kind === 'read' || act.kind === 'search') run.mixed = true
+          this.tell(agent, { type: 'tool_use', name: act.kind, label: this.label(reach(), act) })
           this.tell(agent, { type: 'status', status: 'tool' })
-          this.claim(run, folder, act)
+          this.claim(run, reach(), act)
         },
         done: (act, ok) => {
-          this.settle(run, folder, act, ok)
+          this.settle(run, reach(), act, ok)
           this.tell(agent, { type: 'status', status: 'thinking' })
         }
       })
@@ -583,7 +596,10 @@ export class Runner {
     run.text = ''
     if (isChat(job)) {
       const { talk } = store.agents.brief(agent)
-      if (session) store.agents.keepTalk(agent, { ...talk, session, heard: Math.max(last, talk.heard), cost: run.cost?.total ?? talk.cost, fill: run.fill ?? talk.fill })
+      if (session) store.agents.keepTalk(agent, {
+        ...talk, session, heard: Math.max(last, talk.heard), cost: run.cost?.total ?? talk.cost, fill: run.fill ?? talk.fill,
+        version: talkVersion, forgot: talk.forgot.filter((one) => !run.forgot.includes(one))
+      })
       if (run.fill) this.emit('chat:filled', { id: agent, fill: run.fill })
     }
     job.answer = text
@@ -632,13 +648,13 @@ export class Runner {
   }
 
   /** Asks the user and waits. Meanwhile somebody else may work, and the chain's clock stands still. */
-  private async ask(run: Run, name: Doing, label: string, text?: string): Promise<boolean> {
+  private async ask(run: Run, name: Doing, label: string, more: { text?: string; why?: string } = {}): Promise<boolean> {
     const { job: { agent, chain }, stop: { signal } } = run
     if (signal.aborted) return false
     const request = randomUUID()
     if (run.asks++ === 0) this.exit(run)
     chain.hold()
-    this.tell(agent, { type: 'permission_request', request, name, label, ...(text !== undefined && { text }) })
+    this.tell(agent, { type: 'permission_request', request, name, label, ...more })
     this.tell(agent, { type: 'status', status: 'needs_user' })
     const yes = await new Promise<boolean>((resolve) => {
       this.asks.set(request, resolve)
@@ -654,21 +670,67 @@ export class Runner {
     return yes
   }
 
-  private label(folder: string, act: Act): string {
-    const verdict = judge(folder, act, () => false)
-    const path = verdict.go === 'no' ? '' : shortPath(folder, verdict.file)
-    return act.kind === 'search' || act.kind === 'list' ? path : path || act.path
+  /** What a run lets the agent do about itself: its memories, its rules, its skills and the Library. */
+  private ownTools(run: Run, reach: () => Reach): Tool[] {
+    const { job } = run
+    const { agent } = job
+    const { store } = this
+    const tools = ownTools({
+      store, agent, name: this.nameOf(agent), forOther: job.parent !== null,
+      mixed: () => run.mixed,
+      stopped: () => run.closed || run.stop.signal.aborted || job.over || !store.agents.has(agent),
+      doing: (name, label) => {
+        this.tell(agent, { type: 'tool_use', name, label })
+        this.tell(agent, { type: 'status', status: 'tool' })
+      },
+      ask: (name, label, text, why) => this.ask(run, name, label, { text, ...(why && { why }) }),
+      note: (text) => this.note(job.where, text),
+      log: (kind) => store.records.add({ agent, kind, chain: job.chain.id }),
+      changed: (what) => {
+        if (what === 'memory') this.emit('memory:changed', { agent })
+        else if (what === 'skills') this.emit('skills:changed', { owner: agent })
+        else if (what === 'library') this.emit('library:changed', undefined)
+        else this.emit('agent:instructions', { id: agent, instructions: store.agents.brief(agent).instructions })
+      },
+      file: (path) => {
+        const spot = spotOf(reach(), path)
+        return spot && spot.place !== 'skill' ? { place: this.ownerOf(agent, spot), path: spot.path } : null
+      }
+    })
+    return tools.map((tool) => ({
+      ...tool,
+      call: async (input) => {
+        try {
+          return await tool.call(input)
+        } catch (error) {
+          console.error('A tool failed', agent, tool.name, error instanceof Error ? error.name : '')
+          return { ok: false, text: 'That did not work, and nothing was changed.' }
+        } finally {
+          if (!run.closed && !run.stop.signal.aborted) this.tell(agent, { type: 'status', status: 'thinking' })
+        }
+      }
+    }))
   }
 
-  /** Files the agent is making right now, so they count as its own when they are there. */
-  private making = new Set<string>()
-  private claim({ job: { agent } }: Run, folder: string, act: Act): void {
-    if (act.kind !== 'write' && act.kind !== 'edit') return
-    const path = this.label(folder, act)
-    if (this.store.works.knows(agent, path) || !this.store.works.isYours(agent, folder, path)) this.making.add(`${agent}/${path}`)
+  /** Files in the shared folder belong to all agents together. */
+  private ownerOf = (agent: string, { place }: Spot): string => (place === 'shared' ? shared : agent)
+  private label(reach: Reach, act: Act): string {
+    const label = spotOf(reach, act.path)?.label ?? ''
+    return act.kind === 'search' || act.kind === 'list' ? label : label || act.path
   }
-  private settle({ job: { agent }, closed }: Run, folder: string, act: Act, ok: boolean): void {
-    const path = this.label(folder, act)
-    if (this.making.delete(`${agent}/${path}`) && ok && !closed) this.store.works.keep(agent, folder, path)
+
+  /** Files an agent is making right now, so they count as its own when they are there. */
+  private making = new Set<string>()
+  private claim({ job: { agent } }: Run, reach: Reach, act: Act): void {
+    const spot = act.kind === 'write' || act.kind === 'edit' ? spotOf(reach, act.path) : null
+    if (!spot) return
+    const owner = this.ownerOf(agent, spot)
+    if (this.store.works.knows(owner, spot.path) || !this.store.works.isYours(owner, spot.root, spot.path)) this.making.add(`${agent} ${owner}/${spot.path}`)
+  }
+  private settle({ job: { agent }, closed }: Run, reach: Reach, act: Act, ok: boolean): void {
+    const spot = spotOf(reach, act.path)
+    if (!spot) return
+    const owner = this.ownerOf(agent, spot)
+    if (this.making.delete(`${agent} ${owner}/${spot.path}`) && ok && !closed) this.store.works.keep(owner, spot.root, spot.path, agent)
   }
 }

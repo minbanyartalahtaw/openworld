@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { inside, judge } from './permissions'
+import { type Reach, inside, judge, spotOf } from './permissions'
 
 let base: string
 let root: string
@@ -16,6 +16,12 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(base, { recursive: true }))
 const mine = () => false
+/** An agent with its own folder, the shared one, and one skill. */
+const reach = (): Reach => {
+  for (const folder of ['shared', 'skill']) mkdirSync(join(base, folder), { recursive: true })
+  writeFileSync(join(base, 'skill', 'more.md'), 'steps')
+  return { own: root, shared: join(base, 'shared'), skills: [{ id: 'letters', folder: join(base, 'skill') }] }
+}
 
 test('paths inside the folder are fine, also when they do not exist yet', () => {
   expect(inside(root, 'notes.txt')).toBe(join(root, 'notes.txt'))
@@ -47,16 +53,40 @@ test('a folder that is itself behind a link still works', () => {
 })
 
 test('search patterns cannot climb out', () => {
-  const look = (pattern: string) => judge(root, { kind: 'list', path: '.', pattern }, mine).go
+  const look = (pattern: string) => judge(reach(), { kind: 'list', path: '.', pattern }, mine).go
   for (const good of ['**/*.txt', '*.{ts,js}', 'plans/**', '.hidden/*']) expect(look(good), good).toBe('yes')
   for (const bad of ['../*', '/etc/*', '**/../../*', '{..,plans}/*', '{.,a}{.,b}/*', '~/*', 'C:\\Users\\*', '\\\\server\\*']) expect(look(bad), bad).toBe('no')
 })
 
 test('only changes to files that are yours need a question', () => {
-  const yours = (path: string) => path === 'notes.txt'
-  expect(judge(root, { kind: 'read', path: 'notes.txt' }, yours).go).toBe('yes')
-  expect(judge(root, { kind: 'write', path: 'notes.txt' }, yours).go).toBe('ask')
-  expect(judge(root, { kind: 'edit', path: './plans/../notes.txt' }, yours).go).toBe('ask')
-  expect(judge(root, { kind: 'write', path: 'plans/new.txt' }, yours).go).toBe('yes')
-  expect(judge(root, { kind: 'write', path: '../secret.txt' }, () => true).go).toBe('no')
+  const yours = ({ path }: { path: string }) => path === 'notes.txt'
+  expect(judge(reach(), { kind: 'read', path: 'notes.txt' }, yours).go).toBe('yes')
+  expect(judge(reach(), { kind: 'write', path: 'notes.txt' }, yours).go).toBe('ask')
+  expect(judge(reach(), { kind: 'edit', path: './plans/../notes.txt' }, yours).go).toBe('ask')
+  expect(judge(reach(), { kind: 'write', path: 'plans/new.txt' }, yours).go).toBe('yes')
+  expect(judge(reach(), { kind: 'write', path: '../secret.txt' }, () => true).go).toBe('no')
+})
+
+test('the shared folder is open to everybody, and the folder of a skill only to read', () => {
+  const all = reach()
+  const [common, skill] = [join(base, 'shared', 'plan.txt'), join(base, 'skill', 'more.md')]
+  expect(judge(all, { kind: 'write', path: common }, mine)).toEqual({ go: 'yes', file: common })
+  expect(judge(all, { kind: 'edit', path: common }, () => true).go).toBe('ask')
+  expect(judge(all, { kind: 'read', path: skill }, mine)).toEqual({ go: 'yes', file: skill })
+  for (const kind of ['write', 'edit'] as const) expect(judge(all, { kind, path: skill }, mine).go).toBe('no')
+  expect(spotOf(all, common)).toMatchObject({ place: 'shared', path: 'plan.txt', label: 'shared/plan.txt' })
+  expect(spotOf(all, 'notes.txt')).toMatchObject({ place: 'own', path: 'notes.txt', label: 'notes.txt' })
+  expect(spotOf(all, skill)?.label).toBe('skills/letters/more.md')
+})
+
+test('neither the shared folder nor a skill leads anywhere else', () => {
+  const all = reach()
+  symlinkSync(base, join(base, 'shared', 'out'))
+  symlinkSync(join(base, 'secret.txt'), join(base, 'skill', 'out.txt'))
+  mkdirSync(join(base, 'shared-not'))
+  for (const path of [join(base, 'shared', '..', 'secret.txt'), join(base, 'shared', 'out', 'secret.txt'), join(base, 'skill', 'out.txt'), join(base, 'shared-not', 'x'), join(base, 'workspace-other', 'x'), '../shared-not/x']) {
+    expect(judge(all, { kind: 'read', path }, mine).go, path).toBe('no')
+  }
+  // A skill that is off is not in reach.
+  expect(judge({ ...all, skills: [] }, { kind: 'read', path: join(base, 'skill', 'more.md') }, mine).go).toBe('no')
 })

@@ -17,7 +17,7 @@ export function rehearsal(): AgentProvider {
       yield { type: 'session', id }
     }
     await pause(seconds(1, 3), undefined, { signal: turn.signal })
-    const [tool] = turn.tools
+    const tool = turn.tools.find((one) => one.name === 'message_agent')
     const answers = [...turn.prompt.matchAll(/<reply from="([^"]+)"/g)].map((found) => found[1])
     // Only what it is told now counts, not what was said before in a channel.
     const now = /<request[^]*<\/request>/.exec(turn.prompt)?.[0] ?? turn.prompt.split('\n\n').at(-1)!
