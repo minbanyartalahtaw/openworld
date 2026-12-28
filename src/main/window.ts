@@ -68,6 +68,13 @@ export function announce<E extends IpcEvent>(event: E, payload: IpcEvents[E]): v
   for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) tell(window, event, payload)
 }
 
+let scale = 1
+
+export function scaleText(next: number): void {
+  scale = next
+  for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.setZoomFactor(scale)
+}
+
 export function createMainWindow(): BrowserWindow {
   const state = loadState()
   const window = new BrowserWindow({
@@ -94,6 +101,7 @@ export function createMainWindow(): BrowserWindow {
     if (state?.maximized) window.maximize()
     window.show()
   })
+  window.webContents.on('dom-ready', () => window.webContents.setZoomFactor(scale))
   closeAfterSaving(window)
 
   const loading = devServerUrl ? window.loadURL(devServerUrl) : window.loadFile(pageFile)

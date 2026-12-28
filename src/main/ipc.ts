@@ -8,7 +8,8 @@ import { secret } from './agents/private'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
 import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, folderName, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole } from './store/checks'
-import { appUrl, finishClosing } from './window'
+import { appUrl, finishClosing, scaleText } from './window'
+import { textSizes } from '../shared/agent-events'
 import { limits } from '../shared/town'
 
 function fromOurPage({ senderFrame }: IpcMainInvokeEvent): boolean {
@@ -61,6 +62,7 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
     chrome: process.versions.chrome,
     dataRoot: dataRoot()
   }))
+  handle('app:openFolder', noPayload, () => openPath(dataRoot()))
   handle('app:problems', noPayload, () => store.problems())
   handle('app:readyToClose', noPayload, finishClosing)
 
@@ -168,6 +170,7 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   handle('settings:save', settings, (next) => {
     store.settings.save(next)
     runner.resize(next.atOnce)
+    scaleText(textSizes[next.text])
   })
   handle('providers:list', noPayload, () => providers.list())
   handle('providers:key', shape({ provider: providerId, key: maybe(apiKey) }), ({ provider, key }) => providers.setKey(provider, key))

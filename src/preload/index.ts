@@ -10,7 +10,7 @@ const send = <C extends IpcChannel>(channel: C) => (request: IpcRequest<C>): Pro
 const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk', 'agent:instructions', 'memory:changed', 'skills:changed', 'library:changed']
 
 const api: OpenWorldApi = {
-  app: { info: ask('app:info'), problems: ask('app:problems'), readyToClose: ask('app:readyToClose') },
+  app: { info: ask('app:info'), openFolder: ask('app:openFolder'), problems: ask('app:problems'), readyToClose: ask('app:readyToClose') },
   town: { load: ask('town:load'), save: send('town:save'), setAside: ask('town:setAside'), import: send('town:import') },
   agents: {
     list: ask('agents:list'),

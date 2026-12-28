@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { textSizes } from '../shared/agent-events'
 import { ClaudeProvider } from './agents/claude'
 import type { AgentProvider } from './agents/provider'
 import { Providers } from './agents/providers'
@@ -8,7 +9,7 @@ import { keyLock } from './key-lock'
 import { dataRoot } from './paths'
 import { applySecurity } from './security'
 import { openStore } from './store'
-import { announce, createMainWindow } from './window'
+import { announce, createMainWindow, scaleText } from './window'
 
 function focusWindow(): void {
   const window = BrowserWindow.getAllWindows()[0]
@@ -46,6 +47,7 @@ async function start(): Promise<void> {
   })
   registerIpc(store, runner, providers)
   store.library.onChange = () => announce('library:changed', undefined)
+  scaleText(textSizes[store.settings.load().text])
   createMainWindow()
   // Reading every folder takes a moment, so the window does not wait for it.
   setImmediate(() => store.library.start())

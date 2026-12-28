@@ -18,6 +18,7 @@ export interface SkillRef { place: Owner; id: string }
 /** Every channel the renderer can call, declared once: name -> request and response. */
 export interface IpcContract {
   'app:info': { req: void; res: AppInfo }
+  'app:openFolder': { req: void; res: void }
   /** Plain sentences about files that could not be read at the start. */
   'app:problems': { req: void; res: string[] }
   /** The renderer's answer to the `app:closing` event, after its last save. */
@@ -147,7 +148,7 @@ type Call<C extends IpcChannel> = IpcRequest<C> extends void
 
 /** What the preload puts on `window.openworld`. */
 export interface OpenWorldApi {
-  app: { info: Call<'app:info'>; problems: Call<'app:problems'>; readyToClose: Call<'app:readyToClose'> }
+  app: { info: Call<'app:info'>; openFolder: Call<'app:openFolder'>; problems: Call<'app:problems'>; readyToClose: Call<'app:readyToClose'> }
   town: { load: Call<'town:load'>; save: Call<'town:save'>; setAside: Call<'town:setAside'>; import: Call<'town:import'> }
   agents: {
     list: Call<'agents:list'>
