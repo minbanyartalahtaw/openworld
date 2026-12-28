@@ -41,7 +41,7 @@ Agents physically walk to each other when they talk.
 |---|---|---|
 | 1 | `docs/phases/phase-1-skeleton.md` — Electron skeleton, window, packaging | done |
 | 2 | `docs/phases/phase-2-town.md` — move the prototype town into the app | done |
-| 3 | `docs/phases/phase-3-local-data.md` — agents, channels, notes saved on disk | not started |
+| 3 | `docs/phases/phase-3-local-data.md` — agents, channels, notes saved on disk | done |
 | 4 | `docs/phases/phase-4-chat.md` — real answers from Claude | not started |
 | 5 | `docs/phases/phase-5-agents-together.md` — agent-to-agent messages, channels, walking | not started |
 | 6 | `docs/phases/phase-6-memory-skills-library.md` — memory, skills, Library real | not started |
@@ -102,8 +102,8 @@ mouse click-to-walk polish, macOS signing.
 - **Renderer UI: plain TypeScript + DOM + CSS**, the same as the prototype (no React) —
   unless the Phase 1 grill round decides otherwise.
 - **three.js** (0.188.x, same as the prototype) for the town.
-- **better-sqlite3** for chats, messages and the event log (Phase 3+). Plain files for
-  agent folders.
+- **`node:sqlite`** (built into Electron's Node, no package) for channels, messages and the
+  event log. Plain files for agent folders. Only `src/main/store/` touches either.
 - **Vitest** for unit tests. **ESLint 10** (flat config) + typescript-eslint.
 - Node and npm as installed on the dev machine (Node 26, npm 11). Package manager: **npm**.
 
@@ -141,12 +141,13 @@ Everything lives under Electron's `app.getPath('userData')`
 
 ```
 agents/<agent-id>/
-  agent.json        name, look, color, house slot, created/updated
+  agent.json        name, look, color, house slot, created/updated, rules, tasks, skill lines
   AGENTS.md         the agent's instructions (what the user typed on create)
-  memory/           the agent's own memories
+  memory/           the agent's own memories, one .md file each
   skills/           the agent's own skills (SKILL.md folders)
   workspace/        the agent's working folder; files here show in the Library
-me/                 the owner's Study notes, skills, tasks
+me/                 the owner's notes/ (one .md file each) and me.json (skills, tasks)
+trash/              deleted agent folders, kept 30 days
 town.json           map layout, time of day, owner house color
 openworld.sqlite    channels, chats, messages, event log
 settings.json       app settings (no secrets)
@@ -209,3 +210,15 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — phase 2 — ESLint 10 (replaces the Phase 1 choice of 9, which is no longer supported).
 - 2026-12-28 — phase 2 — plain town data types live in `src/shared/town.ts`; `Saver` waits 500 ms after the last change and also saves when the window hides or closes.
 - 2026-12-28 — phase 2 — `world/style/shapes.ts` is a neutral geometry toolkit any pack can use; packs live in `world/style/<name>/`.
+- 2026-12-28 — phase 3 — SQLite is the built-in `node:sqlite`, not `better-sqlite3`; all database code stays in `src/main/store/`.
+- 2026-12-28 — phase 3 — agent ids are random (`a_` + 10 characters) and made by main; channel ids are `c-…`, because saved maps already use that form.
+- 2026-12-28 — phase 3 — deleted agents go to `trash/` for 30 days; their chats, and deleted channels with their messages, are kept 30 days too. No restore button beyond the 15 s Undo.
+- 2026-12-28 — phase 3 — the browser save is imported once, automatically, and cleared only after the new files are read back correctly.
+- 2026-12-28 — phase 3 — `npm run dev` keeps its own data in `dev/` inside the data folder; the installed app never sees it.
+- 2026-12-28 — phase 3 — damaged files are renamed to `<name>.broken-<date>`, the user is told, and the rest of the town opens.
+- 2026-12-28 — phase 3 — memories and notes are one Markdown file each; tasks, rules and skill lines are JSON. Hand edits are picked up at the next start.
+- 2026-12-28 — phase 3 — agent names stay at 24 characters, instructions go up to 20,000; hand-written checks (`src/main/store/checks.ts`), no `zod`.
+- 2026-12-28 — phase 3 — when a channel's lead is deleted, the first member left becomes lead (as in Phase 2), not nobody.
+- 2026-12-28 — phase 3 — main writes files synchronously, so two changes can never mix; writes are small.
+- 2026-12-28 — phase 3 — the window closes only after the page has saved (`app:closing` → `app:readyToClose`, 3 s at most).
+- 2026-12-28 — phase 3 — `agents:changed` / `channels:changed` are not built yet, because nothing in main changes them on its own before Phase 5; `on(event, cb)` is ready for them.

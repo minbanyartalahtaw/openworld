@@ -28,7 +28,7 @@ Prerequisite: Phases 1–6 done. Final app name decided; icon delivered by Logo 
 2. Linux metadata: `.desktop` entry name, comment, category `Game`, `StartupWMClass`
    matching the app so the dock groups windows.
 3. `electron-builder.yml`: final names, `artifactName` with version and arch,
-   `asarUnpack` for native modules (better-sqlite3) and anything the Agent SDK needs.
+   `asarUnpack` for native modules (SQLite is built into Electron, so it needs none) and anything the Agent SDK needs.
 4. CI workflow `.github/workflows/build.yml` (manual trigger): Linux job (AppImage, deb,
    rpm) + Windows job (nsis). Upload artifacts.
 5. Release checklist in `docs/release.md`.
