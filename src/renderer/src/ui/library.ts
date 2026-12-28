@@ -58,7 +58,7 @@ export const makeLibrary = ({ panel, state, open, tell }: Shell) => {
     if (!f) return list()
     const maker = residents.find((r) => r.id === f.by)
     open(`file ${id}`, safe(nameOfFile(f)), pic(kinds[f.kind].icon), `<p class="made">${maker ? face(maker) : ''}<span>${kinds[f.kind].one} by <b>${safe(makerOf(f))}</b>. ${dayOf(f.at)}, ${sizeOf(f)}${f.place === shared ? '. In the shared folder' : ''}</span></p><div id="peek"></div>
-      <div class="ask foot">${maker ? button('Talk', 'plain', `data-talk="${maker.id}"`) : ''}${button('Download', 'go', `data-download="${id}"`)}</div>`, f.kind === 'other' ? 'This kind of file could be a program. Open the copy only if you trust it.' : '')
+      <div class="ask foot">${button('Download', 'go', `data-download="${id}"`)}</div>`, f.kind === 'other' ? 'This kind of file could be a program. Open the copy only if you trust it.' : '')
     peekFile(id).then((peek) => {
       const box = state.showing === `file ${id}` && panel.querySelector('#peek')
       if (!box) return
