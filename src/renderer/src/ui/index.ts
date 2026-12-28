@@ -349,7 +349,7 @@ export const startUi = (game: Game) => {
   })
 
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.isComposing) return
+    if (e.key !== 'Escape' || e.isComposing || panel.querySelector('select:open')) return
     if (!panel.hidden) {
       if (!leaveOpen()) close()
     }
