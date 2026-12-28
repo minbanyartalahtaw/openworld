@@ -1,4 +1,4 @@
-import type { AgentEvent, Live, ProviderInfo, Settings } from './agent-events'
+import type { Activity, AgentEvent, ChainView, Fill, Live, ProviderInfo, Settings, UsageReport, Walk } from './agent-events'
 import type { Agent, AgentChanges, Channel, Message, Mine, NewAgent, NewChannel, Note, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
@@ -50,22 +50,29 @@ export interface IpcContract {
   'channels:update': { req: NewChannel & { id: string }; res: Channel }
   'channels:delete': { req: { id: string }; res: void }
   'channels:restore': { req: { id: string }; res: Channel }
+  /** Saves what you wrote in a channel and lets its lead answer. */
+  'channel:send': { req: { id: string; text: string }; res: Message }
 
   /** One page of a chat, oldest first, ending just before the message `before` (or at the newest). */
   'messages:list': { req: { thread: Thread; before: number | null }; res: { messages: Message[]; more: boolean } }
-  /** Adds something you wrote in a channel. An agent gets its messages through `chat:send`. */
-  'messages:add': { req: { id: string; text: string }; res: Message }
 
   /** Saves what you wrote to an agent and lets it answer. The answer comes as `agent:event`. */
-  'chat:send': { req: { id: string; text: string }; res: { message: Message; turn: number } }
+  'chat:send': { req: { id: string; text: string }; res: Message }
   /** Tries again to answer what is still unanswered. */
   'chat:retry': { req: { id: string }; res: void }
+  /** Ends everything that was started in this chat, by agent or channel id, and what this agent does for others. */
   'chat:stop': { req: { id: string }; res: void }
   'chat:permissionAnswer': { req: { request: string; allow: boolean }; res: void }
   /** The agent forgets the conversation. The messages stay. */
   'chat:fresh': { req: { id: string }; res: void }
-  /** What every busy agent is doing, for a page that has just opened. */
-  'chat:live': { req: void; res: [string, Live][] }
+  /** What is going on right now, for a page that has just opened. */
+  'chat:live': { req: void; res: { agents: [string, Live][]; chains: ChainView[] } }
+  /** How full the conversation with an agent is. Null before its first answer. */
+  'chat:fill': { req: { id: string }; res: Fill | null }
+
+  /** An agent's last 20 events. */
+  'activity:list': { req: { id: string }; res: Activity[] }
+  'usage:load': { req: void; res: UsageReport }
 
   'settings:load': { req: void; res: Settings }
   'settings:save': { req: Settings; res: void }
@@ -85,6 +92,11 @@ export interface IpcEvents {
   'app:closing': void
   /** An agent did something. */
   'agent:event': { id: string; event: AgentEvent }
+  /** Main added a message to a chat: an answer, a note, or something agents wrote to each other. */
+  'message:added': { thread: Thread; message: Message }
+  'chain:event': ChainView
+  'chat:filled': { id: string; fill: Fill }
+  'agent:walk': Walk
 }
 export type IpcEvent = keyof IpcEvents
 
@@ -112,8 +124,9 @@ export interface OpenWorldApi {
     update: Call<'channels:update'>
     delete: Call<'channels:delete'>
     restore: Call<'channels:restore'>
+    send: Call<'channel:send'>
   }
-  messages: { list: Call<'messages:list'>; add: Call<'messages:add'> }
+  messages: { list: Call<'messages:list'> }
   chat: {
     send: Call<'chat:send'>
     retry: Call<'chat:retry'>
@@ -121,7 +134,10 @@ export interface OpenWorldApi {
     permissionAnswer: Call<'chat:permissionAnswer'>
     fresh: Call<'chat:fresh'>
     live: Call<'chat:live'>
+    fill: Call<'chat:fill'>
   }
+  activity: { list: Call<'activity:list'> }
+  usage: { load: Call<'usage:load'> }
   settings: { load: Call<'settings:load'>; save: Call<'settings:save'> }
   providers: { list: Call<'providers:list'>; key: Call<'providers:key'> }
   /** Listens to main. Returns a function that stops listening. */

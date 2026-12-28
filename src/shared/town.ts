@@ -18,7 +18,7 @@ export interface Look { id: string; kind: Kind; name: string; color: string; tra
 /** Limits on what can be made and typed. Main refuses anything over them. */
 export const limits = {
   agents: 100, channels: 12, members: 12,
-  name: 24, instructions: 20_000, about: 60, message: 4000, note: 4000, line: 200, key: 500
+  name: 24, instructions: 20_000, about: 60, message: 4000, note: 4000, answer: 12_000, line: 200, key: 500
 }
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */
@@ -27,11 +27,15 @@ export interface Spot { x: number; z: number; turn: number }
 /** One saved note or memory. Its id is the name of its file. */
 export interface Note { id: string; text: string }
 
-/** Something said in a chat. `who` is `player`, an agent's id, or empty when that agent is long gone. */
+/** Something said in a chat. `who` is `player`, an agent's id, `note` for the app itself, or empty when that agent is long gone. */
 export interface Line { who: string; name: string; text: string }
-/** `stopped` marks an answer that was cut off. */
-export interface Message extends Line { id: number; at: number; stopped: boolean }
-export interface Thread { kind: 'agent' | 'channel'; id: string }
+/** What one answer used. The money is an estimate: with a plan you do not pay it. */
+export interface Use { model: string; tokens: number; usd: number; ms: number }
+/** `stopped` marks an answer that was cut off. `to` is the agent it was sent to, when another agent wrote it. */
+export interface Message extends Line { id: number; at: number; stopped: boolean; to: string | null; use: Use | null }
+/** A chat: yours with an agent, a channel, or what two agents write to each other. */
+export interface Thread { kind: 'agent' | 'channel' | 'pair'; id: string }
+export const pairOf = (a: string, b: string): Thread => ({ kind: 'pair', id: [a, b].sort().join('.') })
 
 export interface Profile {
   switches: [string, boolean][]
@@ -40,9 +44,11 @@ export interface Profile {
   tasks: [string, boolean][]
   routines: [string, string][]
 }
+/** The rule that lets an agent message others only after you said yes. */
+export const askFirst = 'Ask me before messaging other agents'
 export const newProfile = (): Profile => ({
   memory: [], skills: [], tasks: [], routines: [],
-  switches: [['Remember our talks', true], ['Ask me before sending', true], ['Work while I am away', false]]
+  switches: [['Remember our talks', true], [askFirst, false], ['Work while I am away', false]]
 })
 
 /** A model of one AI service. */

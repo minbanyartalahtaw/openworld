@@ -1,4 +1,4 @@
-import type { Message, Model } from './town'
+import type { Model, Thread } from './town'
 
 /**
  * What an agent is doing right now, in words that fit every AI service. Nothing here may know which
@@ -6,44 +6,51 @@ import type { Message, Model } from './town'
  */
 export type AgentStatus = 'idle' | 'queued' | 'thinking' | 'tool' | 'needs_user' | 'error' | 'done'
 
-/** What an agent does with its files. */
-export type Doing = 'read' | 'write' | 'edit' | 'search' | 'list'
+/** What an agent does: things with its files, or writing to another agent. */
+export type Doing = 'read' | 'write' | 'edit' | 'search' | 'list' | 'message'
 
-export type Trouble = 'signin' | 'limit' | 'busy' | 'offline' | 'model' | 'billing' | 'steps' | 'refused' | 'other'
+export type Trouble = 'signin' | 'limit' | 'busy' | 'offline' | 'model' | 'billing' | 'steps' | 'refused' | 'budget' | 'other'
+
+/** What an agent works on: where its answer goes, where you started it all, and which agent asked for it. */
+export interface Task { where: Thread; root: Thread; from: string | null }
 
 export type AgentEvent =
+  | { type: 'start'; task: Task }
   | { type: 'status'; status: AgentStatus }
   | { type: 'text_delta'; text: string }
-  /** The answer is complete and saved. */
-  | { type: 'message_done'; message: Message }
+  /** The answer is complete and saved. It comes on its own, as a new message. */
+  | { type: 'message_done' }
   | { type: 'tool_use'; name: Doing; label: string }
-  | { type: 'permission_request'; request: string; name: Doing; label: string }
+  /** `text` is what an agent wants to write to another one. */
+  | { type: 'permission_request'; request: string; name: Doing; label: string; text?: string }
   | { type: 'permission_done'; request: string }
   | { type: 'error'; trouble: Trouble; text: string }
 
 /** Everything about an agent's turn that is not saved yet. */
 export interface Live {
+  task: Task | null
   status: AgentStatus
   text: string
   tool: { name: Doing; label: string } | null
-  asks: { request: string; name: Doing; label: string }[]
+  asks: { request: string; name: Doing; label: string; text?: string }[]
   error: { trouble: Trouble; text: string } | null
 }
-const quiet: Live = { status: 'idle', text: '', tool: null, asks: [], error: null }
+const quiet: Live = { task: null, status: 'idle', text: '', tool: null, asks: [], error: null }
 
 /** The turn after one more event. Null when there is nothing left to show. Main and the page both use it. */
 export function follow(live: Live | null | undefined, event: AgentEvent): Live | null {
   const now = live ?? quiet
   switch (event.type) {
+    case 'start': return { ...quiet, task: event.task }
     case 'status':
       if (event.status === 'idle' || event.status === 'done') return null
       return { ...now, status: event.status, tool: event.status === 'thinking' ? null : now.tool, error: event.status === 'error' ? now.error : null }
     case 'text_delta': return { ...now, text: now.text + event.text }
     case 'message_done': return { ...now, text: '', tool: null }
     case 'tool_use': return { ...now, tool: { name: event.name, label: event.label } }
-    case 'permission_request': return { ...now, asks: [...now.asks, { request: event.request, name: event.name, label: event.label }] }
+    case 'permission_request': return { ...now, asks: [...now.asks, { request: event.request, name: event.name, label: event.label, ...(event.text !== undefined && { text: event.text }) }] }
     case 'permission_done': return { ...now, asks: now.asks.filter((ask) => ask.request !== event.request) }
-    case 'error': return { ...quiet, status: 'error', error: { trouble: event.trouble, text: event.text } }
+    case 'error': return { ...quiet, task: now.task, status: 'error', error: { trouble: event.trouble, text: event.text } }
   }
 }
 
@@ -65,9 +72,31 @@ export interface ProviderInfo extends Choice {
   models: ModelChoice[]
 }
 
-/** The town's own choices. An agent can have others. */
-export interface Settings { model: Model; thinking: string; atOnce: number }
+/** Everything that started from one message of yours, while it goes on. */
+export interface ChainView {
+  id: string
+  root: Thread
+  /** Agents that asked others and wait for them. */
+  waiting: { who: string; on: string[] }[]
+  over: boolean
+}
+/** An agent goes somewhere because of its work. `from` walks to `to`, takes the answer of `from` home to `to`, or goes to the channel `to`. */
+export interface Walk { from: string; to: string; purpose: 'deliver' | 'return' | 'meeting' }
+
+/** How full a conversation is, in tokens. At `size` it is summed up. */
+export interface Fill { used: number; size: number }
+export interface Sum { answers: number; tokens: number; usd: number }
+export interface UsageReport { today: Sum; month: Sum; agents: Record<string, Sum> }
+
+/** One line of an agent's activity list. `other` is another agent, when there is one. */
+export interface Activity { id: number; at: number; kind: 'asked' | 'was_asked' | 'answered' | 'got_reply' | 'stopped'; other: { id: string; name: string } | null; channel: string | null; why: string }
+
+/** The town's own choices. An agent can have others. `budget` is the most one message of yours may cost, in dollars. */
+export interface Settings { model: Model; thinking: string; atOnce: number; budget: number }
 
 /** The only place that names a model. Everything else comes from the service itself. */
-export const newSettings = (): Settings => ({ model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3 })
+export const newSettings = (): Settings => ({ model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3, budget: 1 })
 export const atOnceLimits = { least: 1, most: 10 }
+export const budgetLimits = { least: 0.1, most: 20 }
+/** How far agents may go with one message of yours. `pair` is how often one may ask the same other one. */
+export const chainLimits = { hops: 4, minutes: 10, pair: 2 }
