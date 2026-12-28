@@ -12,11 +12,13 @@ export type Site = 'mine' | 'library'
 export const agentKinds = ['coordinator', 'frontend', 'logo', 'build', 'research'] as const
 export type AgentKind = (typeof agentKinds)[number]
 export type Kind = 'player' | AgentKind
+/** What every view needs to show somebody. The style pack decides what a kind looks like. */
+export interface Look { id: string; kind: Kind; name: string; color: string; trait: string }
 
 /** Limits on what can be made and typed. Main refuses anything over them. */
 export const limits = {
   agents: 100, channels: 12, members: 12,
-  name: 24, instructions: 20_000, about: 60, message: 4000, note: 4000, line: 200
+  name: 24, instructions: 20_000, about: 60, message: 4000, note: 4000, line: 200, key: 500
 }
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */
@@ -27,7 +29,8 @@ export interface Note { id: string; text: string }
 
 /** Something said in a chat. `who` is `player`, an agent's id, or empty when that agent is long gone. */
 export interface Line { who: string; name: string; text: string }
-export interface Message extends Line { id: number; at: number }
+/** `stopped` marks an answer that was cut off. */
+export interface Message extends Line { id: number; at: number; stopped: boolean }
 export interface Thread { kind: 'agent' | 'channel'; id: string }
 
 export interface Profile {
@@ -42,6 +45,12 @@ export const newProfile = (): Profile => ({
   switches: [['Remember our talks', true], ['Ask me before sending', true], ['Work while I am away', false]]
 })
 
+/** A model of one AI service. */
+export interface Model { provider: string; id: string }
+/** What an agent thinks with, and how hard. Null means: the same as the town. */
+export interface Mind { model: Model | null; thinking: string | null }
+export const townMind = (): Mind => ({ model: null, thinking: null })
+
 /** What you type and pick when you make an agent. The rest of its look comes from the style pack, by `kind`. */
 export interface NewAgent {
   kind: AgentKind
@@ -50,6 +59,7 @@ export interface NewAgent {
   trait: string
   slot: number
   instructions: string
+  mind: Mind
 }
 export interface Agent extends NewAgent { id: string; profile: Profile }
 /** What can change about an agent. Memories are notes, so they are added and removed one by one. */
@@ -76,4 +86,4 @@ export interface MapSnapshot {
 }
 
 /** What `town.json` holds. */
-export interface Town { map: MapSnapshot; time: Time; color: string; samples: boolean }
+export interface Town { map: MapSnapshot; time: Time; color: string }

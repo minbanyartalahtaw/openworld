@@ -1,3 +1,4 @@
+import type { AgentEvent, Live, ProviderInfo, Settings } from './agent-events'
 import type { Agent, AgentChanges, Channel, Message, Mine, NewAgent, NewChannel, Note, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
@@ -52,8 +53,26 @@ export interface IpcContract {
 
   /** One page of a chat, oldest first, ending just before the message `before` (or at the newest). */
   'messages:list': { req: { thread: Thread; before: number | null }; res: { messages: Message[]; more: boolean } }
-  /** Adds something you wrote. Only main can add what an agent says. */
-  'messages:add': { req: { thread: Thread; text: string }; res: Message }
+  /** Adds something you wrote in a channel. An agent gets its messages through `chat:send`. */
+  'messages:add': { req: { id: string; text: string }; res: Message }
+
+  /** Saves what you wrote to an agent and lets it answer. The answer comes as `agent:event`. */
+  'chat:send': { req: { id: string; text: string }; res: { message: Message; turn: number } }
+  /** Tries again to answer what is still unanswered. */
+  'chat:retry': { req: { id: string }; res: void }
+  'chat:stop': { req: { id: string }; res: void }
+  'chat:permissionAnswer': { req: { request: string; allow: boolean }; res: void }
+  /** The agent forgets the conversation. The messages stay. */
+  'chat:fresh': { req: { id: string }; res: void }
+  /** What every busy agent is doing, for a page that has just opened. */
+  'chat:live': { req: void; res: [string, Live][] }
+
+  'settings:load': { req: void; res: Settings }
+  'settings:save': { req: Settings; res: void }
+
+  'providers:list': { req: void; res: ProviderInfo[] }
+  /** Keeps an API key, or forgets it. A key only ever goes in; nothing sends it back. */
+  'providers:key': { req: { provider: string; key: string | null }; res: void }
 }
 
 export type IpcChannel = keyof IpcContract
@@ -64,6 +83,8 @@ export type IpcResponse<C extends IpcChannel> = IpcContract[C]['res']
 export interface IpcEvents {
   /** The window is about to close: save, then answer with `app:readyToClose`. */
   'app:closing': void
+  /** An agent did something. */
+  'agent:event': { id: string; event: AgentEvent }
 }
 export type IpcEvent = keyof IpcEvents
 
@@ -93,6 +114,16 @@ export interface OpenWorldApi {
     restore: Call<'channels:restore'>
   }
   messages: { list: Call<'messages:list'>; add: Call<'messages:add'> }
+  chat: {
+    send: Call<'chat:send'>
+    retry: Call<'chat:retry'>
+    stop: Call<'chat:stop'>
+    permissionAnswer: Call<'chat:permissionAnswer'>
+    fresh: Call<'chat:fresh'>
+    live: Call<'chat:live'>
+  }
+  settings: { load: Call<'settings:load'>; save: Call<'settings:save'> }
+  providers: { list: Call<'providers:list'>; key: Call<'providers:key'> }
   /** Listens to main. Returns a function that stops listening. */
   on: <E extends IpcEvent>(event: E, listener: (payload: IpcEvents[E]) => void) => () => void
 }

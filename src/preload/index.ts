@@ -7,7 +7,7 @@ const send = <C extends IpcChannel>(channel: C) => (request: IpcRequest<C>): Pro
   ipcRenderer.invoke(channel, request) as Promise<IpcResponse<C>>
 
 /** The only events the page may listen to. */
-const events: readonly string[] = ['app:closing']
+const events: readonly string[] = ['app:closing', 'agent:event']
 
 const api: OpenWorldApi = {
   app: { info: ask('app:info'), problems: ask('app:problems'), readyToClose: ask('app:readyToClose') },
@@ -30,6 +30,16 @@ const api: OpenWorldApi = {
     restore: send('channels:restore')
   },
   messages: { list: send('messages:list'), add: send('messages:add') },
+  chat: {
+    send: send('chat:send'),
+    retry: send('chat:retry'),
+    stop: send('chat:stop'),
+    permissionAnswer: send('chat:permissionAnswer'),
+    fresh: send('chat:fresh'),
+    live: ask('chat:live')
+  },
+  settings: { load: ask('settings:load'), save: send('settings:save') },
+  providers: { list: ask('providers:list'), key: send('providers:key') },
   on: (event, listener) => {
     if (!events.includes(event)) throw new Error(`Unknown event: ${event}`)
     // The page never gets Electron's own event object.
