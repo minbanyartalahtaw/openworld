@@ -285,3 +285,18 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — phase 6 — an agent page has three buttons: Edit, Go in and Talk. Channels, usage and files are quiet rows in one list; Delete is on the Edit page.
 - 2026-12-28 — phase 6 — in the Agents list the buttons are Show and Talk; a click on the face or name opens the details.
 - 2026-12-28 — phase 6 — the line with model, tokens, money and time under each answer is gone; it is still saved, and See usage adds it up. An agent's Details have a Memories row that opens the same page as its bookshelf.
+- 2026-12-28 — ui polish — a **?** button bottom left opens "How to move around"; the hint lines and the "runs on this computer" text are gone from the town.
+- 2026-12-28 — ui polish — an empty town shows a small welcome card with Create New Agent; empty lists say what the thing is and have one button.
+- 2026-12-28 — ui polish — changes in a form are not lost by accident: the first ✕ or Escape only says "Not saved yet", the second closes. A click beside the window does nothing then. Cancel closes at once.
+- 2026-12-28 — ui polish — buttons that finish a page stay visible at its bottom while the page scrolls; search boxes only show when a list is long enough to need them.
+- 2026-12-28 — ui polish — an agent is edited on one page only (Edit). Settings inside its house show the instructions and rules and have a button to that page. After saving you are back where you came from.
+- 2026-12-28 — ui polish — Delete of a channel is on its Edit page, like Delete of an agent.
+- 2026-12-28 — ui polish — lists, the chosen card and the chat show a live status with a colored dot: green works, yellow waits or needs you, red is stuck, blue walks or talks.
+- 2026-12-28 — ui polish — a new chat starts with the agent's face, its instructions and two starter questions; longer chats have a line for every day.
+- 2026-12-28 — ui polish — messages show in the title bar while a window is open, so they never cover text or buttons; in the town they stay under the time button.
+- 2026-12-28 — ui polish — "working" and "needs you" top right only show when there is something to show. The dock hides while the card of a chosen house or agent is open, unless the window is very wide.
+- 2026-12-28 — ui polish — everything about an agent is on one page, Settings: name, instructions, AI, look, color, rules, memories, usage, files, folder and Delete. The page and every button to it are called Settings, not Details or Edit. There is no Go in button. The Agents list, the chat, the town card and the settings desk in its house all open this page. This replaces the earlier lines about an Edit page.
+- 2026-12-28 — ui polish — the bottom of Settings shows Delete and Talk. After a change it shows Undo changes and Save, and leaving asks once first. Switches under Rules work at once.
+- 2026-12-28 — ui polish — a channel has the same kind of Settings page, with Delete and Open chat at the bottom.
+- 2026-12-28 — ui polish — the Agents list always has a search box, and each row has only Talk. There is no Show button; a click on the row opens Settings.
+- 2026-12-28 — ui polish — the Channels list always has a search box too. Its rows keep Show and Open.
