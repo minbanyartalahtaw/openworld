@@ -1,7 +1,7 @@
 import { barrel, crate, drawEmblem, drawTool, flowers } from './props'
 import { type Sculpt, archShape, blob, box, chip, cut, drum, hoop, mix, poly, starShape, tube, turn } from '../shapes'
 import type { Look } from '../types'
-import { palette as c } from './tokens'
+import { dress, palette as c } from './tokens'
 
 const pi = Math.PI
 
@@ -117,7 +117,7 @@ const tower = (s: Sculpt, r: number, h: number, color: string, roofH: number) =>
 }
 
 export const home = (s: Sculpt, look: Look, level = 2) => {
-  const { kind, color, tool } = look
+  const { kind, color, tool } = dress(look)
   if (level === 1) {
     plinth(s, 1.9, 1.8, 0.2)
     shell(s, 1.7, 0.95, 1.6, '#f3d9a8')

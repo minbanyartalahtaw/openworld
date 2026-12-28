@@ -4,11 +4,11 @@ import { drawTool } from './props'
 import { dyed } from './materials'
 import type { Look, Mood, Stuff } from '../types'
 import { type Part, Sculpt, type V3, detail, dye, isMesh, blob, box, chip, cut, drum, hoop, mix, starShape, tube, turn } from '../shapes'
-import { palette as c } from './tokens'
+import { type Figure, dress, palette as c } from './tokens'
 
 const pi = Math.PI
 
-const drawHead = (s: Sculpt, { kind, skin, hair, color }: Look) => {
+const drawHead = (s: Sculpt, { kind, skin, hair, color }: Figure) => {
   s.add('skin', skin, blob(1, 0.9, 0.88, 2.5, 28))
   for (const k of [-1, 1]) {
     s.add('skin', skin, blob(0.17, 0.26, 0.2), { p: [k * 0.5, -0.03, 0] })
@@ -99,7 +99,7 @@ const drawEyes = (s: Sculpt) => {
   }
 }
 
-const drawBody = (s: Sculpt, { kind, color, wide }: Look) => {
+const drawBody = (s: Sculpt, { kind, color, wide }: Figure) => {
   const dark = mix(color, '#3a1630', 0.34)
   const w: V3 = [wide, 1, 0.5 + wide * 0.42]
   s.add('cloth', color, turn([[0, 0.02], [0.35, 0], [0.4, 0.04], [0.35, 0.22], [0.36, 0.42], [0.28, 0.62], [0.12, 0.72], [0, 0.73]], 24, true), { s: w })
@@ -150,7 +150,7 @@ const archCape = () => {
   return s
 }
 
-const drawArm = (s: Sculpt, { kind, color, skin }: Look, side: number) => {
+const drawArm = (s: Sculpt, { kind, color, skin }: Figure, side: number) => {
   const big = kind === 'build' ? 1.35 : 1
   s.add('cloth', color, tube([[0, 0.02, 0], [side * 0.11, -0.12, 0.01], [side * 0.15, -0.27, 0.04]], 0.135 * big, 0.12 * big, 14))
   s.add('cloth', color, blob(0.29 * big, 0.28 * big, 0.28 * big), { p: [0, 0, 0] })
@@ -160,7 +160,7 @@ const drawArm = (s: Sculpt, { kind, color, skin }: Look, side: number) => {
   s.add('skin', glove, blob(0.1, 0.16, 0.1), { p: [side * 0.08, -0.36, 0.15], r: [0.4, 0, side * 0.4] })
 }
 
-const drawLeg = (s: Sculpt, { kind }: Look) => {
+const drawLeg = (s: Sculpt, { kind }: Figure) => {
   const boot = kind === 'coordinator' ? '#a5402f' : c.woodDark
   s.add('cloth', kind === 'player' ? '#5b7fb8' : '#6a5670', blob(0.29, 0.38, 0.3, 2.4), { p: [0, -0.12, 0] })
   s.add('wood', boot, blob(0.31, 0.25, 0.46, 2.8), { p: [0, -0.32, 0.06] })
@@ -173,7 +173,7 @@ const carve = (look: Look) => {
   const key = `${look.kind}${detail.low}`
   const made = parts.get(key)
   if (made) return made
-  const make = (draw: (s: Sculpt, look: Look) => void) => dye((s, color) => draw(s, { ...look, color }))
+  const make = (draw: (s: Sculpt, look: Figure) => void) => dye((s, color) => draw(s, { ...dress(look), color }))
   const all: Record<Limb, Part[]> = {
     head: make(drawHead),
     eyes: make((s) => drawEyes(s)),
@@ -221,7 +221,7 @@ export class Person {
       }
       return group
     }
-    const w = look.wide
+    const w = dress(look).wide
     this.head = limb(p.head)
     this.eyes = limb(p.eyes)
     this.left = limb(p.left)

@@ -1,24 +1,12 @@
 import type * as THREE from 'three'
-import type { Decor, Kind } from '../../../../shared/town'
+import type { Decor, Kind, Look } from '../../../../shared/town'
 import type { Part, Sculpt } from './shapes'
 
-export type { Kind }
+export type { Kind, Look }
 export type Stuff = 'wood' | 'stone' | 'plaster' | 'roof' | 'straw' | 'leaf' | 'cloth' | 'skin' | 'metal' | 'glow'
 export type Tool = 'banner' | 'brush' | 'pencil' | 'hammer' | 'lens' | 'sword'
 export type Emblem = 'chat' | 'group' | 'book' | 'star' | 'gear' | 'house' | 'alert' | 'check'
 export type Mood = 'idle' | 'walk' | 'work' | 'talk' | 'alert' | 'sleep'
-
-export interface Look {
-  id: string
-  kind: Kind
-  name: string
-  color: string
-  tool: Tool
-  skin: string
-  hair: string
-  wide: number
-  trait: string
-}
 
 /** A character that can be moved around. `tick` plays the animation for its mood. */
 export interface Person {
