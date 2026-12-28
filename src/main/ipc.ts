@@ -157,6 +157,7 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   })
   handle('channels:restore', oneChannel, ({ id }) => store.channels.restore(id))
 
+  handle('messages:latest', noPayload, () => store.latestMessages())
   handle('messages:list', shape({ thread, before: maybe(whole(1, Number.MAX_SAFE_INTEGER)) }), (page) => store.readMessages(page.thread, page.before))
   handle('channel:send', shape({ id: aChannelId, text: filled(limits.message) }), ({ id, text }) => runner.sendToChannel(id, text))
 

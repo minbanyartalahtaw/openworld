@@ -85,6 +85,8 @@ export interface IpcContract {
   'channel:send': { req: { id: string; text: string }; res: Message }
 
   /** One page of a chat, oldest first, ending just before the message `before` (or at the newest). */
+  /** The last thing said in every chat of yours, with only the beginning of its text. */
+  'messages:latest': { req: void; res: { id: string; message: Message }[] }
   'messages:list': { req: { thread: Thread; before: number | null }; res: { messages: Message[]; more: boolean } }
 
   /** Saves what you wrote to an agent and lets it answer. The answer comes as `agent:event`. */
@@ -190,7 +192,7 @@ export interface OpenWorldApi {
     restore: Call<'channels:restore'>
     send: Call<'channel:send'>
   }
-  messages: { list: Call<'messages:list'> }
+  messages: { latest: Call<'messages:latest'>; list: Call<'messages:list'> }
   chat: {
     send: Call<'chat:send'>
     retry: Call<'chat:retry'>

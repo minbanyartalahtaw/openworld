@@ -199,6 +199,12 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
       return messages.list(thread, before)
     },
 
+    /** The last thing said in every chat of the user. Long texts are cut. */
+    latestMessages: (): { id: string; message: Message }[] => [...agents.list().map(({ id }) => ({ kind: 'agent', id }) as const), ...channels.list().map(({ id }) => ({ kind: 'channel', id }) as const)].flatMap((thread) => {
+      const message = messages.last(thread)
+      return message ? [{ id: thread.id, message: { ...message, text: message.text.slice(0, limits.line) } }] : []
+    }),
+
     /** `used` is what the answer cost to make. It is shown with the message from now on. */
     addMessage(thread: Thread, line: Line, extra: Extra = {}, used?: Omit<Used, 'message' | 'chain' | 'kind'>): Message {
       checkThread(thread)

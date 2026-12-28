@@ -295,3 +295,17 @@ test('a key that can no longer be unlocked counts as no key', async () => {
   reopen()
   expect([await store.keys.get('claude'), await store.keys.state('claude')]).toEqual([null, 'none'])
 })
+
+test('the chat list gets the last thing said in every chat, without notes and long texts', () => {
+  const [a, b] = [store.agents.create(draft('Ann', 0)), store.agents.create(draft('Bob', 1))]
+  const team = store.channels.create({ name: 'Team', about: '', color: '#f0503f', members: [a.id], lead: a.id })
+  const thread = { kind: 'agent', id: a.id } as const
+  store.addMessage(thread, { who: 'player', name: 'You', text: 'Hello' })
+  store.addMessage(thread, { who: a.id, name: 'Ann', text: 'x'.repeat(5000) })
+  store.addMessage(thread, { who: 'note', name: '', text: 'Stopped' })
+  store.addMessage({ kind: 'channel', id: team.id }, { who: 'player', name: 'You', text: 'Hi all' })
+  const latest = store.latestMessages()
+  expect(latest.map(({ id }) => id)).toEqual([a.id, team.id])
+  expect(latest.map(({ message }) => [message.who, message.text.length])).toEqual([[a.id, limits.line], ['player', 6]])
+  expect(latest.some(({ id }) => id === b.id)).toBe(false)
+})
