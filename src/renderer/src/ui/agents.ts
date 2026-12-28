@@ -7,7 +7,7 @@ import type { Shell } from './shell'
 const hats: [AgentKind, string][] = [['coordinator', 'Crown'], ['frontend', 'Beret'], ['logo', 'Pointed hat'], ['build', 'Helmet'], ['research', 'Explorer hat']]
 
 /** The agent list, the page with everything about one agent, and creating and deleting agents. */
-export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell, ask, attempt, status }: Shell) => {
+export const makeAgents = ({ game, panel, state, desk, open, close, frame, apply, tell, ask, attempt, status }: Shell) => {
   let word = ''
 
   const drop = (ids: string[], text: string) => attempt(() => dropAgents(ids), (undo) => {
@@ -85,7 +85,8 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
       }
       close()
       apply()
-      if (!game.designing) {
+      if (state.view === 'messages') desk.show(look.id)
+      else if (!game.designing) {
         if (game.room) game.leave()
         frame()
         game.look(`home-${look.id}`)

@@ -1,5 +1,5 @@
 import { type AgentKind, type FileKind, times } from '../../../shared/town'
-import type { AgentStatus, Doing } from '../../../shared/agent-events'
+import type { AgentStatus, Doing, View } from '../../../shared/agent-events'
 import { type Ears, liveOf, waitsFor } from '../state/live'
 import { api } from '../state/store'
 import { channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
@@ -14,6 +14,7 @@ import { makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
 import { icons } from './icons'
 import { makeLibrary } from './library'
+import { makeMessages } from './messages'
 import { makeMind } from './mind'
 import { startPlanner } from './planner'
 import { type Section, makeSettings } from './settings'
@@ -82,6 +83,11 @@ export const startUi = (game: Game) => {
     return { icon: face(owner), name: safe(owner.name) }
   })
   const team = makeChannels(shell, chat, planner)
+  const messages = makeMessages(shell, (on) => game.rest(on), (id) => {
+    const agent = residents.find((r) => r.id === id)
+    if (agent) chat.chat(agent)
+    else team.show(id)
+  })
 
   const keys = (rows: [string, ...string[]][]) => `<ul class="facts keys">${rows.map(([what, ...how]) => `<li><b>${what}</b><span>${how.map((one) => (one.length > 5 ? one : `<kbd>${one}</kbd>`)).join('')}</span></li>`).join('')}</ul>`
   const help = () => shell.open('help', 'How to move around', pic('player'), `<h3>With the mouse</h3>${keys([['Walk', 'Right click'], ['Choose a house or an agent', 'Left click'], ['Go in', 'Double click'], ['Move the map', 'Hold left click'], ['Zoom', 'Scroll wheel']])}
@@ -192,11 +198,15 @@ export const startUi = (game: Game) => {
 
   document.addEventListener('click', (e) => {
     const hit = (e.target as HTMLElement).closest<HTMLButtonElement>('button')
-    if (e.target === panel) return state.touched ? undefined : close()
+    if (e.target === panel) return state.touched || state.view === 'messages' ? undefined : close()
     if (!hit) return
+    if (e.detail && (hit === hour || hit.dataset.view || hit.dataset.knob)) hit.blur()
+    if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
     const exits = /^(agent|channel) /.test(state.showing) ? ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'] : state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
-    if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset)) return
+    if (hit.closest('#desk') && leaveOpen()) return
+    if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
+    if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
     const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, settings: section, choice, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
@@ -301,11 +311,12 @@ export const startUi = (game: Game) => {
   document.addEventListener('input', (e) => {
     const field = e.target as HTMLInputElement
     field.setCustomValidity('')
+    if (field.id === 'look') return messages.search(field.value)
     const writing = field.closest<HTMLElement>('.write')
     if (writing) return chat.typed(writing, field.value)
     if (field.id === 'level') return mind.slide(field, false)
-    if (state.draft && field.id === 'seek') return team.search(field.value)
-    if (['shape', 'edit', 'write', 'notes', 'agent', 'channel'].includes(state.showing.split(' ')[0])) touch()
+    if (field.id === 'seek') return state.draft ? team.search(field.value) : messages.groups.search(field.value)
+    if (['shape', 'edit', 'write', 'notes', 'agent', 'channel', 'group'].includes(state.showing.split(' ')[0])) touch()
     if (field.closest('[data-form=key]')) return settings.typed()
     if (field.closest('#panel')) hold()
     if (field.id === 'maker') return library.sift({ who: field.value })
@@ -337,6 +348,7 @@ export const startUi = (game: Game) => {
     const input = form.querySelector('input')!
     if (form.dataset.form === 'key') return input.value.trim() ? settings.connect(form.dataset.provider!, 'key', input.value.trim()) : input.focus()
     const text = input.value.trim()
+    if (form.dataset.form === 'group') return messages.groups.settle(text, input)
     if (form.dataset.form === 'task') return house.addTask(text)
     if (form.dataset.form === 'agent') {
       const area = form.querySelector('textarea')!
@@ -354,10 +366,11 @@ export const startUi = (game: Game) => {
   })
 
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.isComposing || panel.querySelector('select:open, :popover-open')) return
+    if (e.key !== 'Escape' || e.isComposing || document.querySelector('select:open, :popover-open')) return
     if (!panel.hidden) {
-      if (!leaveOpen()) close()
+      if (!messages.resting() && !leaveOpen()) close()
     }
+    else if (state.view === 'messages') return
     else if (game.design.held) game.design.use('move')
     else if (game.designing) planner(false)
     else if (game.room) leave()
@@ -371,6 +384,8 @@ export const startUi = (game: Game) => {
   game.show('village')
   frame()
   if (trayOf(now.plan).length) planner(true)
+  else if (brains.settings.view === 'messages') messages.turn('messages')
+  messages.draw()
   /** The town and the open chat show what the agents do. */
   const ears: Ears = {
     agent: (id, event) => {
@@ -380,10 +395,12 @@ export const startUi = (game: Game) => {
       const thing = event?.type === 'tool_use' && glows[event.name]
       if (thing) game.glow(id, thing)
       chat.hear(event)
+      if (event?.type !== 'text_delta') messages.draw()
     },
-    message: (thread) => {
+    message: (thread, message) => {
       if (thread.kind === 'channel') game.renote(thread.id)
       chat.added(thread)
+      messages.heard(thread, message)
     },
     chain: () => {
       game.recall(waitsFor)
@@ -404,7 +421,7 @@ export const startUi = (game: Game) => {
     files: library.heard
   }
   void settings.refresh().then(() => {
-    if (brains.providers.length && brains.providers.every((p) => !p.way) && !state.showing && !game.designing) settings.welcome()
+    if (brains.providers.length && brains.providers.every((p) => !p.way) && (!state.showing || messages.resting()) && !game.designing) settings.welcome()
   })
   return { ...shell, ears }
 }

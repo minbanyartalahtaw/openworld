@@ -134,7 +134,7 @@ src/
 - Storage goes through **one storage module per kind of data** in main (Phase 3). Nothing
   else touches the disk or the database.
 - **The town only draws.** A second, chat-style view (sidebar + chat, like OpenBot) is
-  planned, using the same main side and IPC. So in the renderer:
+  built (“Messages”), using the same main side and IPC. So in the renderer:
   - Agent, channel, chat and status logic lives in `state/` (and `shared/`), never in
     `world/`. Status labels ("thinking", "needs you") belong there too.
   - `state/` must not import from `world/`. Town-only data (house spots, looks, layout)
@@ -320,4 +320,10 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-29 — ui polish — the Library has no folders of its own any more: no folder list, no label on a file, and no tool for agents to sort files. The old `folder` column stays in the database, unused. The shared folder is something else and stays.
 - 2026-12-29 — ui polish — a file in the Library has one button, Open. It shows the file inside the app: the beginning of a text or table, or a picture. Download there saves a copy where the user chooses, and the copy is never executable. The app does not start other programs for files.
 - 2026-12-29 — ui polish — `npm run dev` shows no extra panel any more (frame rate, version line and "Fill to 100 agents" are gone). The version is in Settings.
+- 2026-12-29 — messages view — the switch World | Messages is top right in both views, beside the gear. The time of day stays top center. Messages is the chat-style view: one list of agents and channels, the newest chat first, and the open chat beside it. It uses the same chat window, pages and state as the town. While it is open, the town is not drawn. The view used last is saved in `settings.json`.
+- 2026-12-29 — messages view — pages such as Settings open beside the list there, and closing one goes back to the chat. A new agent or channel opens its chat. "Call everyone" switches to the World, because you see it there.
+- 2026-12-29 — messages view — the number of new answers is only counted while the app runs. It is on each chat and on the switch.
+- 2026-12-29 — messages view — the list has no buttons at the bottom. The + in the search box makes a new agent or channel. The button top left shrinks the list to pictures only, with the number of new answers on the picture; the search box is hidden then.
+- 2026-12-29 — messages view — light or dark is only for the Messages view, never for the town. Both choices are saved in `settings.json` (`list`, `shade`). Colors that change in the dark are names at the top of `style.css`: `--ink` is text, `--line` is outlines, `--card` is a white box. Use those names, not `#fff`.
+- 2026-12-29 — messages view — chats can be put in groups, which fold like folders. They are saved in `settings.json` (`groups`): the name, the ids of agents and channels in it, and whether it is folded. A chat is in one group at most; the others are under Unassigned. The town does not know groups. Deleting a group never deletes a chat.
 - 2026-12-29 — icons — an agent is the robot head (`agent`), a channel is the purple # sign (`channel`), a group of chats is the three people (`group`), and the speech bubble (`chat`) is only for messages.

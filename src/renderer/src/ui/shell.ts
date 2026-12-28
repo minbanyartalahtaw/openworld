@@ -1,4 +1,5 @@
 import { type Channel as ChannelData } from '../../../shared/town'
+import type { View } from '../../../shared/agent-events'
 import { linked } from '../state/mind'
 import { type Resident, type Undo, channels, residents, save, saver } from '../state/town'
 import { type Game, type Pick, statusText } from '../world/game'
@@ -8,7 +9,7 @@ import type { Place } from '../world/village'
 import { button, face, find, pic, safe } from './html'
 
 /** Pages where something is made, changed or asked. */
-const forms = new Set(['shape', 'edit', 'ask', 'write'])
+const forms = new Set(['shape', 'edit', 'ask', 'write', 'group'])
 
 /** The parts every panel shares: the window, messages, going in and out, and what is being edited. */
 export const makeShell = (game: Game) => {
@@ -16,7 +17,13 @@ export const makeShell = (game: Game) => {
   const [town, inside, hour] = ['.town', '.inside', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let timer = 0
   let working = false
+  /** What the Messages view does when a page closes, opens or changes. */
+  const desk: { home: () => void; turned: () => void; show: (id: string) => void; leave: () => void } = { home: () => {}, turned: () => {}, show: () => {}, leave: () => {} }
+  const views = find('#views')
   const state = {
+    view: 'world' as View,
+    /** The agent or channel you talked with last. */
+    last: '',
     picked: null as Pick | null,
     /** Which panel is open. */
     showing: '',
@@ -44,17 +51,18 @@ export const makeShell = (game: Game) => {
   }
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'channel' : p.id === 'library' ? 'library' : 'house'))
   const berth = () => {
-    const cross = panel.hidden || toast.hidden ? null : panel.querySelector('.window > header [data-close]')
+    const cross = panel.hidden || toast.hidden || state.view === 'messages' ? null : panel.querySelector('.window > header [data-close]')
     if (cross) cross.before(toast)
     else if (toast.parentElement !== document.body) document.body.append(toast)
   }
   const close = () => {
     panel.hidden = true
     berth()
-    hud.inert = false
+    hud.inert = views.inert = false
     if (state.warned) hush()
     panel.classList.remove('touched')
     Object.assign(state, { showing: '', trail: [], yes: null, draft: null, born: null, touched: false, warned: false })
+    if (state.view === 'messages') desk.home()
   }
   const touch = (on = true) => {
     Object.assign(state, { touched: on, warned: false })
@@ -89,15 +97,23 @@ export const makeShell = (game: Game) => {
     if (state.warned) hush()
     panel.classList.remove('touched')
     Object.assign(state, { showing: key, touched: false, warned: false })
+    const [texting, talk] = [state.view === 'messages', /^chat ([^.]+)$/.exec(key)]
     hud.inert = true
+    views.inert = !texting
     document.body.append(toast)
+    if (talk) state.last = talk[1]
+    if (talk && texting) state.trail = []
+    desk.turned()
+    if (talk && texting) return '<button class="btn plain back list" data-close><span>Back</span></button>'
     return state.trail.length && !forms.has(key) ? '<button class="btn plain back" data-back><span>Back</span></button>' : ''
   }
+  /** In the Messages view a page stands beside the list instead of over everything. */
+  const modal = () => (state.view === 'messages' ? '' : 'aria-modal="true"')
   const open = (key: string, title: string, icon: string, body: string, note = '') => {
     const [again, top] = [state.showing === key, scroller()?.scrollTop ?? 0]
     const typing = again && panel.contains(document.activeElement) ? document.activeElement!.id : ''
     const back = turnTo(key)
-    panel.innerHTML = `<div class="window" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}</div></div>`
+    panel.innerHTML = `<div class="window" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}</div></div>`
     const notes = [note, saver.ok ? '' : 'Saving does not work right now, so changes last until you close the app.'].filter(Boolean).map((text) => `<p class="note">${text}</p>`).join('')
     const foot = panel.querySelector('.body .foot')
     if (foot) foot.insertAdjacentHTML('beforebegin', notes)
@@ -145,6 +161,7 @@ export const makeShell = (game: Game) => {
     save()
     frame()
     tally()
+    desk.turned()
   }
   const tell = (text: string, undo: Undo | null = null) => {
     clearTimeout(timer)
@@ -176,6 +193,6 @@ export const makeShell = (game: Game) => {
   /** Shows which files could not be read at the start. */
   const warn = (problems: string[]) => open('problems', 'Some files could not be read', pic('alert'), `<p>Everything else in your town is still here.</p><ul class="notes gap">${problems.map((p) => `<li><span>${safe(p)}</span></li>`).join('')}</ul>`, '')
 
-  return { game, panel, hud, state, tally, badge, close, touch, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
+  return { game, panel, hud, state, desk, modal, tally, badge, close, touch, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
 }
 export type Shell = ReturnType<typeof makeShell>

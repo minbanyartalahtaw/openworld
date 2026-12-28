@@ -7,7 +7,7 @@ import { bare, button, face, none, pageFoot, pic, safe, toneButtons } from './ht
 import type { Shell } from './shell'
 
 /** The channel list, a channel's chat, and creating, editing and deleting channels. */
-export const makeChannels = ({ game, panel, state, open, close, frame, apply, tell, ask, attempt }: Shell, { talkbox }: Chat, planner: (on: boolean) => boolean) => {
+export const makeChannels = ({ game, panel, state, desk, open, close, frame, apply, tell, ask, attempt }: Shell, { talkbox }: Chat, planner: (on: boolean) => boolean) => {
   let order: Resident[] = []
   let seek = ''
   let word = ''
@@ -61,6 +61,7 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
   }
   const call = (id: string) => {
     close()
+    desk.leave()
     planner(false)
     if (game.room) game.leave()
     frame()
@@ -95,6 +96,10 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
       close()
       apply()
       if (!now.plan.spots.has(id)) return tell(`${name} is ready, but the map has no free place. Make room in Layout.`)
+      if (state.view === 'messages') {
+        desk.show(id)
+        return tell(`${name} is ready.`)
+      }
       if (game.room) game.leave()
       frame()
       game.look(id)

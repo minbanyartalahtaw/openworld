@@ -31,7 +31,7 @@ const starters = { agent: ['What can you help me with?', 'What do you need from 
 type Around = Omit<Shell, 'game'>
 
 /** The chat window. Agents and channels use the same one. */
-export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Around) => {
+export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, ask, desk }: Around) => {
   /** Text that was typed but not sent, by chat. */
   const unsent = new Map<string, string>()
   /** True while the key that opened the chat is still down, so it types nothing. */
@@ -167,7 +167,7 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
   const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false) => {
     const text = unsent.get(key) ?? ''
     const back = turnTo(`chat ${key}`)
-    panel.innerHTML = `<div class="window talkbox" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2>${title}</h2>${under}</div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
+    panel.innerHTML = `<div class="window talkbox" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2>${title}</h2>${under}</div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
       ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
     panel.hidden = false
@@ -193,6 +193,7 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
     area.value = ''
     sendButton(form).disabled = true
     say(key, text).then(() => {
+      desk.turned()
       redraw(key)
       if (showing(key)) panel.querySelector('.lines')!.scrollTop = 0
     }).catch((error: unknown) => {
