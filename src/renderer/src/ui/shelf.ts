@@ -56,7 +56,7 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     open('write', old ? 'Edit memory' : 'New memory', face(agent), `<form class="stack" data-form="memory" data-id="${safe(old?.id ?? '')}"><label for="text">What should ${safe(agent.name)} remember?</label>
       <textarea class="field" id="text" maxlength="${old ? limits.note : limits.memory}" rows="5" placeholder="Garden: roses at the fence, tulips next to the door">${safe(old?.text ?? '')}</textarea>
       <label class="check"><input type="checkbox" id="essential" ${old?.essential ? 'checked' : ''}><span>Essential: goes with every message</span></label><p class="wrong" id="wrong" hidden></p>
-      <div class="ask foot">${button('Cancel', 'plain', 'type="button" data-back')}${button('Save', 'go')}</div></form>`, 'Passwords and keys are never saved here, because agents send what they remember to the AI service.')
+      <div class="ask foot">${button('Cancel', 'plain', 'type="button" data-back')}${button('Save', 'go')}</div></form>`, 'Passwords and keys are never saved here, because agents send what they remember to the AI provider.')
     panel.querySelector('textarea')!.focus()
   }
   const kept = (agent: Resident, { problem, moved }: Kept) => {

@@ -487,7 +487,7 @@ export class Runner {
       const settings = store.settings.load()
       const model = mind.model ?? settings.model
       const provider = providers.get(model.provider)
-      if (!provider) throw new ProviderTrouble('model', 'The AI service of this agent is not in this version of the app. Choose another model in its settings.')
+      if (!provider) throw new ProviderTrouble('model', 'The AI provider of this agent is not in this version of the app. Choose another model in its settings.')
       run.used = { provider: provider.id, model: model.id }
       const folder = store.agents.workspace(agent)
       const asked = await this.prompt(run, provider, folder)

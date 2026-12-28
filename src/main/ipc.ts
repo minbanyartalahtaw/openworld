@@ -45,7 +45,7 @@ const oneChannel = shape<{ id: string }>({ id: aChannelId })
 const oneChat = shape<{ id: string }>({ id: aChatId })
 
 /** Keys belong in the system's keychain, so not even the user puts one on a bookshelf, where agents read. */
-const noSecrets = { problem: 'This looks like a password or a key. Agents would send it to the AI service, so it is not saved.' }
+const noSecrets = { problem: 'This looks like a password or a key. Agents would send it to the AI provider, so it is not saved.' }
 
 /** Opens a file or folder with the program of this computer. */
 async function openPath(path: string): Promise<void> {

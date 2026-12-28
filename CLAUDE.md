@@ -300,8 +300,8 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — ui polish — a channel has the same kind of Settings page, with Delete and Open chat at the bottom.
 - 2026-12-28 — ui polish — the Agents list always has a search box, and a click anywhere on a row opens the chat. Rows have no buttons: Settings is in the top bar of the chat.
 - 2026-12-28 — ui polish — the Channels list always has a search box too. Its rows work the same, and Settings is in the top bar of a channel chat too, next to the members button.
-- 2026-12-28 — ui polish — app settings are one window, opened with the gear top right in the town and in houses (not in Layout mode): AI service, Agents, Usage and limits, General, Data and about. It replaces the AI settings page. Settings in My house keeps only the color and Layout.
-- 2026-12-28 — ui polish — the gear has a still red dot only when the list of AI services is loaded and none is ready.
+- 2026-12-28 — ui polish — app settings are one window, opened with the gear top right in the town and in houses (not in Layout mode): AI Provider, Agents, Usage and limits, General, Data and about. It replaces the AI settings page. Settings in My house keeps only the color and Layout.
+- 2026-12-28 — ui polish — the gear has a still red dot only when the list of AI providers is loaded and none is ready.
 - 2026-12-28 — ui polish — text size (Normal, Large 1.15, Larger 1.3) is the page zoom, set by main, so every px size, label and click scales together.
 - 2026-12-28 — ui polish — picture quality: Automatic follows the speed of the computer, Low is a fixed 60% of the sharpest picture, High is always the sharpest.
 - 2026-12-28 — ui polish — the time of day when the app opens is a setting. "Same as last time" is the default.

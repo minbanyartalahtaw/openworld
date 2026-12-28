@@ -9,7 +9,7 @@ import { type makeMind, costNote, lists, option, select, sums } from './mind'
 import type { Shell } from './shell'
 
 export type Section = 'ai' | 'agents' | 'usage' | 'general' | 'about'
-const sections: [Section, string][] = [['ai', 'AI service'], ['agents', 'Agents'], ['usage', 'Usage and limits'], ['general', 'General'], ['about', 'Data and about']]
+const sections: [Section, string][] = [['ai', 'AI Provider'], ['agents', 'Agents'], ['usage', 'Usage and limits'], ['general', 'General'], ['about', 'Data and about']]
 const budgets = [budgetLimits.least, 0.25, 0.5, 1, 2, 5, 10, budgetLimits.most]
 const names: Record<Settings['opens' | 'text' | 'picture'], string> = {
   last: 'Same as last time', morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', midnight: 'Midnight',
@@ -25,12 +25,12 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   const keyBox = (p: ProviderInfo) => p.key === 'none'
     ? `<form class="send" data-form="key" data-provider="${p.id}"><input class="field" type="password" autocomplete="off" spellcheck="false" maxlength="${limits.key}" aria-label="API key for ${safe(p.name)}" placeholder="API key, if you want to use one">${button('Save key', 'go')}</form>`
     : `<p>${p.key === 'saved' ? 'Your API key is saved and locked by this computer.' : 'This computer has no safe place for keys, so your API key is only kept until you close the app.'}</p><div class="ask">${button('Remove the key', 'stop', `data-unkey="${p.id}"`)}</div>`
-  const services = () => brains.providers.map((p) => `<h3>${safe(p.name)} <b class="chip ${p.ready ? 'ready' : 'make'}">${p.ready ? 'Ready' : 'Not signed in'}</b></h3><p>${safe(p.account)}</p>${keyBox(p)}`).join('') || '<p>Looking for AI services…</p>'
+  const services = () => brains.providers.map((p) => `<h3>${safe(p.name)} <b class="chip ${p.ready ? 'ready' : 'make'}">${p.ready ? 'Ready' : 'Not signed in'}</b></h3><p>${safe(p.account)}</p>${keyBox(p)}`).join('') || '<p>Looking for AI providers…</p>'
   const choices = (what: 'opens' | 'text' | 'picture', title: string, all: readonly Settings[typeof what][], about: string) =>
     `<h3>${title}</h3><div class="seg" role="group" aria-label="${title}">${all.map((one) => `<button id="pick-${what}-${one}" data-choice="${what}" value="${one}" aria-pressed="${brains.settings[what] === one}">${names[one]}</button>`).join('')}</div><p class="note">${about}</p>`
 
   const pages: Record<Section, () => [body: string, note?: string]> = {
-    ai: () => [`<div id="services">${services()}</div>`, 'What you write to an agent, and the files it reads for you, go to the AI service you choose here. Everything else stays on this computer.'],
+    ai: () => [`<div id="services">${services()}</div>`, 'What you write to an agent, and the files it reads for you, go to the AI provider you choose here. Everything else stays on this computer.'],
     agents: () => {
       const { model, thinking, atOnce } = brains.settings
       const { least, most } = atOnceLimits
@@ -72,12 +72,12 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     const off = brains.providers.length > 0 && !brains.providers.some((p) => p.ready)
     const gear = find('#gear')
     gear.classList.toggle('off', off)
-    gear.title = off ? 'Settings. No AI service is connected.' : 'Settings'
+    gear.title = off ? 'Settings. No AI provider is connected.' : 'Settings'
     gear.setAttribute('aria-label', gear.title)
     drawServices()
     redraw('agents')
     mind.redraw()
-  }).catch((error: unknown) => console.error('No list of AI services', error))
+  }).catch((error: unknown) => console.error('No list of AI providers', error))
 
   const show = (next = section) => {
     if (state.showing === 'choices' && next === section) return

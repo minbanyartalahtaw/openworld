@@ -32,7 +32,7 @@ const brainLabel = (name: string) => `Model: ${name}. Change model and thinking`
 const brainBody = (mind: Mind) => {
   const { model, thinking } = effective(mind)
   const offers = brains.providers.filter((p) => p.models.length)
-  if (!offers.length) return brains.providers.length ? `<p>No AI service is connected.</p><div class="ask">${button('Settings', 'info', 'data-settings="ai"')}</div>` : '<p>Looking for AI services…</p>'
+  if (!offers.length) return brains.providers.length ? `<p>No AI provider is connected.</p><div class="ask">${button('Settings', 'info', 'data-settings="ai"')}</div>` : '<p>Looking for AI providers…</p>'
   const now = keyOf(model)
   const models = offers.map((p) => `<h3>${offers.length > 1 ? safe(p.name) : 'Model'}</h3><div class="brains" role="group" aria-label="${safe(p.name)}">${p.models.map((m) => {
     const key = keyOf({ provider: p.id, id: m.id })

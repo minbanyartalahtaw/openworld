@@ -92,7 +92,7 @@ const map = shape<MapSnapshot>({
 export const town = shape<Town>({ map, time: oneOf(times), color })
 
 /** Names that AI services give to themselves, their models and their thinking levels. */
-export const providerId = match(/^[a-z][a-z0-9-]{0,30}$/, 'the name of an AI service')
+export const providerId = match(/^[a-z][a-z0-9-]{0,30}$/, 'the name of an AI provider')
 const model = shape<Model>({ provider: providerId, id: match(/^[\w.:/@[\]-]{1,100}$/, 'the name of a model') })
 const thinking = match(/^[a-z0-9_-]{1,20}$/i, 'a thinking level')
 export const mind = shape<Mind>({ model: maybe(model), thinking: maybe(thinking) })

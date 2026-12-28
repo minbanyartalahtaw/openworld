@@ -19,7 +19,7 @@ export class Providers {
   }
 
   async setKey(id: string, key: string | null): Promise<void> {
-    if (!this.get(id)) throw new Error('No such AI service')
+    if (!this.get(id)) throw new Error('No such AI provider')
     await this.keys.set(id, key)
     this.known.delete(id)
   }
