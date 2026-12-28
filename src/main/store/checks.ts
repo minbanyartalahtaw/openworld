@@ -2,7 +2,7 @@ import {
   type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type SkillText, type Spot, type Thread, type Town,
   agentKinds, decorNames, limits, pairOf, streetNames, times, townMind
 } from '../../shared/town'
-import { type Fill, type Settings, atOnceLimits, budgetLimits, newSettings, pictures, textNames } from '../../shared/agent-events'
+import { type Fill, type Settings, type Way, atOnceLimits, budgetLimits, newSettings, pictures, textNames, ways } from '../../shared/agent-events'
 import { agentId, channelId } from './ids'
 
 /** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
@@ -117,6 +117,11 @@ export const talkState = shape<Talk>({ session: maybe(shape({ provider: provider
 /** Locked API keys, by AI service. */
 export const keyFile = shape<{ keys: Record<string, string> }>({
   keys: (value, at = 'keys') => Object.fromEntries(Object.entries(fieldsOf(value, at)).map(([name, locked]) => [providerId(name, at), filled()(locked, at)]))
+})
+
+export const way = oneOf(ways)
+export const linkFile = shape<{ ways: Record<string, Way | null> }>({
+  ways: (value, at = 'ways') => Object.fromEntries(Object.entries(fieldsOf(value, at)).map(([name, one]) => [providerId(name, at), maybe(way)(one, at)]))
 })
 
 /** The parts of an agent that live in `agent.json`. Lengths are free here: a person may have edited the file. */

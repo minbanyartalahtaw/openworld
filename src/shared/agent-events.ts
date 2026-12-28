@@ -68,6 +68,11 @@ export interface ModelChoice extends Choice {
   thinking: Choice[]
 }
 
+export const ways = ['account', 'key'] as const
+export type Way = (typeof ways)[number]
+export interface WayInfo { id: Way; name: string; about: string }
+export interface Joined { ok: boolean; text: string }
+
 /** An AI service as the settings show it. */
 export interface ProviderInfo extends Choice {
   ready: boolean

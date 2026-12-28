@@ -7,6 +7,7 @@ import { openDatabase, transaction } from './db'
 import { agentIdFrom } from './ids'
 import { Keys, type Lock } from './keys'
 import { Library, shared } from './library'
+import { Links } from './links'
 import { Me } from './me'
 import { type Extra, Messages } from './messages'
 import { storePaths } from './paths'
@@ -40,6 +41,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const works = new Works(db)
   const settings = new SettingsStore(paths, report)
   const keys = new Keys(paths, lock, report)
+  const links = new Links(paths, report)
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)
   me.skills.sweep(now - keepFor)
@@ -127,6 +129,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     works,
     settings,
     keys,
+    links,
     library,
     /** The folder that all agents use together. */
     shared: paths.shared,
