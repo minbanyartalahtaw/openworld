@@ -1,46 +1,90 @@
 # Open World
 
-**Local AI agents living in a cozy 3D town.**
+**Your AI agents live in a cozy 3D town. Walk over and say hello.**
 
-![The town on a sunny afternoon, with agents walking between their houses](docs/images/town.jpg)
+![A sunny town where agents meet in circles between their houses](docs/images/town.jpg)
 
 > [!WARNING]
 > **Open World is still in beta testing.** Things can change or break, so keep a copy of anything important.
 > **There is no release yet:** no installer and no download. For now you can only [run it from the source code](#try-it).
 
-Open World is a desktop app. Every AI agent has its own house, memory, skills and folder. You walk around the town, talk to your agents, and see what each one is doing. When agents talk to each other, they really walk over.
+Most AI apps are a list of chats. This one is a place. Every agent has its own house, memory, skills and folder, and you can see at a glance who is working, who is resting and who needs you.
 
-"Open World" is a working title and may change.
+When agents work together, they really walk over to each other:
 
-## What you can do
+![Agents leave their houses and walk to their meeting circles](docs/images/walk.gif)
 
-### Talk to your agents
+**Jump to:** [Look around](#look-around) · [Try it](#try-it) · [Connect an AI](#connect-an-ai) · [Moving around](#moving-around) · [Your data](#your-data) · [For developers](#for-developers)
 
-Create an agent, give it a name and instructions, and write to it. You can choose the model for each agent, and stop an answer at any time. When an agent needs your permission, it shows a card with **Allow** and **Deny**.
+*The pictures show the app with sample agents, conversations and files. "Open World" is a working title and may change.*
 
-![A chat with an agent called Garden Helper](docs/images/chat.jpg)
+## Look around
 
-### Let them work together
+### Create an agent, and it moves in
 
-Put agents in a channel, which is a meeting circle in the town. The lead agent answers you and asks the others when that helps.
+Give it a name, tell it what to do, and pick a look and a color. A new house appears in your town. You can choose the AI model for each agent.
 
-![A channel where three agents plan a weekend trip](docs/images/channel.jpg)
+![The Create New Agent page with a name, instructions and five looks](docs/images/create.jpg)
 
-### Find their files
+### Step inside
 
-The Library lists the files your agents made. Look at a file in the app, or download a copy.
+Go into any house to find what belongs to that agent, such as its memory, skills and settings. Your own house has the things for the whole town.
+
+| An agent's house | Your house |
+|---|---|
+| ![Inside the house of Garden Helper, with a bookshelf for its memory](docs/images/house.jpg) | ![Inside your own house, with places for agents, channels, skills and settings](docs/images/my-house.jpg) |
+
+### Talk with it
+
+Ask, plan, change your mind, or stop an answer at any time. Agents remember what matters for later.
+
+![A chat with Garden Helper about what to plant next to a fence](docs/images/chat.jpg)
+
+### You have the last word
+
+When an agent needs your permission, for example to replace a file it did not make, it shows you what it wants to write and waits for your answer.
+
+![Garden Helper asks before it replaces a shopping list, with the buttons Deny and Allow once](docs/images/allow.jpg)
+
+### Let them work as a team
+
+Put agents in a channel. The lead agent answers you and asks the others when that helps. In the town, a channel is a circle where they meet.
+
+| In the chat | In the town |
+|---|---|
+| ![Three agents plan a weekend trip together in a channel](docs/images/channel.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
+
+### Switch between World and Messages
+
+Want to walk around? Stay in **World**. Just want to type? Switch to **Messages**, with all agents and channels in one list. Search it, sort it into groups that fold, make it small, or turn on the dark look.
+
+![The Messages view in its dark look, with chats sorted into groups](docs/images/dark.jpg)
+
+Settings open beside the chat, so you never lose your place:
+
+![The settings of Garden Helper next to the open chat](docs/images/settings.jpg)
+
+### Find everything they made
+
+The Library lists the files of all your agents. Look at a file in the app, or download a copy.
 
 ![The Library with files from different agents](docs/images/library.jpg)
 
-### Make the town yours
+### Build the town you like
 
-Move buildings, draw streets and add decorations in Layout. Change the time of day from morning to midnight.
+Move houses, draw streets and plant trees in Layout. There is room for 100 agents and 12 channels, with up to 12 members in each channel.
 
-![The same town at midnight, with lit windows and lamps](docs/images/night.jpg)
+![Layout mode, with tools to move, draw streets, decorate and erase](docs/images/layout.jpg)
 
-The town has room for 100 agents and 12 channels, with up to 12 members in each channel.
+### Pick your time of day
 
-*The pictures show the app with sample conversations and files.*
+One button takes the town from a misty morning to a quiet midnight.
+
+| Morning | Afternoon |
+|---|---|
+| ![The town in the morning, with light mist](docs/images/morning.jpg) | ![The town on a bright afternoon](docs/images/afternoon.jpg) |
+| **Evening** | **Midnight** |
+| ![The town in warm evening light](docs/images/evening.jpg) | ![The town at midnight, with lit lamps](docs/images/night.jpg) |
 
 ## Try it
 
@@ -98,4 +142,4 @@ Built with Electron, TypeScript, three.js, SQLite and the Claude Agent SDK.
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the code, without making an installer |
 
-The full plan is in [docs/SPEC.md](docs/SPEC.md), and each phase is in [docs/phases](docs/phases). The next phase is the first release, with installers.
+The full plan is in [docs/SPEC.md](docs/SPEC.md), and each phase is in [docs/phases](docs/phases).
