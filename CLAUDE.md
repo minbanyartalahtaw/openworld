@@ -44,7 +44,7 @@ Agents physically walk to each other when they talk.
 | 3 | `docs/phases/phase-3-local-data.md` — agents, channels, notes saved on disk | done |
 | 4 | `docs/phases/phase-4-chat.md` — real answers from Claude | done |
 | 5 | `docs/phases/phase-5-agents-together.md` — agent-to-agent messages, channels, walking | done |
-| 6 | `docs/phases/phase-6-memory-skills-library.md` — memory, skills, Library real | not started |
+| 6 | `docs/phases/phase-6-memory-skills-library.md` — memory, skills, Library real | done |
 | 7 | `docs/phases/phase-7-release.md` — icons, installers, release checks | not started |
 
 ## Settled decisions (from the planning rounds)
@@ -141,7 +141,7 @@ src/
     stays in its own module, apart from the agent and channel lists.
   - `ui/` panels used by both views (chat, agent settings) must not import from `world/`.
   - New features add logic to main or `state/` first; `world/` only shows it.
-  - ESLint blocks `world/` imports in `state/` and in `ui/` `agents`, `chat`, `html` and `mind`.
+  - ESLint blocks `world/` imports in `state/` and in `ui/` `agents`, `chat`, `html`, `mind` and `shelf`.
     `state/town.ts` reaches the map only through `Land`, which `world/homes.ts` fills in. Still
     open: `ui/icons.ts` draws the portraits with the 3D style pack.
 
@@ -152,12 +152,13 @@ Everything lives under Electron's `app.getPath('userData')`
 
 ```
 agents/<agent-id>/
-  agent.json        name, look, color, house slot, created/updated, rules, tasks, skill lines
+  agent.json        name, look, color, house slot, created/updated, rules, tasks, skills turned off
   AGENTS.md         the agent's instructions (what the user typed on create)
   memory/           the agent's own memories, one .md file each
   skills/           the agent's own skills (SKILL.md folders)
   workspace/        the agent's working folder; files here show in the Library
-me/                 the owner's notes/ (one .md file each) and me.json (skills, tasks)
+me/                 the owner's notes/ (one .md file each), skills/ all agents share, me.json (tasks, skills turned off)
+shared/             files for all agents; they show in the Library too
 trash/              deleted agent folders, kept 30 days
 town.json           map layout, time of day, owner house color
 openworld.sqlite    channels, chats, messages, event log
@@ -263,3 +264,24 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — phase 5 — an agent that was asked something is not offered the asker as someone to message, because its answer goes back by itself.
 - 2026-12-28 — phase 5 — `OPENWORLD_REHEARSAL=1` with an unpackaged build swaps Claude for a free stand-in (`src/main/agents/rehearsal.ts`), for tests by hand and speed checks. The installed app ignores it.
 - 2026-12-28 — phase 5 — walkers ignore each other when they plan a way; only one that got stuck plans again around everybody who is standing still.
+- 2026-12-28 — phase 6 — two kinds of memory: essential ones go with every message (4 KB per agent), searchable ones are only found with a search. When the 4 KB are full, a new one becomes searchable and the bookshelf says so. At most 256 per agent, 2,000 characters each; longer ones from before are kept.
+- 2026-12-28 — phase 6 — memory, skill and Library tools are our own, next to `message_agent`. Search is by words (split with `Intl.Segmenter`, so Burmese works too), 10 results at most, no embeddings.
+- 2026-12-28 — phase 6 — "always / never" rules go into the agent's instructions, after an Allow/Deny card.
+- 2026-12-28 — phase 6 — **private details**: the app puts the user's email address in no instructions and no messages. A memory that looks like it holds an email address or phone number needs an Allow/Deny card. Passwords and keys are refused, even with Allow; they belong only in `safeStorage`.
+- 2026-12-28 — phase 6 — work that another agent asked for can use memories but not save memories, skills or rules. After reading a file in the same turn, saving a memory needs an Allow. Both are enforced in code, not only in the prompt.
+- 2026-12-28 — phase 6 — the chat shows a line for every memory saved, changed or forgotten. Forgotten ones stay in the trash for 30 days, and the agent is told with the next message not to use them. "Forget our conversation" keeps memories.
+- 2026-12-28 — phase 6 — the switch "Remember our talks" becomes "Save memories": off means nothing new is saved, but what is there is still used.
+- 2026-12-28 — phase 6 — skills are folders with a `SKILL.md`, in the agent's `skills/` or shared in `me/skills/`; only names and descriptions are in the prompt, `use_skill` loads the rest. At most 20 on per agent, shared ones included. Shared skills are on for everybody and can be turned off per agent. Old skill lines are converted once.
+- 2026-12-28 — phase 6 — a copied skill folder starts off, and shows what is inside with warnings first. Agents change only their own skills, after an Allow. No downloads.
+- 2026-12-28 — phase 6 — one `shared/` folder for all agents. They may change each other's files there, but are asked before changing one the user put there or edited.
+- 2026-12-28 — phase 6 — the Library indexes all `workspace/` folders and `shared/`. Its folders are labels. Only documents, pictures and tables open with a double click; anything else only "Show in folder", because it could be a program. No Delete button. Files of a deleted agent leave the Library and come back with Undo.
+- 2026-12-28 — phase 6 — the Claude engine tells the model the account's email address, and no setting stops it. A small plugin of our own (`resources/privacy-plugin/`) lets only the date through. If the engine does not take it, nothing is answered.
+- 2026-12-28 — phase 6 — conversations from before Phase 6 hold that address in the engine's own copy, so they are not continued: each agent starts a new conversation once and gets the newest messages of its chat.
+- 2026-12-28 — phase 6 — PINs count as passwords; card numbers count as private details, like phone numbers.
+- 2026-12-28 — phase 6 — reading a file, or words of other agents, makes a turn "mixed": then saving or forgetting a memory needs an Allow, and the card says why.
+- 2026-12-28 — phase 6 — when the computer has no file watcher left, the Library looks by itself every 4 seconds.
+- 2026-12-28 — phase 6 — Undo keeps the bookshelf, star board or Study open and shows what came back.
+- 2026-12-28 — phase 6 — usage is not written out in Details or AI settings any more: **Usage** in Details and **See usage** in AI settings open a page with three big numbers (answers, tokens, estimated cost). For the town it shows today and this month.
+- 2026-12-28 — phase 6 — an agent page has three buttons: Edit, Go in and Talk. Channels, usage and files are quiet rows in one list; Delete is on the Edit page.
+- 2026-12-28 — phase 6 — in the Agents list the buttons are Show and Talk; a click on the face or name opens the details.
+- 2026-12-28 — phase 6 — the line with model, tokens, money and time under each answer is gone; it is still saved, and See usage adds it up. An agent's Details have a Memories row that opens the same page as its bookshelf.

@@ -18,7 +18,8 @@ after every update of the package. Only `src/main/agents/claude/` may import it;
 | Option | Why |
 |---|---|
 | `cwd` | The agent's own `workspace/` |
-| `settingSources: []`, `strictMcpConfig`, `skills: []`, `plugins: []`, `settings` | Nothing from the user's own Claude Code setup reaches an agent |
+| `settingSources: []`, `strictMcpConfig`, `skills: []`, `settings` | Nothing from the user's own Claude Code setup reaches an agent |
+| `plugins: [{ type: 'local', path }]` | Our own small plugin that keeps the account's email address out (see below) |
 | `settingsDelivery: 'initialize'` | Settings do not show on the command line |
 | `tools` | Only Read, Write, Edit, Glob and Grep exist |
 | `hooks.PreToolUse` with `onFailure: 'block'` | Our check runs before every tool call. Needed because reads inside `cwd` never reach `canUseTool` |
@@ -33,6 +34,18 @@ after every update of the package. Only `src/main/agents/claude/` may import it;
 | `settings.autoCompactEnabled`, `autoCompactWindow` | Long conversations are summed up at about 100,000 tokens. The engine keeps 33,000 free, so the window is 133,000 |
 | `abortController` | Stop |
 | `env` | No `CLAUDE*` variables except sign-in, no statistics or update checks, 4 retries |
+
+## The email address of the account
+
+- With a Claude sign-in, the engine puts a `# userEmail` block in front of the first message. No setting turns it off.
+- A plugin can. `resources/privacy-plugin/` has one hook on `prompt.context` that lets only `currentDate` through,
+  so blocks that a later engine adds stay out too. The engine must be able to read it, so it lies outside `app.asar`.
+- The `init` message lists the plugins that were taken. `withPrivacy()` stops the turn when ours is missing.
+- **The engine writes that block into the saved conversation.** Going on with a conversation from before the
+  plugin sends the address again. That is why `talk.version` exists: older conversations are not resumed, and
+  the agent gets the newest messages of the chat in a new one.
+- Free test: point `ANTHROPIC_BASE_URL` at a small service on this computer and `CLAUDE_CONFIG_DIR` at a folder
+  with a made-up account, then look for the address in every request. Do this again after every SDK update.
 
 ## Good to know
 

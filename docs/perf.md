@@ -47,3 +47,18 @@ the Phase 2 table (Intel). Ten agents each asked another agent something, with 1
   same agent it took about 60 s, because an agent answers one at a time.
 - Up to 40 agents walked at once. No two came closer than 0.6 m, and nobody stood still for 4 s on the way.
   An earlier run had one agent stuck behind another; a stuck agent now plans a way around those who stand.
+
+## 2026-12-28, Phase 6: the Library with 100 agents and 50 files each
+
+Unpackaged build, 1920×1080 on a hidden Wayland display, 5,000 real files.
+
+| What | Time |
+|---|---|
+| Listing all 5,000 files, with a fresh look at the disk | 41 to 57 ms |
+| Filtering while you type | 7 to 25 ms |
+| Back to all files (200 rows are drawn at once) | 28 to 57 ms |
+| Longest gap between two frames in 9 s, while it kept looking for changes | 17 ms |
+
+- A new file showed after 1.4 to 4 s. Other programs had used all 128 file watchers of this computer
+  (`fs.inotify.max_user_instances`), so the app looked by itself every 4 s. With a free watcher it looks 0.3 s after
+  a change; that was not measured here.
