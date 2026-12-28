@@ -9,7 +9,7 @@ import type { Shell } from './shell'
 export const option = (value: string, text: string, now: string) => `<option value="${safe(value)}" ${value === now ? 'selected' : ''}>${safe(text)}</option>`
 export const select = (what: string, title: string, options: string) => `<label><span>${title}</span><select class="field" id="pick-${what}" data-mind="${what}">${options}</select></label>`
 
-const same = (now: string) => option('', 'Same as the town', now)
+const same = (now: string, name: string | undefined) => option('', name ? `Default (${name})` : 'Default', now)
 
 /** The lists of models and thinking levels. */
 export const lists = (model: Model | null, thinking: string | null, real: Model, uses = '') => {
@@ -19,8 +19,8 @@ export const lists = (model: Model | null, thinking: string | null, real: Model,
   const levels = levelsOf(real)
   const about = choiceOf(real)?.about
   const lost = thinking && !levels.some((l) => l.id === thinking) ? option(thinking, nameOfLevel(real, thinking), thinking) : ''
-  return select('model', uses ? 'Model' : 'Default model', `${uses ? same(now) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`)
-    + select('thinking', uses ? 'Thinking' : 'Default thinking level', `${uses ? same(thinking ?? '') : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
+  return select('model', uses ? 'Model' : 'Default model', `${uses ? same(now, nameOfModel(brains.settings.model)) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`)
+    + select('thinking', uses ? 'Thinking' : 'Default thinking level', `${uses ? same(thinking ?? '', levels.find((l) => l.id === brains.settings.thinking)?.name) : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
     + (about || uses ? `<p>${uses ? `Uses ${safe(uses)}.` : `${safe(nameOfModel(real))}:`} ${about ? `${safe(about)}.` : ''}</p>` : '')
 }
 
