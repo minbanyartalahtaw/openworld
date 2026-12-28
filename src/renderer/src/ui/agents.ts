@@ -71,9 +71,13 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     const draft = Object.assign(state.born!, { name, instructions })
     attempt(() => saveAgent(draft), (look) => {
       if (!look) return tell('The map has no free place for a new house. Make room in Layout.')
+      if (draft.id) {
+        state.born = null
+        apply()
+        return show(look.id)
+      }
       close()
       apply()
-      if (draft.id) return show(look.id)
       if (!game.designing) {
         if (game.room) game.leave()
         frame()

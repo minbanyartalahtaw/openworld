@@ -6,6 +6,9 @@ import { now, room } from '../world/plan'
 import type { Place } from '../world/village'
 import { button, face, find, pic, safe } from './html'
 
+/** Pages where something is made, changed or asked. */
+const forms = new Set(['shape', 'edit', 'ask'])
+
 /** The parts every panel shares: the window, messages, going in and out, and what is being edited. */
 export const makeShell = (game: Game) => {
   const [panel, hud, veil, toast] = ['#panel', '#hud', '#veil', '#toast'].map((q) => find(q))
@@ -16,6 +19,8 @@ export const makeShell = (game: Game) => {
     picked: null as Pick | null,
     /** Which panel is open. */
     showing: '',
+    /** The pages you came through to get here, with how far each was scrolled. */
+    trail: [] as { page: string; top: number }[],
     /** What to do when the open question is answered with yes, and when Undo is pressed. */
     yes: null as (() => void) | null,
     back: null as Undo | null,
@@ -33,13 +38,25 @@ export const makeShell = (game: Game) => {
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'chat' : p.id === 'library' ? 'library' : 'house'))
   const close = () => {
     panel.hidden = true
-    Object.assign(state, { showing: '', yes: null, draft: null, born: null })
+    Object.assign(state, { showing: '', trail: [], yes: null, draft: null, born: null })
+  }
+  /** The part of a page that scrolls: a long list, or else the whole page. */
+  const scroller = () => panel.querySelector('.places') ?? panel.querySelector('.body')
+  /**
+   * Makes `key` the open page and gives its Back button, which leads to the page before it. Every page is on
+   * the trail once. Forms have their own Cancel, and are never a place to go back to.
+   */
+  const turnTo = (key: string) => {
+    if (state.showing && !forms.has(state.showing)) state.trail.push({ page: state.showing, top: scroller()?.scrollTop ?? 0 })
+    state.trail = state.trail.filter((step) => step.page !== key)
+    state.showing = key
+    return state.trail.length && !forms.has(key) ? '<button class="btn plain back" data-back><span>Back</span></button>' : ''
   }
   const open = (key: string, title: string, icon: string, body: string, note = saver.ok ? 'Saved on this computer.' : 'Saving does not work right now, so changes last until you close the app.') => {
     const [again, top] = [state.showing === key, panel.querySelector('.body')?.scrollTop ?? 0]
-    panel.innerHTML = `<div class="window" role="dialog" aria-label="${title}"><header>${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}${note && `<p class="note">${note}</p>`}</div></div>`
+    const back = turnTo(key)
+    panel.innerHTML = `<div class="window" role="dialog" aria-label="${title}"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}${note && `<p class="note">${note}</p>`}</div></div>`
     panel.hidden = false
-    state.showing = key
     if (again) panel.querySelector('.body')!.scrollTop = top
     else panel.querySelector<HTMLElement>('[data-close]')!.focus()
   }
@@ -94,7 +111,7 @@ export const makeShell = (game: Game) => {
     state.back = null
   }
   const ask = (title: string, body: string, act: string, then: () => void) => {
-    open('ask', title, pic('bin'), `${body}<div class="ask">${button('Cancel', 'plain', 'data-close')}${button(act, 'stop', 'data-yes')}</div>`, '')
+    open('ask', title, pic('bin'), `${body}<div class="ask">${button('Cancel', 'plain', 'data-back')}${button(act, 'stop', 'data-yes')}</div>`, '')
     state.yes = then
   }
 
@@ -110,6 +127,6 @@ export const makeShell = (game: Game) => {
   /** Shows which files could not be read at the start. */
   const warn = (problems: string[]) => open('problems', 'Some files could not be read', pic('alert'), `<p>Everything else in your town is still here.</p><ul class="notes gap">${problems.map((p) => `<li><span>${safe(p)}</span></li>`).join('')}</ul>`, '')
 
-  return { game, panel, hud, state, tally, badge, close, open, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
+  return { game, panel, hud, state, tally, badge, close, open, turnTo, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
 }
 export type Shell = ReturnType<typeof makeShell>

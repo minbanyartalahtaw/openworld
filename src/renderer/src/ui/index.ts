@@ -36,7 +36,7 @@ const drawHud = (hud: HTMLElement) => {
 export const startUi = (game: Game) => {
   drawHud(find('#hud'))
   const shell = makeShell(game)
-  const { panel, hud, state, tally, badge, close, enter, leave, frame, apply, tell, hush, attempt } = shell
+  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt } = shell
   const [actions, prompt, hour] = ['.actions', '#prompt', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let calm = 0
 
@@ -116,6 +116,25 @@ export const startUi = (game: Game) => {
     house.settings()
   }
 
+  /** Goes back to the page you came from, or closes the window when there is none. */
+  const back = () => {
+    const from = state.trail.pop()
+    if (!from) return close()
+    Object.assign(state, { showing: '', yes: null, draft: null, born: null })
+    const [page, id] = from.page.split(' ')
+    const agent = residents.find((r) => r.id === id)
+    if (page === 'agent') agents.show(id)
+    else if (page === 'chat' && agent) chat.chat(agent)
+    else if (page === 'chat') (id.includes('.') ? chat.peek : team.show)(id)
+    else if (page === 'file') library.show(id)
+    else if (page === 'files') library.list()
+    else openThing(page === 'notes' ? 'memory' : page)
+    // What was open is gone.
+    if (!state.showing) return close()
+    const list = scroller()
+    if (list) list.scrollTop = from.top
+  }
+
   game.onOpen = openThing
   game.onDoor = (id) => (channels.some((c) => c.id === id) ? team.show(id) : enter(id))
   game.onExit = leave
@@ -172,6 +191,7 @@ export const startUi = (game: Game) => {
       setHour()
     } else if (hit.dataset.open) openThing(hit.dataset.open)
     else if ('close' in hit.dataset) close()
+    else if ('back' in hit.dataset) back()
     else if ('extra' in hit.dataset) {
       const extra = panel.querySelector<HTMLElement>('#extra')!
       extra.hidden = !extra.hidden

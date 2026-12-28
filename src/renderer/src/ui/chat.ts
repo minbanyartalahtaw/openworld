@@ -20,7 +20,7 @@ const all = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(
 type Around = Omit<Shell, 'game'>
 
 /** The chat window. Agents and channels use the same one. */
-export const makeChat = ({ panel, state, tell, attempt, ask }: Around) => {
+export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) => {
   /** Text that was typed but not sent, by chat. */
   const unsent = new Map<string, string>()
   /** True while the key that opened the chat is still down, so it types nothing. */
@@ -139,11 +139,11 @@ export const makeChat = ({ panel, state, tell, attempt, ask }: Around) => {
   /** `closed` shows a chat that you can only read. */
   const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false) => {
     const text = unsent.get(key) ?? ''
-    panel.innerHTML = `<div class="window talkbox" role="dialog" aria-label="${title}"><header>${icon}<div><h2>${title}</h2><span>${under}</span></div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
+    const back = turnTo(`chat ${key}`)
+    panel.innerHTML = `<div class="window talkbox" role="dialog" aria-label="${title}"><header>${back}${icon}<div><h2>${title}</h2><span>${under}</span></div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
       ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
     panel.hidden = false
-    state.showing = `chat ${key}`
     held = true
     drawn = ''
     pulse(key)

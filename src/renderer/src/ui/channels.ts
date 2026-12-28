@@ -43,7 +43,7 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
     seek = ''
     order = [...residents].sort((a, b) => Number(next.members.includes(b.id)) - Number(next.members.includes(a.id)))
     state.draft = next
-    open('edit', old ? `Edit ${safe(old.name)}` : 'New channel', pic('chat'), `<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
+    open('edit', old ? 'Edit Channel' : 'New channel', pic('chat'), `<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
       <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
       <h3>Members <span id="crew">${next.members.length} of ${most}</span></h3><input class="field" id="seek" aria-label="Search agents" placeholder="Search agents"><ul class="choose">${crewRows()}</ul>
       <div class="ask">${button('Cancel', 'plain', old ? `data-channel="${id}"` : 'data-open="channels"')}${button(old ? 'Save' : 'Make channel', 'go', 'form="draft"')}</div>`, '')
@@ -77,9 +77,13 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
     const draft = state.draft!
     const about = panel.querySelector<HTMLInputElement>('#cabout')!.value.trim()
     attempt(() => saveChannel({ ...draft, name, about }), ({ id }) => {
+      if (draft.id) {
+        state.draft = null
+        apply()
+        return show(id)
+      }
       close()
       apply()
-      if (draft.id) return show(id)
       if (!now.plan.spots.has(id)) return tell(`${name} is ready, but the map has no free place. Make room in Layout.`)
       if (game.room) game.leave()
       frame()
