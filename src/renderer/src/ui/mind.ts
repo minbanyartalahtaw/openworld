@@ -1,6 +1,7 @@
-import { type ProviderInfo, atOnceLimits } from '../../../shared/agent-events'
+import { type ProviderInfo, atOnceLimits, budgetLimits } from '../../../shared/agent-events'
 import { type Mind, type Model, limits } from '../../../shared/town'
 import { brains, choiceOf, describe, effective, keyOf, levelsOf, loadProviders, modelOf, nameOfLevel, nameOfModel, saveSettings, townWith, withModel } from '../state/mind'
+import { readUsage, sumLine } from '../state/records'
 import { api } from '../state/store'
 import { button, pic, safe } from './html'
 import type { Shell } from './shell'
@@ -28,12 +29,15 @@ const mindLists = (mind: Mind) => {
 /** The model and thinking level of one agent, inside its settings or while it is being made. */
 export const mindFields = (mind: Mind) => `<div class="mind" data-of="agent">${mindLists(mind)}</div>`
 
+const budgets = [budgetLimits.least, 0.25, 0.5, 1, 2, 5, 10, budgetLimits.most]
+
 /** The AI settings of the town: what agents think with, how many work at once, and how you are signed in. */
 export const makeMind = ({ panel, state, open, tell, attempt }: Shell) => {
   const townLists = () => {
-    const { model, thinking, atOnce } = brains.settings
+    const { model, thinking, atOnce, budget } = brains.settings
     const { least, most } = atOnceLimits
-    return select('atOnce', 'Agents working at once', Array.from({ length: most - least + 1 }, (_, i) => option(String(i + least), String(i + least), String(atOnce))).join('')) + lists(model, thinking, model, null)
+    return select('atOnce', 'Agents working at once', Array.from({ length: most - least + 1 }, (_, i) => option(String(i + least), String(i + least), String(atOnce))).join(''))
+      + select('budget', 'Most one message may cost', [...new Set([...budgets, budget])].sort((a, b) => a - b).map((n) => option(String(n), `$${n.toFixed(2)}`, String(budget))).join('')) + lists(model, thinking, model, null)
   }
   const keyBox = (p: ProviderInfo) => p.key === 'none'
     ? `<form class="send" data-form="key" data-provider="${p.id}"><input class="field" type="password" autocomplete="off" spellcheck="false" maxlength="${limits.key}" aria-label="API key for ${safe(p.name)}" placeholder="API key, if you want to use one">${button('Save key', 'go')}</form>`
@@ -54,8 +58,12 @@ export const makeMind = ({ panel, state, open, tell, attempt }: Shell) => {
   }
   const refresh = () => loadProviders().then(redraw).catch((error: unknown) => console.error('No list of AI services', error))
   const show = () => {
-    open('ai', 'AI settings', pic('star'), `<p>What your agents think with. Each agent can have its own choice: open its settings.</p><div class="mind gap" data-of="town">${townLists()}</div><p class="gap">More thinking gives better answers to hard questions. It is slower and uses more of your plan or money.</p><div id="services">${services()}</div>`, 'What you write to an agent, and the files it reads for you, go to the AI service you choose here. Everything else stays on this computer.')
+    open('ai', 'AI settings', pic('star'), `<p>What your agents think with. Each agent can have its own choice: open its settings.</p><div class="mind gap" data-of="town">${townLists()}</div><p class="gap">More thinking gives better answers to hard questions. It is slower and uses more of your plan or money. One message can make several agents work; when that reaches the limit, they stop.</p><h3>Used so far</h3><ul class="used" id="used"><li>Counting…</li></ul><p>The money is an estimate at the prices for API keys. With a Claude plan you do not pay it on top.</p><div id="services">${services()}</div>`, 'What you write to an agent, and the files it reads for you, go to the AI service you choose here. Everything else stays on this computer.')
     void refresh()
+    readUsage().then(({ today, month }) => {
+      const box = panel.querySelector('#used')
+      if (box) box.innerHTML = `<li><b>Today</b><span>${sumLine(today)}</span></li><li><b>This month</b><span>${sumLine(month)}</span></li>`
+    }).catch((error: unknown) => console.error('No usage', error))
   }
   const setKey = (provider: string, key: string | null) => attempt(() => api().providers.key({ provider, key }), () => {
     panel.querySelectorAll<HTMLInputElement>('#services input').forEach((input) => { input.value = '' })
@@ -72,7 +80,7 @@ export const makeMind = ({ panel, state, open, tell, attempt }: Shell) => {
     if (field.closest('[data-of=town]')) {
       const { settings } = brains
       const model = modelOf(value)
-      const next = what === 'model' ? (model ? townWith(settings, model) : settings) : what === 'thinking' ? { ...settings, thinking: value } : { ...settings, atOnce: Number(value) }
+      const next = what === 'model' ? (model ? townWith(settings, model) : settings) : what === 'thinking' ? { ...settings, thinking: value } : { ...settings, [what === 'budget' ? 'budget' : 'atOnce']: Number(value) }
       return attempt(() => saveSettings(next), () => {
         if (state.showing === 'ai') again(panel.querySelector('[data-of=town]')!, townLists())
       })

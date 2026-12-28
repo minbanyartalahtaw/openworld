@@ -3,6 +3,7 @@ import { files } from '../state/files'
 import { statusOf } from '../state/live'
 import { blankAgent, channelsOf, dropAgents, freeSlot, limit, profileOf, residents, saveAgent, tones } from '../state/town'
 import { describe } from '../state/mind'
+import { readUsage, sumLine } from '../state/records'
 import { button, count, face, pic, safe, toneButtons } from './html'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
@@ -37,8 +38,13 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     if (!r) return
     open(`agent ${id}`, safe(r.name), face(r), `<p>House ${r.slot + 1}. ${safe(r.trait)}. Uses ${safe(describe(r.mind))}.</p><h3>Instructions</h3><div class="brief" tabindex="0">${safe(r.instructions) || 'No instructions yet.'}</div>
       <h3>Channels</h3><div class="wrap">${channelsOf(id).map((c) => button(safe(c.name), 'info', `data-channel="${c.id}"`)).join('') || '<p>Not in a channel yet.</p>'}</div>
+      <h3>Used so far</h3><p id="used">Counting…</p>
       <h3>Files</h3>${files().some((f) => f.who === id) ? button('See files in the Library', 'info', `data-by="${id}"`) : '<p>Open the agent’s folder from Settings in its house.</p>'}
       <div class="ask">${button('Talk', 'go', `data-talk="${id}"`)}${button('Go in', 'main', `data-enter="home-${id}"`)}${button('Edit', 'info', `data-shape="${id}"`)}${button('Delete', 'stop', `data-fire="${id}"`)}</div>`)
+    readUsage().then(({ agents }) => {
+      const line = state.showing === `agent ${id}` && panel.querySelector('#used')
+      if (line) line.textContent = `${sumLine(agents[id] ?? { answers: 0, tokens: 0, usd: 0 })}.`
+    }).catch((error: unknown) => console.error('No usage', error))
   }
   const edit = (id: string, slot = freeSlot()) => {
     const old = residents.find((r) => r.id === id)

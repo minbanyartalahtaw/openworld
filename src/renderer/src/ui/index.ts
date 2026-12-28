@@ -1,6 +1,6 @@
 import { type AgentKind, times } from '../../../shared/town'
-import type { AgentEvent, AgentStatus } from '../../../shared/agent-events'
-import { liveOf } from '../state/live'
+import type { AgentStatus } from '../../../shared/agent-events'
+import { type Ears, liveOf, waitsFor } from '../state/live'
 import { api } from '../state/store'
 import { type Resident, addNote, channels, clock, dropNote, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
 import { type Game, type Job, statusText, twice } from '../world/game'
@@ -51,7 +51,7 @@ export const startUi = (game: Game) => {
   }
 
   const library = makeLibrary(shell)
-  const chat = makeChat({ ...shell, gather: (id) => game.gather(id) })
+  const chat = makeChat(shell)
   const house = makeHouse(shell)
   const mind = makeMind(shell)
   const agents = makeAgents(shell)
@@ -162,7 +162,7 @@ export const startUi = (game: Game) => {
     if (e.target === panel) return state.born ? undefined : close()
     if (!hit) return
     if (chat.press(hit.dataset)) return
-    const { find: seekId, enter: into, tone, forget, task, rule, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, file, kind, by, unkey } = hit.dataset
+    const { find: seekId, enter: into, tone, forget, task, rule, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, file, kind, by, unkey, pair } = hit.dataset
     const own = game.room?.place.owner && profileOf(game.room.place.owner)
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
@@ -210,6 +210,7 @@ export const startUi = (game: Game) => {
       agents.show(agent)
     } else if (shape !== undefined) agents.edit(shape)
     else if (fire) agents.remove(residents.find((r) => r.id === fire)!)
+    else if (pair) chat.peek(pair)
     else if (talk) chat.chat(residents.find((r) => r.id === talk)!)
     else if (born && hat) agents.wear(hat as AgentKind)
     else if (draft && member) team.toggleMember(member)
@@ -326,11 +327,25 @@ export const startUi = (game: Game) => {
   game.show('village')
   frame()
   if (trayOf(now.plan).length) planner(true)
-  /** An agent did something, or was already busy when the page opened. */
-  const hear = (id: string, event?: AgentEvent) => {
-    game.setJob(id, jobs[liveOf(id)?.status ?? 'idle'] ?? null)
-    chat.hear(id, event)
+  /** The town and the open chat show what the agents do. */
+  const ears: Ears = {
+    agent: (id, event) => {
+      const live = liveOf(id)
+      const where = live?.task?.where
+      game.setJob(id, jobs[live?.status ?? 'idle'] ?? null, where?.kind === 'channel' ? where.id : null)
+      chat.hear(event)
+    },
+    message: (thread) => {
+      if (thread.kind === 'channel') game.renote(thread.id)
+      chat.added(thread)
+    },
+    chain: () => {
+      game.recall(waitsFor)
+      chat.hear()
+    },
+    fill: () => chat.hear(),
+    walk: (walk) => game.errand(walk)
   }
   void mind.refresh()
-  return { ...shell, hear }
+  return { ...shell, ears }
 }

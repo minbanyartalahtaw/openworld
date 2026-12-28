@@ -1,23 +1,26 @@
 import type { AgentEvent, Doing, Live } from '../../../shared/agent-events'
-import { type Message, limits } from '../../../shared/town'
+import { type Message, type Thread, limits } from '../../../shared/town'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
-import { isBusy, liveOf, statusOf } from '../state/live'
+import { emptied, isBusy, leftOf, nowIn, readFill, statusOf } from '../state/live'
 import { describe } from '../state/mind'
+import { useLine } from '../state/records'
 import { api } from '../state/store'
-import { type Resident, channels, residents } from '../state/town'
+import { type Resident, channels, nameOf, residents } from '../state/town'
 import { button, face, pic, safe } from './html'
 import type { Shell } from './shell'
 
 const doing: Record<Doing, (label: string) => string> = {
   read: (f) => `Reading ${f}`, write: (f) => `Writing ${f}`, edit: (f) => `Changing ${f}`,
-  search: (f) => (f ? `Searching in ${f}` : 'Searching its files'), list: (f) => (f ? `Looking into ${f}` : 'Looking at its files')
+  search: (f) => (f ? `Searching in ${f}` : 'Searching its files'), list: (f) => (f ? `Looking into ${f}` : 'Looking at its files'), message: (f) => `Writing to ${f}`
 }
+/** Several names in a sentence. */
+const all = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
 
-/** What the chat needs from the window around it. `gather` is told when somebody wrote in a channel. */
-type Around = Omit<Shell, 'game'> & { gather: (channel: string) => void }
+/** What the chat needs from the window around it. */
+type Around = Omit<Shell, 'game'>
 
 /** The chat window. Agents and channels use the same one. */
-export const makeChat = ({ gather, panel, state, tell, attempt, ask }: Around) => {
+export const makeChat = ({ panel, state, tell, attempt, ask }: Around) => {
   /** Text that was typed but not sent, by chat. */
   const unsent = new Map<string, string>()
   /** True while the key that opened the chat is still down, so it types nothing. */
@@ -32,22 +35,45 @@ export const makeChat = ({ gather, panel, state, tell, attempt, ask }: Around) =
     if (!chat.lines.length) return '<li class="quiet">No messages yet. Write the first one.</li>'
     return `${chat.more ? `<li class="older">${button('Show older messages', 'plain', 'data-older')}</li>` : ''}${chat.lines.map(bubble).join('')}`
   }
-  const bubble = (t: Message, i: number, all: Message[]) => {
+  const bubble = (t: Message, i: number, lines: Message[]) => {
+    if (t.who === 'note') return `<li class="aside"><span>${safe(t.text)}</span></li>`
     const who = residents.find((r) => r.id === t.who)
-    const more = all[i - 1]?.who === t.who && all[i - 1].name === t.name
+    const more = lines[i - 1]?.who === t.who && lines[i - 1].name === t.name && lines[i - 1].to === t.to
+    const to = t.to ? ` to ${safe(nameOf(t.to) ?? 'an agent')}` : ''
     const cut = t.stopped ? `<em>${t.text ? 'Stopped here' : 'Stopped before it answered'}</em>` : ''
-    const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}`
+    const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}${t.use ? `<small>${safe(useLine(t.use))}</small>` : ''}`
     if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}">${text}</li>`
-    return `<li class="msg${more ? ' more' : ''}" style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('group')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}</b>`}${text}</div></li>`
+    return `<li class="msg${more ? ' more' : ''}" style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('group')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
   }
 
-  /** What is going on right now, under the saved messages. */
-  const present = (agent: Resident, live: Live) => {
+  const askCards = (agent: Resident, live: Live) => {
     const who = safe(agent.name)
-    const cards = live.asks.map((a) => `<div class="card"><p><b>${who} wants to ${a.name === 'write' ? 'replace' : 'change'} ${safe(a.label)}.</b> ${who} did not make this file.</p><div class="ask">${button('Deny', 'stop', `data-deny="${a.request}"`)}${button('Allow once', 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
-    const error = live.error && `<div class="card bad"><p>${safe(live.error.text)}</p><div class="ask">${['signin', 'model', 'billing'].includes(live.error.trouble) ? button('AI settings', 'info', 'data-open="ai"') : ''}${button('Try again', 'go', `data-again="${agent.id}"`)}</div></div>`
-    const now = live.status === 'queued' ? 'Waiting until another agent is done' : live.status === 'tool' && live.tool ? safe(doing[live.tool.name](live.tool.label)) : live.status === 'thinking' && !live.text ? 'Thinking' : ''
-    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? '<p class="typing"></p>' : ''}${now ? `<span class="doing"><i></i>${now}</span>` : ''}${cards}${error || ''}</div></li>`
+    return live.asks.map((a) => `<div class="card"><p>${a.name === 'message' ? `<b>${who} wants to write to ${safe(a.label)}:</b> ${safe(a.text ?? '')}` : `<b>${who} wants to ${a.name === 'write' ? 'replace' : 'change'} ${safe(a.label)}.</b> ${who} did not make this file.`}</p><div class="ask">${button('Deny', 'stop', `data-deny="${a.request}"`)}${button('Allow once', 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
+  }
+  const act = (live: Live) => (live.status === 'tool' && live.tool ? safe(doing[live.tool.name](live.tool.label)) : '')
+  const doingLine = (text: string) => `<span class="doing"><i></i>${text}</span>`
+  /** An agent that writes in this chat right now. */
+  const present = (key: string, agent: Resident, live: Live) => {
+    const who = safe(agent.name)
+    const error = live.error && `<div class="card bad"><p>${safe(live.error.text)}</p><div class="ask">${['signin', 'model', 'billing'].includes(live.error.trouble) ? button('AI settings', 'info', 'data-open="ai"') : ''}${button('Try again', 'go', `data-again="${key}"`)}</div></div>`
+    const now = live.status === 'queued' ? 'Waiting until another agent is done' : live.status === 'tool' ? act(live) : live.status === 'thinking' && !live.text ? 'Thinking' : ''
+    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? `<p class="typing" data-who="${agent.id}"></p>` : ''}${now ? doingLine(now) : ''}${askCards(agent, live)}${error || ''}</div></li>`
+  }
+  /** An agent that is busy somewhere else, but because of this chat, or although you wait for it here. */
+  const elsewhere = (key: string, agent: Resident, live: Live) => {
+    if (live.status === 'error') return ''
+    const { root, from } = live.task!
+    const own = root.id === key ? act(live) || (live.status === 'queued' ? 'Waiting for its turn' : 'Working on it')
+      : `Busy ${root.kind === 'channel' ? `in ${safe(channels.find((c) => c.id === root.id)?.name ?? 'a channel')}` : `with something for ${safe(nameOf(from) ?? 'another agent')}`}`
+    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${safe(agent.name)}</b>${doingLine(own)}${askCards(agent, live)}</div></li>`
+  }
+  /** What is going on right now, under the saved messages. */
+  const current = (key: string) => {
+    const { here, away, waiting } = nowIn(key)
+    const known = (list: [string, Live][]) => list.flatMap(([id, live]): [Resident, Live][] => residents.filter((r) => r.id === id).map((r) => [r, live]))
+    const idle = waiting.filter((w) => !here.some(([id]) => id === w.who))
+    return known(here).map(([agent, live]) => present(key, agent, live)).join('') + known(away).map(([agent, live]) => elsewhere(key, agent, live)).join('')
+      + idle.map(({ who, on }) => `<li class="aside"><span>${safe(nameOf(who) ?? 'An agent')} is waiting for ${safe(all(on.map((id) => nameOf(id) ?? 'an agent')))}</span></li>`).join('')
   }
   const showing = (key: string) => state.showing === `chat ${key}`
   /** Draws the messages again, if this chat is still open. */
@@ -59,34 +85,45 @@ export const makeChat = ({ gather, panel, state, tell, attempt, ask }: Around) =
   const pulse = (key: string) => {
     const box = showing(key) && panel.querySelector<HTMLElement>('.now')
     if (!box) return
-    const [agent, live] = [residents.find((r) => r.id === key), liveOf(key)]
     const status = panel.querySelector('[data-live]')
     if (status && status.textContent !== statusOf(key)) status.textContent = statusOf(key)
-    const html = agent && live ? present(agent, live) : ''
+    const html = current(key)
     if (html !== drawn || !box.childElementCount !== !html) box.innerHTML = drawn = html
-    const typing = box.querySelector('.typing')
-    if (typing && live) {
+    for (const typing of box.querySelectorAll<HTMLElement>('.typing')) {
+      const text = nowIn(key).here.find(([id]) => id === typing.dataset.who)?.[1].text ?? ''
       const node = typing.firstChild ?? typing.appendChild(document.createTextNode(''))
       const old = node.nodeValue ?? ''
-      if (live.text.startsWith(old)) (node as Text).appendData(live.text.slice(old.length))
-      else node.nodeValue = live.text
+      if (text.startsWith(old)) (node as Text).appendData(text.slice(old.length))
+      else node.nodeValue = text
     }
+    const left = leftOf(key)
+    const fill = panel.querySelector<HTMLElement>('[data-fill]')
+    if (fill) {
+      fill.hidden = left === null
+      fill.textContent = `Context: ${left}% left`
+    }
+    const hint = panel.querySelector('#hint')
+    if (!hint) return
     const busy = isBusy(key)
     panel.querySelector<HTMLElement>('[data-halt]')!.hidden = !busy
-    const hint = panel.querySelector('#hint')!
-    const text = busy ? `${agent!.name} is working. What you write now is answered next.` : hintOf(key)
+    const text = busy ? 'What you write now is answered next. Stop ends everything that was started here.' : hintOf(key)
     if (hint.textContent !== text) hint.textContent = text
   }
-  const hintOf = (key: string) => `Enter sends. Shift + Enter starts a new line.${channels.some((c) => c.id === key) ? ' Agents do not answer in channels yet.' : ''}`
-  /** An agent did something. */
-  const hear = (key: string, event?: AgentEvent) => {
-    if (!showing(key)) return
-    if (event?.type === 'message_done') redraw(key)
-    if (event?.type === 'text_delta') {
-      cancelAnimationFrame(beat)
-      beat = requestAnimationFrame(() => pulse(key))
-    } else pulse(key)
+  const hintOf = (key: string) => {
+    const channel = channels.find((c) => c.id === key)
+    if (channel && !channel.members.length) return 'Nobody is in this channel yet. Add agents with Edit, and they can answer.'
+    return `Enter sends. Shift + Enter starts a new line.${channel ? ` ${nameOf(channel.lead) ?? 'The lead'} answers, and asks the others when that helps.` : ''}`
   }
+  const shown = () => (state.showing.startsWith('chat ') ? state.showing.slice(5) : null)
+  /** An agent did something. It can matter for any chat, so the open one is drawn again. */
+  const hear = (event?: AgentEvent) => {
+    const key = shown()
+    if (!key) return
+    cancelAnimationFrame(beat)
+    if (event?.type === 'text_delta') beat = requestAnimationFrame(() => pulse(key))
+    else pulse(key)
+  }
+  const added = ({ id }: Thread) => redraw(id)
 
   const failed = (text: string) => (error: unknown) => {
     console.error(error)
@@ -94,24 +131,26 @@ export const makeChat = ({ gather, panel, state, tell, attempt, ask }: Around) =
   }
   /** Reads one page further back. */
   const older = () => {
-    const key = panel.querySelector<HTMLElement>('.write')?.dataset.id
+    const key = shown()
     if (!key || turning || !chatOf(key)?.more) return
     turning = true
     readOlder(key).then(() => redraw(key)).catch(failed('Older messages could not be read.')).finally(() => { turning = false })
   }
-  const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string) => {
+  /** `closed` shows a chat that you can only read. */
+  const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false) => {
     const text = unsent.get(key) ?? ''
     panel.innerHTML = `<div class="window talkbox" role="dialog" aria-label="${title}"><header>${icon}<div><h2>${title}</h2><span>${under}</span></div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
-      <form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form></div></div>`
+      ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
     panel.hidden = false
     state.showing = `chat ${key}`
     held = true
     drawn = ''
     pulse(key)
-    const area = panel.querySelector('textarea')!
-    area.focus()
-    area.setSelectionRange(text.length, text.length)
+    const area = panel.querySelector('textarea')
+    area?.focus()
+    area?.setSelectionRange(text.length, text.length)
+    if (closed) panel.querySelector<HTMLElement>('[data-close]')!.focus()
     if (!chatOf(key)) readChat(key).then(() => redraw(key)).catch(failed('This chat could not be read.'))
   }
   const sendButton = (form: HTMLElement) => form.querySelector<HTMLButtonElement>('[type=submit]')!
@@ -121,11 +160,11 @@ export const makeChat = ({ gather, panel, state, tell, attempt, ask }: Around) =
     const text = area.value.trim()
     area.focus()
     if (!text) return
+    if (channels.some((c) => c.id === key && !c.members.length)) return tell('Nobody is in this channel yet. Add agents with Edit first.')
     unsent.delete(key)
     area.value = ''
     sendButton(form).disabled = true
     say(key, text).then(() => {
-      if (channels.some((c) => c.id === key)) gather(key)
       redraw(key)
       if (showing(key)) panel.querySelector('.lines')!.scrollTop = 0
     }).catch((error: unknown) => {
@@ -139,16 +178,24 @@ export const makeChat = ({ gather, panel, state, tell, attempt, ask }: Around) =
       sendButton(panel).disabled = false
     })
   }
-  const chat = (agent: Resident) => talkbox(agent.id, safe(agent.name), face(agent), `<i data-live>${statusOf(agent.id)}</i>. ${safe(describe(agent.mind))}`, `${button('Start fresh', 'plain', `data-fresh="${agent.id}"`)}${button('Details', 'plain', `data-agent="${agent.id}"`)}`, '')
+  const chat = (agent: Resident) => {
+    talkbox(agent.id, safe(agent.name), face(agent), `<i data-live>${statusOf(agent.id)}</i>. ${safe(describe(agent.mind))}`, `<b class="chip later" data-fill hidden title="When it is used up, older messages are summed up and the talk goes on"></b>${button('Details', 'plain', `data-agent="${agent.id}"`)}`, '')
+    readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
+  }
+  /** What two agents wrote to each other. */
+  const peek = (id: string) => {
+    const [a, b] = id.split('.').map((one) => safe(nameOf(one) ?? 'an agent who left'))
+    talkbox(id, `${a} and ${b}`, pic('chat'), 'What these two wrote to each other. You can only read here.', '', '', true)
+  }
 
   const typed = (form: HTMLElement, text: string) => {
     unsent.set(form.dataset.id!, text)
     sendButton(form).disabled = !text.trim()
   }
   /** Asks first, because an agent cannot remember again what it forgot. */
-  const fresh = (agent: Resident) => ask(`Start fresh with ${safe(agent.name)}?`, `<p>${safe(agent.name)} forgets this conversation, and stops if it is working. You can still read all messages here, and its files stay.</p>`, 'Start fresh', () => attempt(() => api().chat.fresh({ id: agent.id }), () => {
-    chat(agent)
-    tell(`${agent.name} starts fresh from your next message.`)
+  const fresh = (agent: Resident) => ask(`Forget the conversation with ${safe(agent.name)}?`, `<p>${safe(agent.name)} forgets everything you talked about, and stops if it is working. You can still read all messages, and its files stay.</p>`, 'Forget', () => attempt(() => api().chat.fresh({ id: agent.id }), () => {
+    emptied(agent.id)
+    tell(`${agent.name} forgot your conversation.`)
   }))
   /** The buttons of a chat. */
   const press = ({ halt, allow, deny, again, fresh: clean }: DOMStringMap) => {
@@ -175,6 +222,6 @@ export const makeChat = ({ gather, panel, state, tell, attempt, ask }: Around) =
     const lines = e.target as HTMLElement
     if (lines.matches('.lines') && lines.scrollHeight - lines.clientHeight + lines.scrollTop < 300) older()
   }, true)
-  return { talkbox, post, chat, typed, hear, press }
+  return { talkbox, post, chat, peek, typed, hear, added, press }
 }
 export type Chat = ReturnType<typeof makeChat>

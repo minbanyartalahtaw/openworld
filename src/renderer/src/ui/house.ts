@@ -1,5 +1,6 @@
-import { limits } from '../../../shared/town'
-import { type Resident, addNote, channelsOf, dropNote, mine, profileOf, residents, save, tones } from '../state/town'
+import { limits, pairOf } from '../../../shared/town'
+import { activityLine, clockOf, readActivity } from '../state/records'
+import { type Resident, addNote, channels, channelsOf, dropNote, mine, profileOf, residents, save, tones } from '../state/town'
 import { statusText } from '../world/game'
 import { style } from '../world/style'
 import { mindFields } from './mind'
@@ -11,7 +12,7 @@ const row = (text: string, on: boolean, attrs: string) => `<li><span>${text}</sp
 const bars = (skills: [string, number][]) => skills.map(([t, v], i) => `<div class="bar" style="--v:${v}%;--c:${[signals.go, signals.info, signals.main][i % 3]}"><b>${safe(t)} ${v}%</b></div>`).join('')
 
 /** What the things in a house open: notes, skills, tasks and settings. Also the list of buildings. */
-export const makeHouse = ({ game, panel, open, badge, tell, attempt }: Shell) => {
+export const makeHouse = ({ game, panel, state, open, badge, tell, attempt }: Shell) => {
   let word = ''
 
   const rows = () => {
@@ -62,19 +63,35 @@ export const makeHouse = ({ game, panel, open, badge, tell, attempt }: Shell) =>
     tell('Removed.', () => Promise.resolve(list.splice(at, 0, gone).length + 1))
   }
 
+  /** The last things an agent did with others, in its board room. */
+  const activity = (agent: Resident) => readActivity(agent.id).then((list) => {
+    const box = state.showing === 'tasks' && panel.querySelector('#activity')
+    if (!box) return
+    box.innerHTML = list.map((one) => {
+      const channel = channels.find((c) => c.name === one.channel)
+      const place = channel ? `data-channel="${channel.id}"` : one.other && !one.channel && residents.some((r) => r.id === one.other!.id) ? `data-pair="${pairOf(agent.id, one.other.id).id}"` : ''
+      const text = `<span>${safe(activityLine(one))}</span><time>${clockOf(one.at)}</time>`
+      return `<li>${place ? `<button class="did" title="Read what was said" ${place}>${text}</button>` : `<p class="did">${text}</p>`}</li>`
+    }).join('') || '<li>Nothing yet. When this agent works with others, you see it here.</li>'
+  }).catch((error: unknown) => console.error('No activity', error))
+
   /** Opens a thing in an agent's house. Anything unknown opens its settings. */
   const agentThing = (agent: Resident, what: string) => {
     const who = safe(agent.name)
     const own = profileOf(agent)
     if (what === 'memory') return open('memory', `${who}: memory`, pic('book'), `<ul class="notes">${own.memory.map((m, i) => `<li><span>${safe(m.text)}</span><button class="btn stop x" aria-label="Forget this" data-forget="${i}">✕</button></li>`).join('') || '<li>Nothing saved yet.</li>'}</ul><form class="send" data-form="memory"><input class="field" aria-label="New memory" maxlength="${limits.note}" placeholder="Something to remember"><button class="btn go"><span>Save</span></button></form>`)
     if (what === 'skills') return open('skills', `${who}: skills`, pic('star'), bars(own.skills) || '<p>No skills yet.</p>')
-    if (what === 'tasks') return open('tasks', `${who}: tasks`, pic('check'), `<ul class="notes">${own.tasks.map(([t, done], i) => tick(safe(t), done, `data-task="${agent.id}:${i}"`)).join('') || '<li>No tasks yet.</li>'}</ul>`)
+    if (what === 'tasks') {
+      open('tasks', `${who}: tasks`, pic('check'), `<ul class="notes">${own.tasks.map(([t, done], i) => tick(safe(t), done, `data-task="${agent.id}:${i}"`)).join('') || '<li>No tasks yet.</li>'}</ul><h3>Last activity</h3><ul class="notes" id="activity"><li>Looking…</li></ul>`)
+      return void activity(agent)
+    }
     if (what === 'routines') return open('routines', `${who}: routines`, pic('alert'), `<ul class="notes">${own.routines.map(([when, t]) => `<li><span><b>${safe(when)}</b><br>${safe(t)}</span></li>`).join('') || '<li>No routines yet.</li>'}</ul>`)
     return open('settings', `${who}: settings`, pic('gear'), `<form class="stack" data-form="name"><label for="name">Name</label><input class="field" id="name" maxlength="${limits.name}" required value="${who}"><label for="guide">Instructions</label><textarea class="field" id="guide" maxlength="${limits.instructions}" rows="5" required>${safe(agent.instructions)}</textarea><div class="ask">${button('Save', 'go')}</div></form>
       <h3>AI</h3>${mindFields(agent.mind)}
       <h3>Color of the house and clothes</h3>${toneButtons(tones, agent.color, 'tone')}
       <h3>Rules</h3><ul class="set">${own.switches.map(([t, on], i) => row(t, on, `data-rule="${i}"`)).join('')}</ul>
       <h3>Channels</h3><div class="wrap">${channelsOf(agent.id).map((c) => button(safe(c.name), 'info', `data-channel="${c.id}"`)).join('') || '<p>Not in a channel yet.</p>'}</div>
+      <h3>Conversation</h3><p>You and ${who} have one conversation that goes on. Older parts are summed up when it gets long.</p><div class="ask">${button('Forget our conversation', 'plain', `data-fresh="${agent.id}"`)}</div>
       <h3>Folder</h3><p>Everything ${who} owns is in one folder on this computer.</p><div class="ask">${button('Open agent folder', 'info', 'data-folder')}</div>
       <h3>Delete</h3>${button('Delete this agent', 'stop', 'data-open="delete"', 'bin')}`)
   }

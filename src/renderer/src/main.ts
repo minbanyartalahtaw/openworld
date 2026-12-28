@@ -26,7 +26,7 @@ const start = async () => {
   makeIcons()
   const game = new Game(document.querySelector<HTMLCanvasElement>('#world')!, document.querySelector<HTMLElement>('#labels')!)
   const shell = startUi(game)
-  await startLive(shell.hear)
+  await startLive(shell.ears)
   addEventListener('pagehide', () => void saver.flush())
   document.addEventListener('visibilitychange', () => { if (document.hidden) void saver.flush() })
   document.querySelector('#opening')!.classList.add('done')

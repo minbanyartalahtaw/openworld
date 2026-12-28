@@ -2,11 +2,13 @@ import type { Message, Thread } from '../../../shared/town'
 import { api } from './store'
 import { channels } from './town'
 
+/** A chat's key is the id of its agent, channel or pair, which are never the same. */
+
 /** The part of a chat that was read so far, oldest first, and whether there is more before it. */
 export interface Chat { lines: Message[]; more: boolean }
 const chats = new Map<string, Chat>()
 
-const threadOf = (id: string): Thread => ({ kind: channels.some((c) => c.id === id) ? 'channel' : 'agent', id })
+const threadOf = (id: string): Thread => ({ kind: id.includes('.') ? 'pair' : channels.some((c) => c.id === id) ? 'channel' : 'agent', id })
 export const chatOf = (id: string) => chats.get(id)
 
 /** Reads the newest page of a chat, unless it was read before. */
@@ -36,13 +38,16 @@ const put = (id: string, line: Message) => {
   lines.push(line)
   lines.sort((a, b) => a.id - b.id)
 }
-export const hearAnswer = put
+/** Main added a message to a chat. */
+export const hearMessage = ({ kind, id }: Thread, message: Message) => {
+  put(id, message)
+  const channel = kind === 'channel' && message.who !== 'note' && channels.find((c) => c.id === id)
+  if (channel) Object.assign(channel, { count: channel.count + 1, last: message })
+}
 
 /** Saves what you wrote and adds it to the chat. An agent then starts to answer. */
 export const say = async (id: string, text: string) => {
   await readChat(id)
-  const channel = channels.find((c) => c.id === id)
-  const line = channel ? await api().messages.add({ id, text }) : (await api().chat.send({ id, text })).message
-  put(id, line)
-  if (channel) Object.assign(channel, { count: channel.count + 1, last: line })
+  const thread = threadOf(id)
+  hearMessage(thread, await (thread.kind === 'channel' ? api().channels.send({ id, text }) : api().chat.send({ id, text })))
 }
