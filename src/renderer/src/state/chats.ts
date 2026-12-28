@@ -1,4 +1,5 @@
 import type { Message, Thread } from '../../../shared/town'
+import { hearInbox } from './inbox'
 import { api } from './store'
 import { channels } from './town'
 
@@ -49,5 +50,7 @@ export const hearMessage = ({ kind, id }: Thread, message: Message) => {
 export const say = async (id: string, text: string) => {
   await readChat(id)
   const thread = threadOf(id)
-  hearMessage(thread, await (thread.kind === 'channel' ? api().channels.send({ id, text }) : api().chat.send({ id, text })))
+  const message = await (thread.kind === 'channel' ? api().channels.send({ id, text }) : api().chat.send({ id, text }))
+  hearMessage(thread, message)
+  hearInbox(thread, message, true)
 }

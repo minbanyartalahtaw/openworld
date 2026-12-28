@@ -1,5 +1,6 @@
 import '@fontsource/lilita-one'
 import '@fontsource-variable/rubik'
+import { loadInbox } from './state/inbox'
 import { api, loadTown } from './state/store'
 import { startLive } from './state/live'
 import { brains, loadSettings } from './state/mind'
@@ -20,6 +21,7 @@ const start = async () => {
     if (saved.town) await api().town.setAside()
     save()
   }
+  await loadInbox()
   const { opens } = brains.settings
   if (opens !== 'last' && opens !== clock.time) {
     clock.time = opens
