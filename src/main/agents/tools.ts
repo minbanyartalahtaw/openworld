@@ -43,9 +43,7 @@ export interface Desk {
   /** Writes a line in the chat that nobody said. */
   note: (text: string) => void
   log: (kind: Happened['kind']) => void
-  changed: (what: 'memory' | 'skills' | 'library' | 'instructions') => void
-  /** Finds the file in the agent's own folder or in the shared one. */
-  file: (path: string) => { place: string; path: string } | null
+  changed: (what: 'memory' | 'skills' | 'instructions') => void
 }
 
 const denied = 'The user said no. Do not try it again; go on without it.'
@@ -55,7 +53,7 @@ const short = (text: string, most: number): string => {
   return line.length > most ? `${line.slice(0, most)}…` : line
 }
 
-/** The tools for memories, rules, skills and the Library. Work for another agent gets only those that change nothing about the agent. */
+/** The tools for memories, rules and skills. Work for another agent gets only those that change nothing about the agent. */
 export function ownTools(desk: Desk): Tool[] {
   const { store, agent, name, forOther } = desk
   const shelf = store.agents.memory(agent)
@@ -217,28 +215,11 @@ export function ownTools(desk: Desk): Tool[] {
       return yes('Saved. You can use it from the next message on.')
     }
   }
-  const file: Tool = {
-    name: 'library_file',
-    about: 'Puts a file you made into a folder of the user’s Library, so it is easy to find. This is only a label: the file stays where it is, and its path does not change.',
-    fields: { path: 'The path of the file, as you use it with your other tools', folder: `The name of the Library folder, such as “Recipes”, at most ${limits.folder} characters. Empty takes the file out of its folder.` },
-    call: ({ path, folder }) => {
-      const label = short(word(folder), 1000)
-      const spot = desk.file(word(path))
-      const id = spot && store.library.find(spot.place, spot.path)
-      if (!id) return Promise.resolve(no('There is no such file in your folder or in the shared folder.'))
-      if (label.length > limits.folder || /\p{Cc}/u.test(label)) return Promise.resolve(no(`The name of a folder has at most ${limits.folder} characters.`))
-      desk.doing('file', label)
-      store.library.setFolder(id, label)
-      desk.changed('library')
-      return Promise.resolve(yes(label ? `It is in the Library folder “${label}” now.` : 'It is in no Library folder now.'))
-    }
-  }
 
   const has = shelf.list().length > 0
   return [
     ...(forOther ? [] : [...(saves ? [remember, update] : []), forget, rule, learn]),
     ...(has || !forOther ? [search] : []),
-    ...(skills().length ? [use] : []),
-    file
+    ...(skills().length ? [use] : [])
   ]
 }

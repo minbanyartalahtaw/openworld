@@ -182,7 +182,7 @@ test('an agent that another one asked can look things up, but changes nothing ab
   store.agents.memory(bo).add('Has a cat', false)
   store.skills('me').save(null, { name: 'Letters', about: 'Letters', text: 'Dear' })
   await say(ann, 'Go')
-  expect(offered).toEqual(['search_memories', 'use_skill', 'library_file'])
+  expect(offered).toEqual(['search_memories', 'use_skill'])
   expect(shelf(bo)).toEqual([['Has a cat', false]])
 })
 
@@ -290,19 +290,6 @@ test('two agents share a folder, but not their own ones', async () => {
   writeFileSync(plan, 'by the user, and much longer')
   await say(bo, 'Change it')
   expect(cards).toEqual([{ name: 'edit', label: 'shared/plan.txt' }])
-})
-
-test('a file gets a folder in the Library, by its short or its full path', async () => {
-  start({ Ann: async (use, turn, n) => {
-    if (n === 2) return (await use('library_file', { path: '../agent.json', folder: 'X' })).text
-    await act(turn, { kind: 'write', path: 'soup.txt' }, (file) => writeFileSync(file, 'Soup'))
-    return (await use('library_file', { path: 'soup.txt', folder: 'Recipes' })).text
-  } })
-  const id = agent('Ann')
-  await say(id, 'Soup')
-  expect(store.library.list()).toMatchObject([{ path: 'soup.txt', folder: 'Recipes', by: id }])
-  await say(id, 'More')
-  expect(lines(id).at(-1)).toContain('no such file')
 })
 
 test('a memory you remove is taken back from a running conversation, once', async () => {

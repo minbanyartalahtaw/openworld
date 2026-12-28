@@ -10,10 +10,9 @@ export type AgentStatus = 'idle' | 'queued' | 'thinking' | 'tool' | 'needs_user'
 export type FileDoing = 'read' | 'write' | 'edit' | 'search' | 'list'
 /**
  * Everything an agent does: things with files, writing to another agent, looking through its memories, saving,
- * changing or forgetting one, adding a rule to its instructions, using a skill, writing one, and putting a file
- * in a folder of the Library.
+ * changing or forgetting one, adding a rule to its instructions, using a skill, and writing one.
  */
-export type Doing = FileDoing | 'message' | 'recall' | 'remember' | 'change' | 'forget' | 'rule' | 'skill' | 'learn' | 'file'
+export type Doing = FileDoing | 'message' | 'recall' | 'remember' | 'change' | 'forget' | 'rule' | 'skill' | 'learn'
 
 export type Trouble = 'signin' | 'limit' | 'busy' | 'offline' | 'model' | 'billing' | 'steps' | 'refused' | 'budget' | 'other'
 

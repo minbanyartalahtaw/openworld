@@ -508,7 +508,7 @@ export class Runner {
           memories: store.agents.memory(agent).essential(), skills: store.listSkills(agent).filter((one) => one.on),
           today: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         }),
-        tools: [...(others.length ? [messageTool((to, text) => this.hand(run, to, text))] : []), ...this.ownTools(run, reach)],
+        tools: [...(others.length ? [messageTool((to, text) => this.hand(run, to, text))] : []), ...this.ownTools(run)],
         thinking: await providers.thinking(model, mind.thinking ?? settings.thinking),
         check: (act) => judge(reach(), act, (spot) => store.works.isYours(this.ownerOf(agent, spot), spot.root, spot.path)),
         ask: (act) => this.ask(run, act.kind, this.label(reach(), act)),
@@ -671,8 +671,8 @@ export class Runner {
     return yes
   }
 
-  /** What a run lets the agent do about itself: its memories, its rules, its skills and the Library. */
-  private ownTools(run: Run, reach: () => Reach): Tool[] {
+  /** What a run lets the agent do about itself: its memories, its rules and its skills. */
+  private ownTools(run: Run): Tool[] {
     const { job } = run
     const { agent } = job
     const { store } = this
@@ -690,12 +690,7 @@ export class Runner {
       changed: (what) => {
         if (what === 'memory') this.emit('memory:changed', { agent })
         else if (what === 'skills') this.emit('skills:changed', { owner: agent })
-        else if (what === 'library') this.emit('library:changed', undefined)
         else this.emit('agent:instructions', { id: agent, instructions: store.agents.brief(agent).instructions })
-      },
-      file: (path) => {
-        const spot = spotOf(reach(), path)
-        return spot && spot.place !== 'skill' ? { place: this.ownerOf(agent, spot), path: spot.path } : null
       }
     })
     return tools.map((tool) => ({
