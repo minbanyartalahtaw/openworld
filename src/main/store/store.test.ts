@@ -242,7 +242,7 @@ test('a model, a conversation and settings are still there after a restart', () 
   const { id } = store.agents.create(draft('Ann', 0))
   const mind = { model: { provider: 'claude', id: 'opus' }, thinking: 'high' }
   const talk = { session: { provider: 'claude', id: 's1' }, heard: 7, since: 2, cost: 0.25, fill: { used: 900, size: 100_000 }, forgot: ['Likes tea'], version: 2 }
-  const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5, budget: 2 }
+  const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5, budget: 2, opens: 'midnight', text: 'larger', picture: 'high' } as const
   store.agents.update(id, { mind })
   store.agents.keepTalk(id, talk)
   store.settings.save(next)
@@ -250,6 +250,14 @@ test('a model, a conversation and settings are still there after a restart', () 
   expect(store.agents.brief(id)).toMatchObject({ mind, talk })
   expect(store.agents.list()[0]).not.toHaveProperty('talk')
   expect(store.settings.load()).toEqual(next)
+})
+
+test('settings from before a choice existed keep what was chosen', () => {
+  const old = { model: { provider: 'claude', id: 'opus' }, thinking: 'high', atOnce: 7, budget: 5 }
+  writeFileSync(join(root, 'settings.json'), JSON.stringify({ version: 1, ...old }))
+  reopen()
+  expect(store.settings.load()).toEqual({ ...old, opens: 'last', text: 'normal', picture: 'auto' })
+  expect(store.problems()).toEqual([])
 })
 
 test('damaged settings are set aside and the usual ones are used', () => {

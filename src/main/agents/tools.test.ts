@@ -1,3 +1,4 @@
+import { newSettings } from '../../shared/agent-events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,7 +42,7 @@ const start = (plays: Record<string, Play>) => {
     yield { type: 'text', text: await plays[name](use, turn, n) }
   })
   ;[events, cards, allow] = [[], [], true]
-  store.settings.save({ model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3, budget: 1 })
+  store.settings.save({ ...newSettings(), model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3, budget: 1 })
   runner = new Runner(store, new Providers([fake], store.keys), <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => {
     events.push({ event, payload })
     const inner = event === 'agent:event' ? (payload as IpcEvents['agent:event']).event : null

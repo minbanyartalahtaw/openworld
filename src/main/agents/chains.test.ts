@@ -1,3 +1,4 @@
+import { newSettings } from '../../shared/agent-events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -36,7 +37,7 @@ const start = (plays: Record<string, Play>, { atOnce = 3, budget = 1, usd = 0 } 
     if (text) yield { type: 'text', text }
   })
   events = []
-  store.settings.save({ model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce, budget })
+  store.settings.save({ ...newSettings(), model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce, budget })
   runner = new Runner(store, new Providers([fake], store.keys), (event, payload) => { events.push({ event, payload } as (typeof events)[number]) }, 'Open World')
 }
 const whose = (turn: Turn) => /^You are (\w+)/.exec(turn.system)?.[1] ?? 'summary'

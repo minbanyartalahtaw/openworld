@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { AgentEvent } from '../../shared/agent-events'
+import { type AgentEvent, newSettings } from '../../shared/agent-events'
 import type { IpcEvents } from '../../shared/ipc'
 import { type Store, openStore } from '../store'
 import { FakeProvider } from './fake'
@@ -23,7 +23,7 @@ const emit: Emit = (name, payload) => {
 const start = (play: (turn: Turn, n: number) => AsyncIterable<Step>) => {
   fake = new FakeProvider(play)
   events = []
-  store.settings.save({ model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3, budget: 1 })
+  store.settings.save({ ...newSettings(), model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3, budget: 1 })
   runner = new Runner(store, new Providers([fake], store.keys), emit, 'Open World')
 }
 beforeEach(() => {

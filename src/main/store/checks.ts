@@ -2,7 +2,7 @@ import {
   type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type SkillText, type Spot, type Thread, type Town,
   agentKinds, decorNames, limits, pairOf, streetNames, times, townMind
 } from '../../shared/town'
-import { type Fill, type Settings, atOnceLimits, budgetLimits, newSettings } from '../../shared/agent-events'
+import { type Fill, type Settings, atOnceLimits, budgetLimits, newSettings, pictures, textNames } from '../../shared/agent-events'
 import { agentId, channelId } from './ids'
 
 /** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
@@ -96,7 +96,7 @@ export const providerId = match(/^[a-z][a-z0-9-]{0,30}$/, 'the name of an AI ser
 const model = shape<Model>({ provider: providerId, id: match(/^[\w.:/@[\]-]{1,100}$/, 'the name of a model') })
 const thinking = match(/^[a-z0-9_-]{1,20}$/i, 'a thinking level')
 export const mind = shape<Mind>({ model: maybe(model), thinking: maybe(thinking) })
-export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most), budget: orElse(amount(budgetLimits.least, budgetLimits.most), () => newSettings().budget) })
+export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most), budget: orElse(amount(budgetLimits.least, budgetLimits.most), () => newSettings().budget), opens: orElse(oneOf(['last', ...times]), () => newSettings().opens), text: orElse(oneOf(textNames), () => newSettings().text), picture: orElse(oneOf(pictures), () => newSettings().picture) })
 export const apiKey = match(new RegExp(`^[\\x21-\\x7e]{8,${limits.key}}$`), 'an API key')
 
 /**

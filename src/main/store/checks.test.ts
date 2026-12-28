@@ -43,11 +43,12 @@ test('changes may leave fields out, but not carry wrong ones', () => {
 })
 
 test('settings, model names and keys are checked', () => {
-  const good = { model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3, budget: 2.5 }
+  const good = { model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3, budget: 2.5, opens: 'evening', text: 'large', picture: 'low' }
   expect(settings(good)).toEqual(good)
   expect(settings({ ...good, budget: undefined }).budget).toBe(1)
+  for (const opens of ['last', 'morning', 'afternoon', 'evening', 'midnight']) expect(settings({ ...good, opens }).opens).toBe(opens)
   expect(mind({ model: { provider: 'local', id: 'qwen3:30b@q4/x' }, thinking: null }).model?.id).toBe('qwen3:30b@q4/x')
-  for (const bad of [{ atOnce: 0 }, { atOnce: 11 }, { atOnce: 2.5 }, { thinking: 'very hard' }, { model: { provider: '../x', id: 'a' } }, { model: { provider: 'claude', id: '--flag x' } }]) expect(() => settings({ ...good, ...bad }), JSON.stringify(bad)).toThrow()
+  for (const bad of [{ atOnce: 0 }, { atOnce: 11 }, { atOnce: 2.5 }, { thinking: 'very hard' }, { opens: 'noon' }, { opens: null }, { text: 'huge' }, { text: 1.3 }, { text: 'toString' }, { picture: 'ultra' }, { picture: null }, { model: { provider: '../x', id: 'a' } }, { model: { provider: 'claude', id: '--flag x' } }]) expect(() => settings({ ...good, ...bad }), JSON.stringify(bad)).toThrow()
   expect(apiKey('sk-ant-api03-abc_DEF')).toBe('sk-ant-api03-abc_DEF')
   for (const bad of ['', 'short', 'has a space in it', 'line\nbreak-line', 'x'.repeat(limits.key + 1)]) expect(() => apiKey(bad)).toThrow('API key')
 })

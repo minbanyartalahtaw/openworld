@@ -5,7 +5,7 @@ import { api } from './store'
 /** The town's AI settings, and what the AI services on this computer offer. */
 export const brains: { settings: Settings; providers: ProviderInfo[] } = { settings: newSettings(), providers: [] }
 
-export const loadSettings = async () => { brains.settings = await api().settings.load() }
+export const loadSettings = async () => { brains.settings = { ...newSettings(), ...await api().settings.load() } }
 export const loadProviders = async () => { brains.providers = await api().providers.list() }
 export const saveSettings = async (next: Settings) => {
   await api().settings.save(next)
