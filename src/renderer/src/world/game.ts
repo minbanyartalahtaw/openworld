@@ -130,6 +130,8 @@ export class Game {
   private rect = { w: 1, h: 1 }
   private pace = new Pace()
   private timer = 0
+  /** True while another view is open, so nothing has to be drawn. */
+  private resting = false
   private tick = 0
   /** Whether an agent walks where the camera can see it. */
   private strolling = false
@@ -503,7 +505,7 @@ export class Game {
   }
 
   statusOf(id: string): Mood | Job {
-    return this.jobs.get(id) ?? this.mover(id)?.person.mood ?? 'idle'
+    return this.jobs.get(id) ?? (this.resting ? null : this.mover(id)?.person.mood) ?? 'idle'
   }
 
   /** An agent uses its bookshelf or its star board: the thing glows for a moment, or the house when you are outside. */
@@ -848,7 +850,7 @@ export class Game {
       this.zoom = Math.min(this.widest, Math.max(0.42, this.zoom * Math.exp(e.deltaY * 0.0011)))
     }, { passive: false })
     addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || !document.querySelector<HTMLElement>('#panel')!.hidden) return
+      if (this.resting || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || !document.querySelector<HTMLElement>('#panel')!.hidden) return
       const key = e.key.toLowerCase()
       if (this.designing) {
         if (e.ctrlKey || e.metaKey) {
@@ -1152,12 +1154,20 @@ export class Game {
     if (this.timer) this.queue()
   }
 
+  /** Stops or starts the town. Agents keep working either way. */
+  rest(on: boolean) {
+    this.resting = on
+    this.keys.clear()
+    this.pace.wake(performance.now())
+    this.queue()
+  }
+
   /** Plans the next frame. Nothing is planned while the window is hidden. */
   private queue() {
     clearTimeout(this.timer)
     cancelAnimationFrame(this.tick)
     this.timer = 0
-    if (document.hidden) return
+    if (document.hidden || this.resting) return
     const ask = () => {
       this.timer = 0
       this.tick = requestAnimationFrame(this.frame)
