@@ -1,26 +1,35 @@
 import '@fontsource/lilita-one'
 import '@fontsource-variable/rubik'
-import { localTownStore } from './state/store'
-import { restore, saver } from './state/town'
+import { api, loadTown } from './state/store'
+import { restore, save, saver } from './state/town'
 import { startUi } from './ui'
 import { makeIcons } from './ui/icons'
 import './ui/style.css'
 import { Game } from './world/game'
 
+// Main waits for this answer before it closes the window, so a change from a moment ago is not lost.
+api().on('app:closing', () => { void saver.flush().then(() => api().app.readyToClose()) })
+
 const start = async () => {
-  restore(await localTownStore.load())
+  const { saved, problems } = await loadTown()
+  if (!restore(saved)) {
+    if (saved.town) await api().town.setAside()
+    save()
+  }
+  problems.push(...await api().app.problems())
   // Building the town blocks the window for a moment, so let "Opening town…" appear first.
   await new Promise((resolve) => setTimeout(resolve, 40))
   makeIcons()
   const game = new Game(document.querySelector<HTMLCanvasElement>('#world')!, document.querySelector<HTMLElement>('#labels')!)
   const shell = startUi(game)
-  addEventListener('pagehide', () => saver.flush())
-  document.addEventListener('visibilitychange', () => { if (document.hidden) saver.flush() })
+  addEventListener('pagehide', () => void saver.flush())
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void saver.flush() })
   document.querySelector('#opening')!.classList.add('done')
+  if (problems.length) shell.warn(problems)
   if (import.meta.env.DEV) await (await import('./ui/dev')).startDev(shell)
 }
 
 start().catch((error: unknown) => {
   console.error('Could not open the town', error)
-  document.querySelector('#opening')!.textContent = 'The town could not open. Please restart the app.'
+  document.querySelector('#opening')!.textContent = 'The town could not open. Nothing was deleted. Please restart the app.'
 })

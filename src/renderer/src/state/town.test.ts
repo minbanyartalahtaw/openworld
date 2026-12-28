@@ -1,86 +1,175 @@
-import { beforeEach, expect, test } from 'vitest'
-import type { TownSnapshot } from '../../../shared/town'
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { OpenWorldApi } from '../../../shared/ipc'
+import { type Agent, type Channel, type Town, limits, newProfile } from '../../../shared/town'
 import { now, pack, read, townPlan, unpack, write } from '../world/plan'
-import { blankAgent, channels, dropAgents, freeSlot, limit, mine, nameTaken, residents, restore, saveAgent, saveChannel, snapshot } from './town'
+import { addNote, blankAgent, channels, dropAgents, dropChannel, dropNote, freeSlot, mine, nameTaken, profileOf, residents, restore, saveAgent, saveChannel, saver } from './town'
 
-const addAgent = (name: string) => {
-  const agent = { ...blankAgent(freeSlot()), id: `a-${name}`, name, instructions: 'Help.' }
-  expect(saveAgent(agent)).toBe(true)
-  return agent
+/** Stands in for main. The real one has its own tests; this one only answers the way it does. */
+const fakeMain = () => {
+  const [agents, trash] = [new Map<string, Agent>(), new Map<string, Agent>()]
+  const groups = new Map<string, Channel>()
+  let n = 0
+  const list = (): Channel[] => [...groups.values()].map((c) => {
+    const members = c.members.filter((m) => agents.has(m))
+    return { ...c, members, lead: c.lead && members.includes(c.lead) ? c.lead : (members[0] ?? null) }
+  })
+  const update = vi.fn<(change: { id: string; changes: object }) => Promise<void>>().mockResolvedValue()
+  const saveTown = vi.fn<(town: Town) => Promise<void>>().mockResolvedValue()
+  const create = vi.fn((draft: Omit<Agent, 'id' | 'profile'>) => {
+    const agent = { ...draft, id: `a_${String(n++).padStart(10, '0')}`, profile: newProfile() }
+    agents.set(agent.id, agent)
+    return Promise.resolve(agent)
+  })
+  const api = {
+    town: { save: saveTown },
+    me: { save: () => Promise.resolve() },
+    notes: {
+      add: ({ text }) => Promise.resolve({ id: `n${n++}`, text }),
+      remove: () => Promise.resolve(),
+      restore: ({ id }) => Promise.resolve({ id, text: 'back' })
+    },
+    agents: {
+      create, update,
+      delete: ({ ids }) => {
+        for (const id of ids) {
+          trash.set(id, agents.get(id)!)
+          agents.delete(id)
+        }
+        return Promise.resolve(list())
+      },
+      restore: ({ agents: wanted }) => {
+        const back = wanted.map(({ id, slot }) => ({ ...trash.get(id)!, slot }))
+        for (const agent of back) agents.set(agent.id, agent)
+        return Promise.resolve({ agents: back, channels: list() })
+      }
+    },
+    channels: {
+      create: (draft) => {
+        const channel = { ...draft, id: `c-000${n++}`, count: 0, last: null }
+        groups.set(channel.id, channel)
+        return Promise.resolve({ ...channel })
+      },
+      delete: () => Promise.resolve(),
+      restore: ({ id }) => Promise.resolve(list().find((c) => c.id === id)!)
+    }
+  } as { [K in keyof OpenWorldApi]?: Partial<OpenWorldApi[K]> }
+  vi.stubGlobal('window', { openworld: api })
+  return { update, create, saveTown }
 }
-const copy = () => JSON.parse(JSON.stringify(snapshot())) as TownSnapshot
+
+let main: ReturnType<typeof fakeMain>
+const addAgent = async (name: string) => (await saveAgent({ ...blankAgent(freeSlot()), name, instructions: 'Help.' }))!
+const addAgents = async (...names: string[]) => {
+  for (const name of names) await addAgent(name)
+  return [...residents]
+}
+const empty = { town: null, me: { notes: [], skills: [], tasks: [] }, agents: [], channels: [] }
+const team = (members: string[]): Channel => ({ id: '', name: 'Team', about: '', color: '#f0503f', members, lead: members[0], count: 0, last: null })
 
 beforeEach(() => {
-  residents.splice(0)
-  channels.splice(0)
-  now.plan = townPlan()
-  Object.assign(mine, { notes: [], skills: [], tasks: [] })
-  restore(null)
+  main = fakeMain()
+  restore(structuredClone(empty))
 })
 
 test('a new town has no agents and no channels', () => {
+  expect(restore(structuredClone(empty))).toBe(false)
   expect(residents).toHaveLength(0)
   expect(channels).toHaveLength(0)
   expect(freeSlot()).toBe(0)
 })
 
-test('each agent gets the first free lot, and a freed lot is used again', () => {
-  const [a, b, c] = ['Ann', 'Bo', 'Cy'].map(addAgent)
-  expect([a, b, c].map((r) => r.slot)).toEqual([0, 1, 2])
-  dropAgents([b.id])
+test('each agent gets the first free lot, and a freed lot is used again', async () => {
+  const people = await addAgents('Ann', 'Bo', 'Cy')
+  expect(people.map((r) => r.slot)).toEqual([0, 1, 2])
+  await dropAgents([people[1].id])
   expect(freeSlot()).toBe(1)
 })
 
-test('the town holds 100 agents and no more', () => {
-  for (let i = 0; i < limit; i++) addAgent(`Agent ${i}`)
+test('the town holds 100 agents and no more', async () => {
+  for (let i = 0; i < limits.agents; i++) await addAgent(`Agent ${i}`)
   expect(freeSlot()).toBeUndefined()
-  expect(saveAgent({ ...blankAgent(5), id: 'a-extra', name: 'Extra' })).toBe(false)
+  expect(await saveAgent({ ...blankAgent(5), name: 'Extra' })).toBeNull()
 })
 
-test('names are unique whatever their case, but an agent may keep its own', () => {
-  const { id } = addAgent('Garden Helper')
+test('names are unique whatever their case, but an agent may keep its own', async () => {
+  const { id } = await addAgent('Garden Helper')
   expect(nameTaken('garden helper')).toBe(true)
   expect(nameTaken(' Garden Helper ')).toBe(true)
   expect(nameTaken('Garden Helper', id)).toBe(false)
   expect(nameTaken('Garden')).toBe(false)
 })
 
-test('undoing a delete brings back the agent, its lot and its channel seat', () => {
-  const [a, b] = ['Ann', 'Bo'].map(addAgent)
-  saveChannel({ id: 'c-1', name: 'Team', about: '', color: '#f0503f', members: [a.id, b.id], lead: a.id, talk: [] })
-  const undo = dropAgents([a.id])
-  expect(channels[0]).toMatchObject({ members: [b.id], lead: b.id })
-  expect(undo()).toBe(1)
-  expect(channels[0]).toMatchObject({ members: [a.id, b.id], lead: a.id })
+test('undoing a delete brings back the agent, its lot and its channel seat', async () => {
+  const [a, b] = await addAgents('Ann', 'Bo')
+  const channel = await saveChannel(team([a.id, b.id]))
+  const undo = await dropAgents([a.id])
+  expect(channel).toMatchObject({ members: [b.id], lead: b.id })
+  expect(await undo()).toBe(1)
+  expect(channels[0]).toBe(channel)
+  expect(channel).toMatchObject({ members: [a.id, b.id], lead: a.id })
   expect(residents.find((r) => r.id === a.id)?.slot).toBe(0)
 })
 
-test('a saved town comes back the same', () => {
-  const a = addAgent('Ann')
-  saveChannel({ id: 'c-1', name: 'Team', about: 'Plans', color: '#f0503f', members: [a.id], lead: a.id, talk: [{ who: 'player', name: 'You', text: 'Hi <b>' }] })
-  mine.notes.push('Buy seeds')
-  const saved = copy()
-  dropAgents([a.id])
-  mine.notes.splice(0)
-  expect(restore(saved)).toBe(true)
-  expect(copy()).toEqual(saved)
+test('undoing a deleted channel gives it the same place on the map', async () => {
+  const { id } = await saveChannel(team([]))
+  const spot = now.plan.spots.get(id)
+  expect(spot).toBeDefined()
+  const undo = await dropChannel(id)
+  expect(now.plan.spots.has(id)).toBe(false)
+  expect(await undo()).toBe(1)
+  expect(now.plan.spots.get(id)).toEqual(spot)
 })
 
-test('a damaged town is refused', () => {
-  addAgent('Ann')
-  const saved = copy()
-  const bad = (change: object) => ({ ...saved, ...change }) as TownSnapshot
-  expect(restore(bad({ version: 2 }))).toBe(false)
-  expect(restore(bad({ residents: [{ ...saved.residents[0], kind: 'dragon' }] }))).toBe(false)
-  expect(restore(bad({ residents: [saved.residents[0], saved.residents[0]] }))).toBe(false)
-  expect(restore(bad({ channels: null }))).toBe(false)
-  expect(restore({} as TownSnapshot)).toBe(false)
+test('an agent main refuses does not appear in town', async () => {
+  main.create.mockRejectedValueOnce(new Error('disk full'))
+  await expect(addAgent('Ann')).rejects.toThrow('disk full')
+  expect(residents).toHaveLength(0)
 })
 
-test('a map survives being written to a file and read back', () => {
-  addAgent('Ann')
+test('a change to an agent sends only that change, and a deleted agent sends nothing', async () => {
+  const [a, b] = await addAgents('Ann', 'Bo')
+  saver.settle()
+  a.color = '#20b978'
+  profileOf(b).tasks.push(['Water', false])
+  saver.save()
+  await saver.flush()
+  expect(main.update.mock.calls.map(([change]) => change)).toEqual([{ id: a.id, changes: { color: '#20b978' } }, { id: b.id, changes: { tasks: [['Water', false]] } }])
+  await dropAgents([a.id])
+  main.update.mockClear()
+  saver.save()
+  await saver.flush()
+  expect(main.update).not.toHaveBeenCalled()
+})
+
+test('a removed note comes back in its old place', async () => {
+  for (const text of ['One', 'back', 'Three']) await addNote('me', text)
+  const undo = await dropNote('me', mine.notes[1].id)
+  expect(mine.notes.map((n) => n.text)).toEqual(['One', 'Three'])
+  await undo()
+  expect(mine.notes.map((n) => n.text)).toEqual(['One', 'back', 'Three'])
+})
+
+test('a saved town comes back, and a map that makes no sense is refused but keeps the rest', async () => {
+  const [a] = await addAgents('Ann')
+  const town: Town = { map: structuredClone(pack(now.plan)), time: 'evening', color: '#20b978', samples: true }
+  const agent: Agent = { id: a.id, kind: 'logo', name: 'Ann', color: a.color, trait: a.trait, slot: 0, instructions: 'Help.', profile: newProfile() }
+  expect(restore({ ...structuredClone(empty), town, agents: [agent] })).toBe(true)
+  expect(pack(now.plan)).toEqual(town.map)
+  expect(residents.map((r) => r.name)).toEqual(['Ann'])
+  const bad: Town = { ...town, map: { ...town.map, homes: [] } }
+  expect(restore({ ...structuredClone(empty), town: bad, agents: [agent] })).toBe(false)
+  expect(residents.map((r) => r.name)).toEqual(['Ann'])
+  expect(mine.color).toBe('#20b978')
+  // The first save after that writes the whole town again.
+  saver.save()
+  await saver.flush()
+  expect(main.saveTown).toHaveBeenCalledTimes(1)
+})
+
+test('a map survives being written to a file and read back', async () => {
+  await addAgent('Ann')
   const plan = read(write(now.plan))
   expect(plan).toEqual(now.plan)
   expect(read('not a map')).toBeNull()
-  expect(unpack({ ...pack(now.plan), homes: [] })).toBeNull()
+  expect(unpack({ ...pack(townPlan()), homes: [] })).toBeNull()
 })

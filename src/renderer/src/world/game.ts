@@ -246,7 +246,7 @@ export class Game {
   }
 
   private notice(p: Place) {
-    const last = p.channel?.talk.at(-1)
+    const last = p.channel?.last
     return last ? `${last.name}: ${last.text}` : p.about
   }
 

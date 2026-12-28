@@ -1,17 +1,18 @@
-import { type Channel, type Kind, type Line, type Mine, type Profile, type SavedAgent, type Time, type TownSnapshot, times } from '../../../shared/town'
+import { type Agent, type AgentKind, type Channel, type Kind, type Mine, type Note, type Profile, type Time, limits, newProfile } from '../../../shared/town'
+import type { NoteOwner } from '../../../shared/ipc'
 import { type Plan, fits, grow, now, openSpot, pack, putAway, room, settleAt, sites, townPlan, unpack } from '../world/plan'
 import { agents } from '../world/style/looks'
 import type { Look } from '../world/style/types'
-import { Saver } from './saver'
-import { localTownStore } from './store'
+import { Saver, part } from './saver'
+import { type Saved, api } from './store'
 
 export const tones = ['#f0503f', '#ffb21e', '#20b978', '#2f9df4', '#9b5cf0', '#ff7fb6', '#22b8c4', '#8a5cd8', '#e8792b', '#7ba82a']
 export interface Resident extends Look { slot: number; instructions: string }
-export const limit = room
+export const limit = limits.agents
 export const residents: Resident[] = []
 export const channels: Channel[] = []
-export const most = 12
-export const mine: Mine = { notes: [], skills: [], tasks: [], color: '#3f6fe0' }
+export const most = limits.channels
+export const mine: Mine & { color: string } = { notes: [], skills: [], tasks: [], color: '#3f6fe0' }
 
 export const library = { samples: false }
 export const clock: { time: Time } = { time: 'morning' }
@@ -42,66 +43,95 @@ export const clearPlan = (plan: Plan) => {
   Object.assign(plan, { roads: new Map(), decor: new Map(), fed: new Set(), auto: false, own: true })
 }
 
+/** A new agent to fill in. Main gives it an id when it is saved. */
 export const blankAgent = (slot: number): Resident => {
   const count = (test: (r: Resident) => boolean) => residents.filter(test).length
   const base = [...agents].sort((a, b) => count((r) => r.kind === a.kind) - count((r) => r.kind === b.kind))[0]
   const color = [...tones].sort((a, b) => count((r) => r.color === a) - count((r) => r.color === b))[0]
-  return { ...base, id: `a-${Date.now().toString(36)}`, name: '', trait: 'Your agent', color, slot, instructions: '' }
+  return { ...base, id: '', name: '', trait: 'Your agent', color, slot, instructions: '' }
 }
 export const reshape = (look: Resident, kind: Kind) => {
   const { tool, skin, hair, wide } = agents.find((a) => a.kind === kind)!
   Object.assign(look, { kind, tool, skin, hair, wide })
 }
-export const saveAgent = (draft: Resident) => {
-  const old = residents.find((r) => r.id === draft.id)
-  if (old) return Boolean(Object.assign(old, draft))
-  if (ownerAt(draft.slot) || residents.length >= limit) return false
-  if (now.plan.away.has(`h${draft.slot}`) && !seat(now.plan, `h${draft.slot}`)) return false
-  residents.push(draft)
+const profiles = new Map<string, Profile>()
+export const profileOf = (look: Look) => {
+  if (!profiles.has(look.id)) profiles.set(look.id, newProfile())
+  return profiles.get(look.id)!
+}
+const moveIn = ({ id, kind, name, color, trait, slot, instructions, profile }: Agent) => {
+  const resident: Resident = { ...agents.find((a) => a.kind === kind)!, id, name, color, trait, slot, instructions }
+  residents.push(resident)
   residents.sort((a, b) => a.slot - b.slot)
-  settleSpots(now.plan)
-  return true
+  profiles.set(id, profile)
+  return resident
 }
 
-let profiles = new Map<string, Profile>()
-export const profileOf = (look: Look) => {
-  if (!profiles.has(look.id)) profiles.set(look.id, structuredClone<Profile>({
-    memory: [], skills: [], tasks: [], routines: [],
-    switches: [['Remember our talks', true], ['Ask me before sending', true], ['Work while I am away', false]]
-  }))
-  return profiles.get(look.id)!
+/** Saves a changed agent, or makes a new one. Null when the map or the town has no room for it. */
+export const saveAgent = async (draft: Resident): Promise<Resident | null> => {
+  const old = residents.find((r) => r.id === draft.id)
+  if (old) return Object.assign(old, draft)
+  const { kind, name, color, trait, slot, instructions } = draft
+  if (ownerAt(slot) || residents.length >= limit) return null
+  const home = `h${slot}`
+  const stored = now.plan.away.has(home)
+  if (stored && !seat(now.plan, home)) return null
+  try {
+    const fresh = moveIn(await api().agents.create({ kind: kind as AgentKind, name, color, trait, slot, instructions }))
+    settleSpots(now.plan)
+    return fresh
+  } catch (error) {
+    if (stored) putAway(now.plan, home)
+    throw error
+  }
 }
 
 export const channelsOf = (id: string) => channels.filter((c) => c.members.includes(id))
 export const nameOf = (id: string | null) => residents.find((r) => r.id === id)?.name
+/** Takes over the channels as main has them. Channels we know stay the same objects. */
+const takeChannels = (list: Channel[]) => {
+  channels.splice(0, channels.length, ...list.map((c) => Object.assign(channels.find((o) => o.id === c.id) ?? {}, c)))
+}
 
-export const dropAgents = (ids: string[]) => {
-  const gone = residents.map((look) => ({ look, file: profiles.get(look.id) })).filter(({ look }) => ids.includes(look.id))
-  const before = channels.map((channel) => ({ channel, members: [...channel.members], lead: channel.lead }))
+/** Takes something back. Answers how much came back. */
+export type Undo = () => Promise<number>
+
+/** Deletes agents with their houses and channel seats. */
+export const dropAgents = async (ids: string[]): Promise<Undo> => {
+  const gone = residents.filter((r) => ids.includes(r.id))
+  // The trash must get the agents with their last changes.
+  await saver.flush()
+  takeChannels(await api().agents.delete({ ids }))
   residents.splice(0, residents.length, ...residents.filter((r) => !ids.includes(r.id)))
   for (const id of ids) profiles.delete(id)
-  for (const c of channels) {
-    c.members = c.members.filter((m) => !ids.includes(m))
-    if (!c.lead || !c.members.includes(c.lead)) c.lead = c.members[0] ?? null
-  }
   settleSpots(now.plan)
-  return () => {
-    const back = new Set<string>()
-    for (const { look, file } of gone) {
-      const slot = ownerAt(look.slot) ? freeSlot() : look.slot
-      if (slot === undefined) continue
-      residents.push({ ...look, slot })
-      if (file) profiles.set(look.id, file)
-      back.add(look.id)
-    }
-    residents.sort((a, b) => a.slot - b.slot)
-    for (const { channel, members, lead } of before) {
-      const missing = members.filter((m) => back.has(m) && !channel.members.includes(m))
-      channel.members = [...channel.members, ...missing].slice(0, most).sort((a, b) => (members.indexOf(a) + 1 || 99) - (members.indexOf(b) + 1 || 99))
-      if (lead && back.has(lead) && channel.members.includes(lead)) channel.lead = lead
-    }
+  return async () => {
+    const wanted = gone.flatMap(({ id, slot }) => {
+      const free = ownerAt(slot) ? freeSlot() : slot
+      return free === undefined ? [] : [{ id, slot: free }]
+    })
+    const back = await api().agents.restore({ agents: wanted })
+    back.agents.forEach(moveIn)
+    takeChannels(back.channels)
     settleSpots(now.plan)
-    return back.size
+    return back.agents.length
+  }
+}
+
+const notesOf = (owner: NoteOwner) => (owner === 'me' ? mine.notes : profiles.get(owner)?.memory ?? [])
+const putNote = (owner: NoteOwner, note: Note) => {
+  notesOf(owner).push(note)
+  notesOf(owner).sort((a, b) => (a.id < b.id ? -1 : 1))
+}
+/** Adds a note to your Study, or a memory to an agent. */
+export const addNote = async (owner: NoteOwner, text: string) => putNote(owner, await api().notes.add({ owner, text }))
+export const dropNote = async (owner: NoteOwner, id: string): Promise<Undo> => {
+  await api().notes.remove({ owner, id })
+  const list = notesOf(owner)
+  list.splice(list.findIndex((n) => n.id === id), 1)
+  return async () => {
+    putNote(owner, await api().notes.restore({ owner, id }))
+    return 1
   }
 }
 
@@ -130,24 +160,27 @@ export const settleSpots = (plan: Plan) => {
   }
 }
 
-export const saveChannel = (draft: Channel) => {
-  const old = channels.find((c) => c.id === draft.id)
-  if (old) Object.assign(old, draft)
-  else channels.push(draft)
+/** Saves a changed channel, or makes a new one when it has no id yet. */
+export const saveChannel = async ({ id, name, about, color, members, lead }: Channel): Promise<Channel> => {
+  const fields = { name, about, color, members, lead }
+  const saved = id ? await api().channels.update({ id, ...fields }) : await api().channels.create(fields)
+  const old = channels.find((c) => c.id === saved.id)
+  if (old) Object.assign(old, saved)
+  else channels.push(saved)
   settleSpots(now.plan)
+  return old ?? saved
 }
 
-export const dropChannel = (id: string) => {
+export const dropChannel = async (id: string): Promise<Undo> => {
+  await api().channels.delete({ id })
   const at = channels.findIndex((c) => c.id === id)
-  const [gone] = channels.splice(at, 1)
+  channels.splice(at, 1)
   const spot = now.plan.spots.get(id)
   const inTray = now.plan.away.has(id)
   settleSpots(now.plan)
-  return () => {
+  return async () => {
     if (channels.length >= most) return 0
-    gone.members = gone.members.filter((m) => nameOf(m))
-    if (!gone.lead || !gone.members.includes(gone.lead)) gone.lead = gone.members[0] ?? null
-    channels.splice(at, 0, gone)
+    channels.splice(at, 0, await api().channels.restore({ id }))
     if (inTray) now.plan.away.add(id)
     else if (spot && fits(now.plan, id, spot.x, spot.z).every((c) => c.ok)) now.plan.spots.set(id, spot)
     settleSpots(now.plan)
@@ -155,51 +188,32 @@ export const dropChannel = (id: string) => {
   }
 }
 
-export const snapshot = (): TownSnapshot => ({
-  version: 1, map: pack(now.plan), mine, library, time: clock.time,
-  residents: residents.map(({ id, kind, name, color, trait, slot, instructions }) => ({ id, kind, name, color, trait, slot, instructions })),
-  channels, profiles: [...profiles]
-})
-
-const text = (...list: unknown[]) => list.every((v) => typeof v === 'string')
-const tone = (v: string) => /^#[0-9a-f]{6}$/i.test(v)
-const unique = (list: unknown[]) => new Set(list).size === list.length
-const talkOk = (talk: Line[]) => Array.isArray(talk) && talk.every((t) => text(t.who, t.name, t.text))
-const agentOk = (r: SavedAgent) => agents.some((a) => a.kind === r.kind) && text(r.id, r.name, r.trait, r.instructions) && tone(r.color) && Number.isInteger(r.slot) && r.slot >= 0 && r.slot < room
-const profileOk = (f: Profile) => [f.switches, f.memory, f.skills, f.tasks, f.routines].every(Array.isArray) && talkOk(f.talk ?? [])
-
-/** Fills the town from a snapshot. A damaged one, whatever its type claims, leaves the town empty and returns false. */
-const fill = (saved: TownSnapshot) => {
-  try {
-    const people = saved.residents.map(({ id, kind, name, color, trait, slot, instructions }): Resident => ({ ...agents.find((a) => a.kind === kind)!, id, name, color, trait, slot, instructions }))
-    const groups = saved.channels.map(({ id, name, about, color, members, lead, talk }): Channel => ({ id, name, about, color, members, lead, talk }))
-    const files = new Map(saved.profiles)
-    const { notes, skills, tasks, color } = saved.mine
-    // The version number comes from a file, so it can be anything.
-    if ((saved.version as number) !== 1 || people.length > room || groups.length > most) return false
-    if (!saved.residents.every(agentOk) || !unique(people.map((p) => p.slot)) || !unique(people.map((p) => p.id))) return false
-    if (!groups.every((c) => text(c.id, c.name, c.about) && /^c-[\w-]+$/.test(c.id) && tone(c.color) && talkOk(c.talk) && c.members.length <= most && c.members.every((m) => people.some((p) => p.id === m)))) return false
-    if (![...files.values()].every(profileOk)) return false
-    if (!text(...notes, ...skills, ...tasks.map(([t]) => t)) || !tone(color)) return false
-    now.plan = unpack(saved.map) ?? townPlan()
-    Object.assign(mine, { notes, skills, tasks: tasks.map(([t, done]) => [t, done]), color })
-    library.samples = saved.library.samples
-    clock.time = times.find((t) => t === saved.time) ?? 'morning'
-    residents.splice(0, residents.length, ...people)
-    channels.splice(0, channels.length, ...groups)
-    profiles = files
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** Call once at the start, before the town is drawn. */
-export const restore = (saved: TownSnapshot | null) => {
-  const done = saved !== null && fill(saved)
+/** Fills the town at the start, before it is drawn. False when there was no map, or none that makes sense. */
+export const restore = ({ town, me, agents: people, channels: groups }: Saved) => {
+  const plan = town && unpack(town.map)
+  now.plan = plan ?? townPlan()
+  residents.splice(0)
+  profiles.clear()
+  people.forEach(moveIn)
+  takeChannels(groups)
+  Object.assign(mine, me, town && { color: town.color })
+  library.samples = town?.samples ?? false
+  clock.time = town?.time ?? 'morning'
   settleSpots(now.plan)
-  return done
+  saver.settle(plan ? [] : ['town'])
+  return plan !== null
 }
 
-export const saver = new Saver(localTownStore, snapshot)
+/**
+ * What saves itself after `save()`: the map, your lists and the details of agents. Making and deleting
+ * things, notes and messages are not here; they go to main at once.
+ */
+export const saver = new Saver(() => [
+  part('town', { map: pack(now.plan), time: clock.time, color: mine.color, samples: library.samples }, (_, town) => api().town.save(town)),
+  part('me', { skills: mine.skills, tasks: mine.tasks }, (_, lists) => api().me.save(lists)),
+  ...residents.map((r) => {
+    const { switches, skills, tasks, routines } = profileOf(r)
+    return part(r.id, { kind: r.kind as AgentKind, name: r.name, color: r.color, trait: r.trait, instructions: r.instructions, switches, skills, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))
+  })
+])
 export const save = () => saver.save()
