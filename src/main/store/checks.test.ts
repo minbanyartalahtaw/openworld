@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { limits } from '../../shared/town'
-import { agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, settings, thread } from './checks'
+import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
 const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null } }
@@ -11,6 +11,14 @@ test('only ids made by the app are accepted', () => {
   for (const id of ['', 'a_', '../../etc', 'a_k3f9x2m7q', 'a_k3f9x2m7qpp', 'a_K3F9X2M7QP', 'a_k3f9x2m7qp\n', 'a_../../../..', 7, null, ['a_k3f9x2m7qp']]) expect(() => anAgentId(id), String(id)).toThrow()
   expect(thread({ kind: 'channel', id: newChannelId() }).kind).toBe('channel')
   expect(() => thread({ kind: 'agent', id: newChannelId() })).toThrow()
+})
+
+test('a chat between two agents needs two real ids', () => {
+  const [a, b, c] = [newAgentId(), newAgentId(), newAgentId()]
+  expect(thread({ kind: 'pair', id: `${a}.${b}` })).toEqual(thread({ kind: 'pair', id: `${b}.${a}` }))
+  for (const id of ['', '.', '..', '../..', 'a.b', a, `${a}.`, `${a}.${b}.${c}`, `${a}.${newChannelId()}`]) expect(() => thread({ kind: 'pair', id }), id).toThrow()
+  for (const id of [a, newChannelId()]) expect(aChatId(id)).toBe(id)
+  for (const id of ['', 'c-', '../../etc', `${a}.${b}`, 7, null]) expect(() => aChatId(id), String(id)).toThrow()
 })
 
 test('names are trimmed, filled in, short and on one line', () => {
@@ -35,8 +43,9 @@ test('changes may leave fields out, but not carry wrong ones', () => {
 })
 
 test('settings, model names and keys are checked', () => {
-  const good = { model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3 }
+  const good = { model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3, budget: 2.5 }
   expect(settings(good)).toEqual(good)
+  expect(settings({ ...good, budget: undefined }).budget).toBe(1)
   expect(mind({ model: { provider: 'local', id: 'qwen3:30b@q4/x' }, thinking: null }).model?.id).toBe('qwen3:30b@q4/x')
   for (const bad of [{ atOnce: 0 }, { atOnce: 11 }, { atOnce: 2.5 }, { thinking: 'very hard' }, { model: { provider: '../x', id: 'a' } }, { model: { provider: 'claude', id: '--flag x' } }]) expect(() => settings({ ...good, ...bad }), JSON.stringify(bad)).toThrow()
   expect(apiKey('sk-ant-api03-abc_DEF')).toBe('sk-ant-api03-abc_DEF')

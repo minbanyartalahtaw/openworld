@@ -1,8 +1,8 @@
 import {
   type AgentChanges, type Line, type MapSnapshot, type Mind, type Model, type NewAgent, type NewChannel, type Spot, type Thread, type Town,
-  agentKinds, decorNames, limits, streetNames, times, townMind
+  agentKinds, decorNames, limits, pairOf, streetNames, times, townMind
 } from '../../shared/town'
-import { type Settings, atOnceLimits } from '../../shared/agent-events'
+import { type Fill, type Settings, atOnceLimits, budgetLimits, newSettings } from '../../shared/agent-events'
 import { agentId, channelId } from './ids'
 
 /** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
@@ -28,6 +28,10 @@ export const flag: Check<boolean> = (value, at = 'value') => (typeof value === '
 
 export const whole = (min: number, max: number): Check<number> => (value, at = 'value') =>
   Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max ? (value as number) : fail(at, `a whole number from ${min} to ${max}`)
+
+/** Any number, such as an amount of money. */
+export const amount = (min: number, max: number): Check<number> => (value, at = 'value') =>
+  typeof value === 'number' && value >= min && value <= max ? value : fail(at, `a number from ${min} to ${max}`)
 
 export const oneOf = <const T extends string | number>(options: readonly T[]): Check<T> => (value, at = 'value') =>
   options.find((option) => option === value) ?? fail(at, `one of ${options.join(', ')}`)
@@ -69,6 +73,8 @@ const unique = <T>(check: Check<T[]>): Check<T[]> => (value, at = 'value') => {
 export const color = match(/^#[0-9a-f]{6}$/i, 'a color')
 export const anAgentId = match(agentId, 'an agent id')
 export const aChannelId = match(channelId, 'a channel id')
+/** An agent or a channel. */
+export const aChatId: Check<string> = (value, at) => (typeof value === 'string' && channelId.test(value) ? value : anAgentId(value, at))
 export const slot = whole(0, limits.agents - 1)
 export const taskList = listOf(tuple<[string, boolean]>(text(), flag))
 export const agentIds = unique(listOf(anAgentId, limits.agents))
@@ -90,14 +96,17 @@ export const providerId = match(/^[a-z][a-z0-9-]{0,30}$/, 'the name of an AI ser
 const model = shape<Model>({ provider: providerId, id: match(/^[\w.:/@[\]-]{1,100}$/, 'the name of a model') })
 const thinking = match(/^[a-z0-9_-]{1,20}$/i, 'a thinking level')
 export const mind = shape<Mind>({ model: maybe(model), thinking: maybe(thinking) })
-export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most) })
+export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most), budget: orElse(amount(budgetLimits.least, budgetLimits.most), () => newSettings().budget) })
 export const apiKey = match(new RegExp(`^[\\x21-\\x7e]{8,${limits.key}}$`), 'an API key')
 
-/** Where an agent's conversation is: the service's own name for it, and which messages it has heard. */
-export interface Talk { session: { provider: string; id: string } | null; heard: number; since: number }
-export const newTalk = (): Talk => ({ session: null, heard: 0, since: 0 })
+/**
+ * Where an agent's conversation is: the service's own name for it, and which messages it has heard.
+ * `cost` is what the service counted for it so far, and `fill` how full it is.
+ */
+export interface Talk { session: { provider: string; id: string } | null; heard: number; since: number; cost: number; fill: Fill | null }
+export const newTalk = (): Talk => ({ session: null, heard: 0, since: 0, cost: 0, fill: null })
 const anId = whole(0, Number.MAX_SAFE_INTEGER)
-export const talkState = shape<Talk>({ session: maybe(shape({ provider: providerId, id: line(200) })), heard: anId, since: anId })
+export const talkState = shape<Talk>({ session: maybe(shape({ provider: providerId, id: line(200) })), heard: anId, since: anId, cost: orElse(amount(0, Infinity), () => 0), fill: orElse(maybe(shape<Fill>({ used: anId, size: anId })), () => null) })
 
 /** Locked API keys, by AI service. */
 export const keyFile = shape<{ keys: Record<string, string> }>({
@@ -133,7 +142,8 @@ export const newChannel = leadIsMember(shape<NewChannel>(channelFields))
 export const changedChannel = leadIsMember(shape<NewChannel & { id: string }>({ id: aChannelId, ...channelFields }))
 
 export const thread: Check<Thread> = (value, at = 'thread') => {
-  const { kind, id } = shape<Thread>({ kind: oneOf(['agent', 'channel']), id: text(40) })(value, at)
+  const { kind, id } = shape<Thread>({ kind: oneOf(['agent', 'channel', 'pair']), id: text(40) })(value, at)
+  if (kind === 'pair') return pairOf(...tuple<[string, string]>(anAgentId, anAgentId)(id.split('.'), `${at}.id`))
   return { kind, id: (kind === 'agent' ? anAgentId : aChannelId)(id, `${at}.id`) }
 }
 

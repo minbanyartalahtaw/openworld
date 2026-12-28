@@ -4,16 +4,17 @@ import { listOf, shape, text, whole, flag } from './checks'
 import { transaction } from './db'
 import { newChannelId } from './ids'
 import type { Messages } from './messages'
+import type { Records } from './records'
 
 interface Seat { channel: string; seat: number; lead: boolean }
 const seatList = listOf(shape<Seat>({ channel: text(), seat: whole(0, 1000), lead: flag }))
 
 /** Channels and who is in them. A deleted channel stays in the table for a while, so it can come back. */
 export class Channels {
-  constructor(private db: DatabaseSync, private messages: Messages, private agentExists: (id: string) => boolean) {}
+  constructor(private db: DatabaseSync, private messages: Messages, private records: Records, private agentExists: (id: string) => boolean) {}
 
   list(): Channel[] {
-    return this.db.prepare('SELECT id FROM channels WHERE deleted_at IS NULL ORDER BY created_at, rowid').all().map((row) => this.show(row['id'] as string))
+    return this.db.prepare('SELECT id FROM channels WHERE deleted_at IS NULL ORDER BY created_at, rowid').all().map((row) => this.read(row['id'] as string))
   }
 
   has(id: string): boolean {
@@ -88,6 +89,8 @@ export class Channels {
         if (this.agentExists(id)) this.returnAgent(id)
         else if ((row['deleted_at'] as number) < time) {
           this.messages.clear({ kind: 'agent', id })
+          this.messages.clearPairs(id)
+          this.records.forget(id)
           this.db.prepare('DELETE FROM agent_files WHERE agent_id = ?').run(id)
           this.db.prepare('DELETE FROM deleted_agents WHERE agent_id = ?').run(id)
         }
@@ -96,7 +99,12 @@ export class Channels {
     })
   }
 
-  private show(id: string): Channel {
+  show(id: string): Channel {
+    if (!this.has(id)) throw new Error('No such channel')
+    return this.read(id)
+  }
+
+  private read(id: string): Channel {
     const row = this.db.prepare('SELECT name, about, color, lead_agent_id FROM channels WHERE id = ?').get(id)!
     // An agent whose folder is gone or damaged keeps its seat in the database, but nobody sees it.
     const members = this.db.prepare('SELECT agent_id FROM channel_members WHERE channel_id = ? ORDER BY seat, agent_id').all(id).map((m) => m['agent_id'] as string).filter(this.agentExists)

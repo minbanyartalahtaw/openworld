@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Agent, type AgentChanges, type NewAgent, type Profile, limits, newProfile } from '../../shared/town'
+import { type Agent, type AgentChanges, type NewAgent, type Profile, askFirst, limits, newProfile } from '../../shared/town'
 import { type Talk, agentFields, newTalk, orElse, shape, talkState, text } from './checks'
 import { type Report, isMissing, readOrSetAside, stamp, syncFolder, writeJson, writeSafe } from './files'
 import { agentId, newAgentId } from './ids'
@@ -9,7 +9,10 @@ import type { StorePaths } from './paths'
 
 /** What `agent.json` holds. Instructions are in `AGENTS.md`, memories in `memory/`. */
 type AgentFile = Omit<NewAgent, 'instructions'> & Omit<Profile, 'memory' | 'switches'> & { rules: Profile['switches']; talk: Talk; created: string; updated: string }
-const { switches: rules, ...fields } = agentFields
+const { switches, ...fields } = agentFields
+/** This rule did nothing before Phase 5 and was on for everybody, so it starts again as off. */
+const renamed = (list: Profile['switches']): Profile['switches'] => list.map(([rule, on]) => (rule === 'Ask me before sending' ? [askFirst, false] : [rule, on]))
+const rules: typeof switches = (value, at) => renamed(switches(value, at))
 const agentFile = shape<AgentFile>({ ...fields, rules, talk: orElse(talkState, newTalk), created: text(), updated: text() })
 
 interface Entry { id: string; file: AgentFile; instructions: string; memory: Notes }
@@ -64,9 +67,19 @@ export class Agents {
   }
 
   /** What an answer needs to know about the agent. */
-  brief(id: string): Pick<NewAgent, 'name' | 'instructions' | 'mind'> & { talk: Talk } {
+  brief(id: string): Pick<NewAgent, 'name' | 'instructions' | 'mind'> & { talk: Talk; asksFirst: boolean } {
     const { file, instructions } = this.get(id)
-    return structuredClone({ name: file.name, instructions, mind: file.mind, talk: file.talk })
+    return structuredClone({ name: file.name, instructions, mind: file.mind, talk: file.talk, asksFirst: file.rules.some(([rule, on]) => on && rule === askFirst) })
+  }
+
+  /** Everybody in town, with the first line of what they are for. */
+  people(): { id: string; name: string; about: string }[] {
+    return [...this.entries.values()].map(({ id, file, instructions }) => ({ id, name: file.name, about: instructions.trim().split('\n')[0].slice(0, 100) }))
+  }
+
+  /** The agent with this name, however it is capitalised. */
+  find(name: string): string | undefined {
+    return [...this.entries.values()].find((e) => same(e.file.name, name.trim()))?.id
   }
 
   keepTalk(id: string, talk: Talk): void {
@@ -87,7 +100,7 @@ export class Agents {
   build(id: string, { instructions, ...look }: NewAgent, { memory, switches, ...rest }: Omit<Profile, 'memory'> & { memory: string[] }): Agent {
     const [folder, temp] = [join(this.paths.agents, id), join(this.paths.agents, `${id}.tmp`)]
     const now = new Date().toISOString()
-    const file: AgentFile = { ...look, ...rest, rules: switches, talk: newTalk(), created: now, updated: now }
+    const file: AgentFile = { ...look, ...rest, rules: renamed(switches), talk: newTalk(), created: now, updated: now }
     rmSync(temp, { recursive: true, force: true })
     for (const part of ['memory', 'skills', 'workspace']) mkdirSync(join(temp, part), { recursive: true })
     const notes = new Notes(join(temp, 'memory'), this.report)

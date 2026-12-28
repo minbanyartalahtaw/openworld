@@ -234,14 +234,14 @@ test('an agent from before Phase 4 opens as before, and thinks like the town', (
   writeFileSync(file, JSON.stringify({ ...before, mind: undefined, talk: undefined }))
   reopen()
   expect(store.problems()).toEqual([])
-  expect(store.agents.brief(id)).toEqual({ name: 'Ann', instructions: 'Help with Ann.', mind: { model: null, thinking: null }, talk: { session: null, heard: 0, since: 0 } })
+  expect(store.agents.brief(id)).toEqual({ name: 'Ann', instructions: 'Help with Ann.', mind: { model: null, thinking: null }, talk: { session: null, heard: 0, since: 0, cost: 0, fill: null }, asksFirst: false })
 })
 
 test('a model, a conversation and settings are still there after a restart', () => {
   const { id } = store.agents.create(draft('Ann', 0))
   const mind = { model: { provider: 'claude', id: 'opus' }, thinking: 'high' }
-  const talk = { session: { provider: 'claude', id: 's1' }, heard: 7, since: 2 }
-  const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5 }
+  const talk = { session: { provider: 'claude', id: 's1' }, heard: 7, since: 2, cost: 0.25, fill: { used: 900, size: 100_000 } }
+  const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5, budget: 2 }
   store.agents.update(id, { mind })
   store.agents.keepTalk(id, talk)
   store.settings.save(next)

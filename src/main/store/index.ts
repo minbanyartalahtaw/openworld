@@ -8,9 +8,10 @@ import { openDatabase, transaction } from './db'
 import { agentIdFrom } from './ids'
 import { Keys, type Lock } from './keys'
 import { Me } from './me'
-import { Messages } from './messages'
+import { type Extra, Messages } from './messages'
 import type { Notes } from './notes'
 import { storePaths } from './paths'
+import { Records, type Used } from './records'
 import { SettingsStore } from './settings'
 import { TownStore } from './town'
 import { Works } from './works'
@@ -34,7 +35,8 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   let me = new Me(paths, report)
   let agents = new Agents(paths, report)
   const messages = new Messages(db)
-  const channels = new Channels(db, messages, (id) => agents.has(id))
+  const records = new Records(db, (id) => agents.nameOf(id))
+  const channels = new Channels(db, messages, records, (id) => agents.has(id))
   const works = new Works(db)
   const settings = new SettingsStore(paths, report)
   const keys = new Keys(paths, lock, report)
@@ -43,7 +45,8 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
 
   const notesOf = (owner: NoteOwner): Notes => (owner === 'me' ? me.notes : agents.memory(owner))
   const checkThread = ({ kind, id }: Thread): void => {
-    if (!(kind === 'agent' ? agents.has(id) : channels.has(id))) throw new Error('No such chat')
+    const there = kind === 'pair' ? id.split('.').some((one) => agents.has(one)) : kind === 'agent' ? agents.has(id) : channels.has(id)
+    if (!there) throw new Error('No such chat')
   }
 
   /** True when something was made after an import, so running it again would lose that. */
@@ -109,6 +112,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     get me() { return me },
     get agents() { return agents },
     channels,
+    records,
     works,
     settings,
     keys,
@@ -144,13 +148,19 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
       return messages.list(thread, before)
     },
 
-    addMessage(thread: Thread, line: Line, stopped = false): Message {
+    /** `used` is what the answer cost to make. It is shown with the message from now on. */
+    addMessage(thread: Thread, line: Line, extra: Extra = {}, used?: Omit<Used, 'message' | 'chain' | 'kind'>): Message {
       checkThread(thread)
-      return messages.add(thread, line, Date.now(), stopped)
+      return transaction(db, () => {
+        const id = messages.add(thread, line, Date.now(), extra)
+        if (used) records.use({ ...used, message: id, chain: extra.chain ?? null, kind: 'answer' })
+        return messages.get(id)
+      })
     },
 
-    /** The newest messages of an agent's chat after the message `after`, oldest first. */
-    messagesSince: (agent: string, after: number, most: number): Message[] => messages.since({ kind: 'agent', id: agent }, after, most),
+    /** The newest messages of a chat after the message `after`, oldest first. */
+    messagesSince: (thread: Thread, after: number, most: number): Message[] => messages.since(thread, after, most),
+    countSince: (thread: Thread, after: number): number => messages.count(thread, after),
 
     /** Writes one line in the activity log. Never what was said, only what happened. */
     logEvent(agent: string, kind: string, data: Record<string, string | number>): void {
