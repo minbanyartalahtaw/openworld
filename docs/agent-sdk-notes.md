@@ -27,11 +27,21 @@ after every update of the package. Only `src/main/agents/claude/` may import it;
 | `includePartialMessages` | Text appears while it is written |
 | `verbatimPrompts` | What the user types is never read as a command |
 | `model`, `effort`, `maxTurns: 40` | The user's choice; the limit on steps |
+| `mcpServers: { town: createSdkMcpServer({ alwaysLoad: true }) }` | Our own tools (`turn.tools`), made with `tool()` and a `zod` shape. The model sees `mcp__town__message_agent` |
+| `maxBudgetUsd` | What is left of the chain's money. Counts this call only; the result is then `error_max_budget_usd` |
+| `persistSession: false` | Work for a channel or another agent leaves no conversation behind |
+| `settings.autoCompactEnabled`, `autoCompactWindow` | Long conversations are summed up at about 100,000 tokens. The engine keeps 33,000 free, so the window is 133,000 |
 | `abortController` | Stop |
 | `env` | No `CLAUDE*` variables except sign-in, no statistics or update checks, 4 retries |
 
 ## Good to know
 
+- `total_cost_usd` is an estimate, and with `resume` it **includes the earlier turns**. We save the last total
+  and subtract it (`turn.spent`).
+- How full a conversation is comes from the usage in `message_start` and `message_delta`. After summing up, a
+  `compact_boundary` message gives the new size (`compact_metadata.post_tokens`).
+- Summing up is a paid call: about $0.12 for 121,000 tokens with Haiku in our check.
+- `zod` is a devDependency: it is bundled into main.
 - `supportedModels()` and `accountInfo()` are free and send no message. The first call from the
   AppImage takes about 1 s, later ones less than 0.1 s.
 - The names of models differ between sign-in types, so `title()` makes them the same.
@@ -45,6 +55,9 @@ after every update of the package. Only `src/main/agents/claude/` may import it;
 
 1. Make `src/main/agents/<name>/` with a class that implements `AgentProvider` (`provider.ts`).
 2. It must call `check` before every file action, `ask` when the check says so, and `started`/`done` around it.
-3. Add it to the list in `src/main/index.ts`, and its package to the ESLint rule.
+3. It must offer `turn.tools` to the model in its own form, and report `cost` and `fill` steps. Without `cost`
+   the money limit cannot work; without `fill` the chat cannot show how much of the conversation is left.
+4. Honor `turn.keep` (go on with the conversation, or a one-time turn) and name its cheapest model as `small`.
+5. Add it to the list in `src/main/index.ts`, and its package to the ESLint rule.
 
 The chat, queue, permissions, settings and town need no change: models and thinking levels come from the provider.

@@ -30,3 +30,20 @@ Packaged Linux build, 1920×1080, on the dev laptop: Intel i9-13950HX, drawn by 
 ## 2026-12-28, Phase 4: size
 
 The AppImage grew from 126 MB to 293 MB, because the Claude engine is inside.
+
+## 2026-12-28, Phase 5: 100 agents, 10 conversations at once
+
+Unpackaged build with the free stand-in instead of Claude (`OPENWORLD_REHEARSAL=1`), 1920×1080 on a hidden
+Wayland display. This time drawn by the **NVIDIA RTX 4080** laptop GPU, so don't compare these numbers with
+the Phase 2 table (Intel). Ten agents each asked another agent something, with 10 work spots.
+
+| Situation | fps | Main thread per frame |
+|---|---|---|
+| Nobody working | 60 | 3.3 ms |
+| 10 conversations, whole town | 60 | 4.2 ms |
+| 10 conversations, close up | 60 | 3.9 ms |
+
+- All 10 conversations finished, after 25 to 28 s when they asked different agents. When all ten asked the
+  same agent it took about 60 s, because an agent answers one at a time.
+- Up to 40 agents walked at once. No two came closer than 0.6 m, and nobody stood still for 4 s on the way.
+  An earlier run had one agent stuck behind another; a stuck agent now plans a way around those who stand.

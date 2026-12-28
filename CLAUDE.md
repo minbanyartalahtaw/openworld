@@ -43,7 +43,7 @@ Agents physically walk to each other when they talk.
 | 2 | `docs/phases/phase-2-town.md` — move the prototype town into the app | done |
 | 3 | `docs/phases/phase-3-local-data.md` — agents, channels, notes saved on disk | done |
 | 4 | `docs/phases/phase-4-chat.md` — real answers from Claude | done |
-| 5 | `docs/phases/phase-5-agents-together.md` — agent-to-agent messages, channels, walking | not started |
+| 5 | `docs/phases/phase-5-agents-together.md` — agent-to-agent messages, channels, walking | done |
 | 6 | `docs/phases/phase-6-memory-skills-library.md` — memory, skills, Library real | not started |
 | 7 | `docs/phases/phase-7-release.md` — icons, installers, release checks | not started |
 
@@ -248,3 +248,18 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — planning — a chat-style view (like OpenBot) comes later on the same backend; the 3D town only draws, logic stays out of `world/` (see Architecture rules).
 - 2026-12-28 — phase 4 — after Stop or a broken answer, the next message tells the agent how far its answer got, because the engine forgets an answer that was cut off.
 - 2026-12-28 — phase 4 — `Look` holds only id, kind, name, color and trait; skin, hair, width and tool belong to the style pack.
+- 2026-12-28 — phase 5 — `message_agent` is our own tool (`src/main/agents/tools.ts`); a provider only turns it into its own form. Sending ends in "Sent": no agent ever waits inside a tool, the reply wakes it with a new turn.
+- 2026-12-28 — phase 5 — an agent that asked several others is woken **once**, when all replies are in or the 10 minutes are over.
+- 2026-12-28 — phase 5 — chain limits: 4 hops, 10 minutes (the clock stops while a permission card is open), no message to itself, none straight back, 2 replies per pair, and an estimated cost of $1.00 (0.10 to 20 in Settings).
+- 2026-12-28 — phase 5 — channels: only the lead answers; members work when the lead hands them something. Agents in a channel can only message its members.
+- 2026-12-28 — phase 5 — channel prompt: a summary of older messages plus everything after it (at least the newest 20), so no message falls between the two.
+- 2026-12-28 — phase 5 — **one conversation per agent**, the chat with you. It never restarts; the engine compacts it at about 100,000 tokens. The chat shows how much is left and where it was summed up. "Start fresh" left the chat; "Forget our conversation" is in the agent's settings.
+- 2026-12-28 — phase 5 — work for channels and other agents stays out of that conversation: each such turn is new and gets only the text it needs.
+- 2026-12-28 — phase 5 — usage log: model, tokens, time and estimated cost of every answer, in the database. Shown under each answer, per agent in Details, and for today and this month in Settings.
+- 2026-12-28 — phase 5 — while others work for an agent its chat says "Waiting for …"; Stop there ends the whole chain.
+- 2026-12-28 — phase 5 — a permission card shows in the agent's own chat and where you started the work; answering one closes both.
+- 2026-12-28 — phase 5 — the switch "Ask me before sending" is now "Ask me before messaging other agents" and is off for everybody at first.
+- 2026-12-28 — phase 5 — inside a channel, requests and replies show in the channel itself; only messages sent outside a channel go to the two agents' own thread, which you can read in the agent's board room.
+- 2026-12-28 — phase 5 — an agent that was asked something is not offered the asker as someone to message, because its answer goes back by itself.
+- 2026-12-28 — phase 5 — `OPENWORLD_REHEARSAL=1` with an unpackaged build swaps Claude for a free stand-in (`src/main/agents/rehearsal.ts`), for tests by hand and speed checks. The installed app ignores it.
+- 2026-12-28 — phase 5 — walkers ignore each other when they plan a way; only one that got stuck plans again around everybody who is standing still.
