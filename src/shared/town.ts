@@ -1,46 +1,64 @@
-/** Everything the town saves. Plain data only, so main can store it on disk later. */
+/** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
 export type Time = (typeof times)[number]
 
-export type Street = 'sand' | 'cobble' | 'brick' | 'plank' | 'slab' | 'dirt'
-export type Decor = 'oak' | 'lime' | 'pine' | 'bush' | 'flower' | 'rock' | 'stump' | 'lamp' | 'barrel' | 'crate'
+export const streetNames = ['sand', 'cobble', 'brick', 'plank', 'slab', 'dirt'] as const
+export type Street = (typeof streetNames)[number]
+export const decorNames = ['oak', 'lime', 'pine', 'bush', 'flower', 'rock', 'stump', 'lamp', 'barrel', 'crate'] as const
+export type Decor = (typeof decorNames)[number]
 export type Site = 'mine' | 'library'
-export type Kind = 'player' | 'coordinator' | 'frontend' | 'logo' | 'build' | 'research'
+/** The looks an agent can have. */
+export const agentKinds = ['coordinator', 'frontend', 'logo', 'build', 'research'] as const
+export type AgentKind = (typeof agentKinds)[number]
+export type Kind = 'player' | AgentKind
+
+/** Limits on what can be made and typed. Main refuses anything over them. */
+export const limits = {
+  agents: 100, channels: 12, members: 12,
+  name: 24, instructions: 20_000, about: 60, message: 4000, note: 4000, line: 200
+}
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */
 export interface Spot { x: number; z: number; turn: number }
 
+/** One saved note or memory. Its id is the name of its file. */
+export interface Note { id: string; text: string }
+
+/** Something said in a chat. `who` is `player`, an agent's id, or empty when that agent is long gone. */
 export interface Line { who: string; name: string; text: string }
+export interface Message extends Line { id: number; at: number }
+export interface Thread { kind: 'agent' | 'channel'; id: string }
+
 export interface Profile {
   switches: [string, boolean][]
-  memory: string[]
+  memory: Note[]
   skills: [string, number][]
   tasks: [string, boolean][]
   routines: [string, string][]
-  talk?: Line[]
 }
-export interface Mine { notes: string[]; skills: string[]; tasks: [string, boolean][]; color: string }
-export interface Channel {
-  id: string
-  name: string
-  about: string
-  color: string
-  members: string[]
-  lead: string | null
-  talk: Line[]
-}
+export const newProfile = (): Profile => ({
+  memory: [], skills: [], tasks: [], routines: [],
+  switches: [['Remember our talks', true], ['Ask me before sending', true], ['Work while I am away', false]]
+})
 
-/** An agent as saved. The rest of its look comes from the style pack, by `kind`. */
-export interface SavedAgent {
-  id: string
-  kind: Kind
+/** What you type and pick when you make an agent. The rest of its look comes from the style pack, by `kind`. */
+export interface NewAgent {
+  kind: AgentKind
   name: string
   color: string
   trait: string
   slot: number
   instructions: string
 }
+export interface Agent extends NewAgent { id: string; profile: Profile }
+/** What can change about an agent. Memories are notes, so they are added and removed one by one. */
+export type AgentChanges = Partial<Omit<NewAgent, 'slot'> & Omit<Profile, 'memory'>>
+
+export interface Mine { notes: Note[]; skills: string[]; tasks: [string, boolean][] }
+
+export interface NewChannel { name: string; about: string; color: string; members: string[]; lead: string | null }
+export interface Channel extends NewChannel { id: string; count: number; last: Line | null }
 
 /** The map. Layout mode's "Save file" writes exactly this. */
 export interface MapSnapshot {
@@ -57,13 +75,5 @@ export interface MapSnapshot {
   spots: [string, Spot][]
 }
 
-export interface TownSnapshot {
-  version: 1
-  map: MapSnapshot
-  mine: Mine
-  library: { samples: boolean }
-  time: Time
-  residents: SavedAgent[]
-  channels: Channel[]
-  profiles: [string, Profile][]
-}
+/** What `town.json` holds. */
+export interface Town { map: MapSnapshot; time: Time; color: string; samples: boolean }
