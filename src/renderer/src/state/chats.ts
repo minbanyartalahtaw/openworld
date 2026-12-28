@@ -29,11 +29,20 @@ export const readOlder = async (id: string) => {
   chat.more = more
 }
 
-/** Saves what you wrote and adds it to the chat. */
+/** Adds a new line to a chat that was read before. The others get it when they are read. */
+const put = (id: string, line: Message) => {
+  const lines = chats.get(id)?.lines
+  if (!lines || lines.some((m) => m.id === line.id)) return
+  lines.push(line)
+  lines.sort((a, b) => a.id - b.id)
+}
+export const hearAnswer = put
+
+/** Saves what you wrote and adds it to the chat. An agent then starts to answer. */
 export const say = async (id: string, text: string) => {
   await readChat(id)
-  const line = await api().messages.add({ thread: threadOf(id), text })
-  chats.get(id)?.lines.push(line)
   const channel = channels.find((c) => c.id === id)
+  const line = channel ? await api().messages.add({ id, text }) : (await api().chat.send({ id, text })).message
+  put(id, line)
   if (channel) Object.assign(channel, { count: channel.count + 1, last: line })
 }

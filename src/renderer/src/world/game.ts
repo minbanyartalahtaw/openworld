@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Time } from '../../../shared/town'
+import { statusWords } from '../state/live'
 import { type Resident, clock, residents } from '../state/town'
 import { Design } from './design'
 import { type Item, Many } from './many'
@@ -20,7 +21,12 @@ export interface Pick { kind: 'person' | 'place' | 'thing'; id: string }
 interface Mover { person: Person; look: Resident; path: V2[]; spot: string; seat: number; left: number; stuck: number; side: number; dice: () => number; tag: Tag; item: Item }
 interface Tag { el: HTMLElement; note: HTMLElement; at: () => THREE.Vector3; where: Scene; pick: Pick | undefined }
 
-export const statusText: Record<Mood, string> = { idle: 'Resting', walk: 'On the way', work: 'Working', talk: 'Talking', alert: 'Needs you', sleep: 'Sleeping' }
+/** What an agent does for you. Everything else it does, such as walking around, is up to the town. */
+export type Job = 'wait' | 'work' | 'alert' | 'stuck'
+export const statusText: Record<Mood | Job, string> = {
+  idle: statusWords.idle, work: statusWords.thinking, alert: statusWords.needs_user, wait: statusWords.queued, stuck: statusWords.error,
+  walk: 'On the way', talk: 'Talking', sleep: 'Sleeping'
+}
 const yaw = Math.PI / 4
 const pitch = 0.74
 const apart = 0.95
@@ -86,9 +92,11 @@ export class Game {
   private path: V2[] = []
   private mine = { stuck: 0, side: 1 }
   private movers: Mover[] = []
+  private jobs = new Map<string, Job>()
   private live = new Set<Mover>()
   private sorted = 9
   private guest: Person | null = null
+  private guestPath: V2[] = []
   private leaving = false
   private outside: V2 = [0, 0]
   private floor: THREE.Mesh
@@ -257,7 +265,7 @@ export class Game {
     if (tag) tag.note.textContent = this.notice(place)
     place.channel.members.forEach((member, seat) => {
       const m = this.mover(member)
-      if (!m) return
+      if (!m || this.isBusy(member)) return
       m.left = 45 + seat * 2
       if (m.spot === id && m.seat === seat) return
       Object.assign(m, { spot: id, seat })
@@ -370,9 +378,11 @@ export class Game {
     this.me.facing = this.me.root.rotation.y = Math.PI
     if (place.owner) {
       const guest = (this.guest = style.makePerson(place.owner))
-      guest.root.position.set(room.host[0], 0, room.host[1])
-      guest.facing = guest.root.rotation.y = 0.35
-      guest.mood = this.mover(place.owner.id)!.person.mood === 'alert' ? 'alert' : 'talk'
+      const [x, z] = this.guestSpot()
+      guest.root.position.set(x, 0, z)
+      this.guestPath = []
+      this.settleGuest()
+      guest.root.rotation.y = guest.facing
       room.root.add(guest.root)
       this.tag(place.owner.name, 'person', () => this.over(guest).add(new THREE.Vector3(0, 0.2, 0)), 'room', { kind: 'person', id: place.owner.id }).el.style.setProperty('--team', place.owner.color)
     }
@@ -390,6 +400,7 @@ export class Game {
     this.untag((tag) => tag.where === 'room')
     this.room = null
     this.guest = null
+    this.guestPath = []
     this.path = []
     this.leaving = false
     this.me.root.position.set(this.outside[0], 0, this.outside[1])
@@ -477,12 +488,57 @@ export class Game {
     this.onPick(pick)
   }
 
-  statusOf(id: string): Mood {
-    return this.mover(id)?.person.mood ?? 'idle'
+  statusOf(id: string): Mood | Job {
+    return this.jobs.get(id) ?? this.mover(id)?.person.mood ?? 'idle'
+  }
+
+  /** An agent starts or ends something for you. It goes home to work, and walks around again afterwards. */
+  setJob(id: string, job: Job | null) {
+    if ((this.jobs.get(id) ?? null) === job) return
+    if (job) this.jobs.set(id, job)
+    else this.jobs.delete(id)
+    if (this.guest?.look.id === id) this.moveGuest()
+    const m = this.mover(id)
+    if (!m) return
+    const home = `home-${id}`
+    m.left = 6 + m.dice() * 8
+    if (this.isBusy(id) && (m.spot !== home || m.seat)) {
+      Object.assign(m, { spot: home, seat: 0 })
+      this.route(m)
+    } else if (!m.path.length) this.settle(m)
+    this.wake()
+  }
+
+  private isBusy(id: string) {
+    const job = this.jobs.get(id)
+    return job !== undefined && job !== 'stuck'
+  }
+
+  /** The desk of the room you are in. */
+  private get desk() {
+    return this.room!.things.find((t) => t.id === 'settings')!
+  }
+
+  private guestSpot(): V2 {
+    return this.jobs.get(this.room!.place.owner!.id) === 'work' ? this.desk.spot : this.room!.host
+  }
+
+  private moveGuest() {
+    const { x, z } = this.guest!.root.position
+    const to = this.guestSpot()
+    this.guestPath = Math.hypot(to[0] - x, to[1] - z) > 0.1 ? this.room!.walk.path([x, z], to) : []
+    if (!this.guestPath.length) this.settleGuest()
+  }
+
+  private settleGuest() {
+    const guest = this.guest!
+    const job = this.jobs.get(guest.look.id)
+    guest.mood = job === 'work' || job === 'alert' ? job : 'talk'
+    guest.facing = job === 'work' ? Math.PI : 0.35
   }
 
   nextAlert() {
-    const list = this.movers.filter((m) => m.person.mood === 'alert')
+    const list = this.movers.filter((m) => this.jobs.get(m.look.id) === 'alert')
     const next = list[(list.findIndex((m) => m.look.id === this.picked?.id) + 1) % list.length]
     if (!next) return
     this.look(next.look.id)
@@ -499,6 +555,12 @@ export class Game {
 
   private settle(m: Mover) {
     const { person, spot } = m
+    if (this.isBusy(m.look.id)) {
+      const job = this.jobs.get(m.look.id)
+      person.mood = job === 'work' || job === 'alert' ? job : 'idle'
+      person.facing = yaw
+      return
+    }
     const meet = this.placeOf(spot)
     const host = meet?.owner && meet.owner.id !== m.look.id && this.movers.find((o) => o.look.id === meet.owner!.id && o.spot === spot && !o.path.length)
     if (meet?.channel || host) {
@@ -577,7 +639,7 @@ export class Game {
 
   private approach(pick: Pick) {
     if (pick.kind === 'person') {
-      this.beside(this.room!.host[0], this.room!.host[1])
+      this.beside(this.guest!.root.position.x, this.guest!.root.position.z)
     } else {
       const me = this.me.root.position
       const things = this.room!.things.filter((t) => t.id === pick.id)
@@ -811,7 +873,7 @@ export class Game {
     let name = ''
     let best = this.room ? 1.05 : 1.25
     const spots: [Pick, string, V2, number][] = this.room
-      ? [...this.room.things.map((t) => [{ kind: 'thing', id: t.id }, t.name, t.spot, 1] as [Pick, string, V2, number]), ...(this.guest ? [[{ kind: 'person', id: this.guest.look.id }, this.guest.look.name, this.room.host, 0.6] as [Pick, string, V2, number]] : [])]
+      ? [...this.room.things.map((t) => [{ kind: 'thing', id: t.id }, t.name, t.spot, 1] as [Pick, string, V2, number]), ...(this.guest ? [[{ kind: 'person', id: this.guest.look.id }, this.guest.look.name, [this.guest.root.position.x, this.guest.root.position.z], 0.6] as [Pick, string, V2, number]] : [])]
       : this.places.map((p) => [{ kind: 'place', id: p.id }, p.name, p.door, 1])
     for (const [pick, title, [x, z], k] of spots) {
       const d = Math.hypot(x - at.x, z - at.z) * k
@@ -894,7 +956,7 @@ export class Game {
         }
         return
       }
-      if (m.person.mood === 'alert') return
+      if (this.isBusy(m.look.id)) return
       m.left -= dt
       if (m.left < 0 && !planned && this.picked?.id !== m.look.id) {
         planned = true
@@ -982,7 +1044,7 @@ export class Game {
   private get moving() {
     const { x, z } = this.me.root.position
     const catching = this.follow && Math.hypot(this.focus.x - x, this.focus.z - z) > 0.02
-    return Boolean(this.keys.size || this.path.length || this.glide || this.down || this.sky.turning || this.strolling || catching)
+    return Boolean(this.keys.size || this.path.length || this.guestPath.length || this.glide || this.down || this.sky.turning || this.strolling || catching)
   }
 
   private wake() {
@@ -1019,11 +1081,12 @@ export class Game {
     if (this.designing) this.pan(dt)
     else this.steer(dt)
     this.me.tick(dt)
+    if (this.guest && this.guestPath.length && this.step(this.guest, this.guestPath, dt * 2.6)) this.settleGuest()
     this.guest?.tick(dt)
     this.mark(dt)
     if (this.scene === 'village' && !this.designing) this.roam(dt)
-    const moods = this.movers.map((m) => m.person.mood)
-    const count: [number, number] = [moods.filter((m) => m === 'work').length, moods.filter((m) => m === 'alert').length]
+    const jobs = this.movers.map((m) => this.jobs.get(m.look.id))
+    const count: [number, number] = [jobs.filter((j) => j === 'work').length, jobs.filter((j) => j === 'alert').length]
     if (this.counted !== count.join()) {
       this.counted = count.join()
       this.onCount(...count)
@@ -1068,7 +1131,7 @@ export class Game {
       let x = middle
       if (tag.pick?.kind === 'person') {
         const mood = this.statusOf(tag.pick.id)
-        const note = tag.pick.id === 'player' ? '' : statusText[where === 'room' && mood !== 'alert' ? 'talk' : mood]
+        const note = tag.pick.id === 'player' ? '' : statusText[where === 'room' && !this.jobs.has(tag.pick.id) ? 'talk' : mood]
         if (tag.note.textContent !== note) tag.note.textContent = note
         if (tag.el.dataset.mood !== mood) tag.el.dataset.mood = mood
       }

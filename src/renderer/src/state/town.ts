@@ -1,66 +1,56 @@
-import { type Agent, type AgentKind, type Channel, type Kind, type Mine, type Note, type Profile, type Time, limits, newProfile } from '../../../shared/town'
+import { type Agent, type AgentKind, type Channel, type Look, type MapSnapshot, type Mind, type Mine, type Note, type Profile, type Time, agentKinds, limits, newProfile, townMind } from '../../../shared/town'
 import type { NoteOwner } from '../../../shared/ipc'
-import { type Plan, fits, grow, now, openSpot, pack, putAway, room, settleAt, sites, townPlan, unpack } from '../world/plan'
-import { agents } from '../world/style/looks'
-import type { Look } from '../world/style/types'
 import { Saver, part } from './saver'
 import { type Saved, api } from './store'
 
 export const tones = ['#f0503f', '#ffb21e', '#20b978', '#2f9df4', '#9b5cf0', '#ff7fb6', '#22b8c4', '#8a5cd8', '#e8792b', '#7ba82a']
-export interface Resident extends Look { slot: number; instructions: string }
+export interface Resident extends Look { kind: AgentKind; slot: number; instructions: string; mind: Mind }
 export const limit = limits.agents
 export const residents: Resident[] = []
 export const channels: Channel[] = []
 export const most = limits.channels
 export const mine: Mine & { color: string } = { notes: [], skills: [], tasks: [], color: '#3f6fe0' }
 
-export const library = { samples: false }
 export const clock: { time: Time } = { time: 'morning' }
 
 export const ownerAt = (slot: number) => residents.find((r) => r.slot === slot)
 /** Agent names are unique, however they are capitalised. */
 export const nameTaken = (name: string, self?: string) => residents.some((r) => r.id !== self && r.name.toLowerCase() === name.trim().toLowerCase())
-export const freeSlot = () => {
-  const open = Array.from({ length: room }, (_, i) => i).filter((i) => !ownerAt(i))
-  return open.find((i) => !now.plan.away.has(`h${i}`)) ?? open[0]
+/**
+ * The map of the town, as far as agents and channels need it. The town sets it (`world/homes.ts`), so
+ * nothing here depends on how houses are placed or drawn.
+ */
+export interface Land {
+  /** A free house number. Undefined when the town is full. */
+  free: () => number | undefined
+  /** Makes sure a house has a place on the map. Answers how to take that back, or null without room. */
+  open: (slot: number) => (() => void) | null
+  /** Agents or channels came or went. */
+  settle: () => void
+  /** Remembers where a channel is, before it goes. Answers how to put it back there. */
+  mark: (channel: string) => () => void
+  map: () => MapSnapshot
+  /** Takes over a saved map. False when there is none, or none that makes sense. */
+  load: (map: MapSnapshot | null) => boolean
 }
-export const trayOf = (plan: Plan) => [...Object.keys(sites), ...residents.map((r) => `h${r.slot}`), ...channels.map((c) => c.id)].filter((ref) => plan.away.has(ref))
-const seat = (plan: Plan, ref: string) => {
-  const spot = openSpot(plan, ref)
-  if (!spot) return false
-  settleAt(plan, ref, spot)
-  if (!plan.own) grow(plan, ref)
-  return true
-}
-export const seatAll = (plan: Plan) => {
-  const list = trayOf(plan)
-  const big = (ref: string) => (ref in sites ? 0 : ref.startsWith('c-') ? 1 : 2)
-  for (const ref of [...list].sort((a, b) => big(a) - big(b))) seat(plan, ref)
-  return trayOf(plan).length
-}
-export const clearPlan = (plan: Plan) => {
-  for (const ref of [...Object.keys(sites), ...plan.homes.map((_, i) => `h${i}`), ...channels.map((c) => c.id)]) putAway(plan, ref)
-  Object.assign(plan, { roads: new Map(), decor: new Map(), fed: new Set(), auto: false, own: true })
-}
+let land: Land
+export const setLand = (next: Land) => { land = next }
+export const freeSlot = () => land.free()
 
 /** A new agent to fill in. Main gives it an id when it is saved. */
 export const blankAgent = (slot: number): Resident => {
   const count = (test: (r: Resident) => boolean) => residents.filter(test).length
-  const base = [...agents].sort((a, b) => count((r) => r.kind === a.kind) - count((r) => r.kind === b.kind))[0]
+  const kind = [...agentKinds].sort((a, b) => count((r) => r.kind === a) - count((r) => r.kind === b))[0]
   const color = [...tones].sort((a, b) => count((r) => r.color === a) - count((r) => r.color === b))[0]
-  return { ...base, id: '', name: '', trait: 'Your agent', color, slot, instructions: '' }
-}
-export const reshape = (look: Resident, kind: Kind) => {
-  const { tool, skin, hair, wide } = agents.find((a) => a.kind === kind)!
-  Object.assign(look, { kind, tool, skin, hair, wide })
+  return { kind, id: '', name: '', trait: 'Your agent', color, slot, instructions: '', mind: townMind() }
 }
 const profiles = new Map<string, Profile>()
 export const profileOf = (look: Look) => {
   if (!profiles.has(look.id)) profiles.set(look.id, newProfile())
   return profiles.get(look.id)!
 }
-const moveIn = ({ id, kind, name, color, trait, slot, instructions, profile }: Agent) => {
-  const resident: Resident = { ...agents.find((a) => a.kind === kind)!, id, name, color, trait, slot, instructions }
+const moveIn = ({ id, kind, name, color, trait, slot, instructions, mind, profile }: Agent) => {
+  const resident: Resident = { kind, id, name, color, trait, slot, instructions, mind }
   residents.push(resident)
   residents.sort((a, b) => a.slot - b.slot)
   profiles.set(id, profile)
@@ -71,17 +61,16 @@ const moveIn = ({ id, kind, name, color, trait, slot, instructions, profile }: A
 export const saveAgent = async (draft: Resident): Promise<Resident | null> => {
   const old = residents.find((r) => r.id === draft.id)
   if (old) return Object.assign(old, draft)
-  const { kind, name, color, trait, slot, instructions } = draft
+  const { kind, name, color, trait, slot, instructions, mind } = draft
   if (ownerAt(slot) || residents.length >= limit) return null
-  const home = `h${slot}`
-  const stored = now.plan.away.has(home)
-  if (stored && !seat(now.plan, home)) return null
+  const shut = land.open(slot)
+  if (!shut) return null
   try {
-    const fresh = moveIn(await api().agents.create({ kind: kind as AgentKind, name, color, trait, slot, instructions }))
-    settleSpots(now.plan)
+    const fresh = moveIn(await api().agents.create({ kind, name, color, trait, slot, instructions, mind }))
+    land.settle()
     return fresh
   } catch (error) {
-    if (stored) putAway(now.plan, home)
+    shut()
     throw error
   }
 }
@@ -104,7 +93,7 @@ export const dropAgents = async (ids: string[]): Promise<Undo> => {
   takeChannels(await api().agents.delete({ ids }))
   residents.splice(0, residents.length, ...residents.filter((r) => !ids.includes(r.id)))
   for (const id of ids) profiles.delete(id)
-  settleSpots(now.plan)
+  land.settle()
   return async () => {
     const wanted = gone.flatMap(({ id, slot }) => {
       const free = ownerAt(slot) ? freeSlot() : slot
@@ -113,7 +102,7 @@ export const dropAgents = async (ids: string[]): Promise<Undo> => {
     const back = await api().agents.restore({ agents: wanted })
     back.agents.forEach(moveIn)
     takeChannels(back.channels)
-    settleSpots(now.plan)
+    land.settle()
     return back.agents.length
   }
 }
@@ -135,31 +124,6 @@ export const dropNote = async (owner: NoteOwner, id: string): Promise<Undo> => {
   }
 }
 
-export const settleSpots = (plan: Plan) => {
-  const gone = (ref: string) => ref.startsWith('c-') && !channels.some((c) => c.id === ref)
-  for (const id of plan.spots.keys()) if (gone(id)) plan.spots.delete(id)
-  for (const ref of plan.away) if (gone(ref)) plan.away.delete(ref)
-  if (plan.auto) {
-    const { roads, decor } = townPlan()
-    Object.assign(plan, { roads, decor, fed: new Set() })
-  }
-  const feed = (ref: string) => {
-    if (plan.own || plan.away.has(ref) || plan.fed.has(ref)) return
-    grow(plan, ref)
-    plan.fed.add(ref)
-  }
-  for (const ref of plan.fed) if (!(ref in sites) && !plan.spots.has(ref) && !residents.some((r) => `h${r.slot}` === ref)) plan.fed.delete(ref)
-  feed('library')
-  for (const { slot } of residents) feed(`h${slot}`)
-  for (const { id } of channels) {
-    if (plan.away.has(id)) continue
-    const spot = plan.spots.get(id) ?? openSpot(plan, id)
-    if (!spot) continue
-    plan.spots.set(id, spot)
-    feed(id)
-  }
-}
-
 /** Saves a changed channel, or makes a new one when it has no id yet. */
 export const saveChannel = async ({ id, name, about, color, members, lead }: Channel): Promise<Channel> => {
   const fields = { name, about, color, members, lead }
@@ -167,7 +131,7 @@ export const saveChannel = async ({ id, name, about, color, members, lead }: Cha
   const old = channels.find((c) => c.id === saved.id)
   if (old) Object.assign(old, saved)
   else channels.push(saved)
-  settleSpots(now.plan)
+  land.settle()
   return old ?? saved
 }
 
@@ -175,33 +139,29 @@ export const dropChannel = async (id: string): Promise<Undo> => {
   await api().channels.delete({ id })
   const at = channels.findIndex((c) => c.id === id)
   channels.splice(at, 1)
-  const spot = now.plan.spots.get(id)
-  const inTray = now.plan.away.has(id)
-  settleSpots(now.plan)
+  const putBack = land.mark(id)
+  land.settle()
   return async () => {
     if (channels.length >= most) return 0
     channels.splice(at, 0, await api().channels.restore({ id }))
-    if (inTray) now.plan.away.add(id)
-    else if (spot && fits(now.plan, id, spot.x, spot.z).every((c) => c.ok)) now.plan.spots.set(id, spot)
-    settleSpots(now.plan)
+    putBack()
+    land.settle()
     return 1
   }
 }
 
 /** Fills the town at the start, before it is drawn. False when there was no map, or none that makes sense. */
 export const restore = ({ town, me, agents: people, channels: groups }: Saved) => {
-  const plan = town && unpack(town.map)
-  now.plan = plan ?? townPlan()
+  const known = land.load(town && town.map)
   residents.splice(0)
   profiles.clear()
   people.forEach(moveIn)
   takeChannels(groups)
   Object.assign(mine, me, town && { color: town.color })
-  library.samples = town?.samples ?? false
   clock.time = town?.time ?? 'morning'
-  settleSpots(now.plan)
-  saver.settle(plan ? [] : ['town'])
-  return plan !== null
+  land.settle()
+  saver.settle(known ? [] : ['town'])
+  return known
 }
 
 /**
@@ -209,11 +169,11 @@ export const restore = ({ town, me, agents: people, channels: groups }: Saved) =
  * things, notes and messages are not here; they go to main at once.
  */
 export const saver = new Saver(() => [
-  part('town', { map: pack(now.plan), time: clock.time, color: mine.color, samples: library.samples }, (_, town) => api().town.save(town)),
+  part('town', { map: land.map(), time: clock.time, color: mine.color }, (_, town) => api().town.save(town)),
   part('me', { skills: mine.skills, tasks: mine.tasks }, (_, lists) => api().me.save(lists)),
   ...residents.map((r) => {
     const { switches, skills, tasks, routines } = profileOf(r)
-    return part(r.id, { kind: r.kind as AgentKind, name: r.name, color: r.color, trait: r.trait, instructions: r.instructions, switches, skills, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))
+    return part(r.id, { kind: r.kind, name: r.name, color: r.color, trait: r.trait, instructions: r.instructions, mind: r.mind, switches, skills, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))
   })
 ])
 export const save = () => saver.save()

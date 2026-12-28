@@ -3,6 +3,8 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+const oneProvider = { group: ['@anthropic-ai/*'], message: 'Only src/main/agents/claude/ may use the Claude SDK.' }
+
 export default defineConfig(
   globalIgnores(['out/', 'release/', 'coverage/']),
   js.configs.recommended,
@@ -18,5 +20,20 @@ export default defineConfig(
     rules: { '@typescript-eslint/no-explicit-any': 'error' }
   },
   { files: ['src/main/**', 'src/preload/**', '*.config.*'], languageOptions: { globals: globals.node } },
-  { files: ['src/renderer/**'], languageOptions: { globals: globals.browser } }
+  { files: ['src/renderer/**'], languageOptions: { globals: globals.browser } },
+  {
+    // The app is not tied to one AI service: each SDK stays inside its own provider folder.
+    files: ['src/**'],
+    ignores: ['src/main/agents/claude/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [oneProvider] }],
+      'no-restricted-syntax': ['error', { selector: "ImportExpression[source.value=/^@anthropic-ai/]", message: 'Only src/main/agents/claude/ may use the Claude SDK.' }]
+    }
+  },
+  {
+    // The town only draws. A chat-style view uses the same state and the same panels without it.
+    files: ['src/renderer/src/state/**', ...['agents', 'chat', 'html', 'mind'].map((name) => `src/renderer/src/ui/${name}.ts`)],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [oneProvider, { group: ['**/world/**'], message: 'This code must also work without the 3D town.' }] }] }
+  }
 )

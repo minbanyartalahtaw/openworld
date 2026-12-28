@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Decor, Spot, Street } from '../../../shared/town'
-import { clearPlan, ownerAt, seatAll, settleSpots, trayOf } from '../state/town'
+import { ownerAt } from '../state/town'
+import { clearPlan, seatAll, settleSpots, trayOf } from './homes'
 import { type Plan, type Rect, cellAt, cell, cellsOf, cols, fits, inside, key, middle, now, place, placed, putAway, room, rows, settleAt, sizeOf, spotOf, taken, townPlan } from './plan'
 import { type V2, isMesh } from './style/shapes'
 import { ghost, laneOf } from './village'
