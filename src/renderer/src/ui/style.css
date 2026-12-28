@@ -165,6 +165,14 @@ textarea.field { display: block; height: auto; min-height: 120px; padding: 12px 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
 
 .sift { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px); gap: 14px; margin-bottom: 16px } select.field { cursor: pointer; font-weight: 700 }
+select.field, ::picker(select) { appearance: base-select }
+select.field { display: block; min-width: 0; padding-right: 0; border-right: 44px solid #0000; overflow: hidden; line-height: 46px; text-align: left; white-space: nowrap; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='13'%3E%3Cpath d='M2 2l8 8 8-8' fill='none' stroke='%233a2114' stroke-width='3.5'/%3E%3C/svg%3E") no-repeat right 14px center / 20px 13px border-box; box-shadow: var(--edge) } select.field:hover { background-color: #fffaf0 } select.field:open { background-color: #ffd45c; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='13'%3E%3Cpath d='M2 11l8-8 8 8' fill='none' stroke='%233a2114' stroke-width='3.5'/%3E%3C/svg%3E") } select.field:focus-visible { outline: 3px solid var(--info); outline-offset: 3px }
+select.field::picker-icon { display: none }
+::picker(select) { box-sizing: border-box; line-height: 1.25; min-width: anchor-size(width); max-width: min(420px, 100vw - 24px); max-height: min(340px, 100dvh - 24px); margin: 9px 0; padding: 8px; overflow-y: auto; border: 0; border-radius: 14px; color: var(--ink); background: var(--paper); box-shadow: var(--edge), 0 7px 0 2px #0003; scrollbar-width: thin; scrollbar-color: var(--wood) #0000 }
+.field optgroup { padding-top: 5px; font: 16px/1.8 'Lilita One'; text-indent: 4px; color: #7b4a2b } .field optgroup option { font: 700 1em/1.25 'Rubik Variable'; text-indent: 0; color: var(--ink) }
+.field option { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 12px; border-radius: 10px; font-weight: 700; white-space: normal; overflow-wrap: anywhere; cursor: pointer } .field option + option { margin-top: 3px }
+.field option:is(:hover, :focus-visible) { outline: 0; background: #fff; box-shadow: inset 0 0 0 2.5px var(--ink) } .field option:checked { background: #ffd45c; box-shadow: inset 0 0 0 2.5px var(--ink) } .field option:checked:focus-visible { background: #ffe38a }
+.field option::checkmark { content: '✓'; order: 1; margin-left: auto; font: 18px/1 'Lilita One' }
 .sift + .seg { width: fit-content; max-width: 100%; overflow-x: auto; margin: 2.5px }
 .bare { display: grid; justify-items: center; gap: 6px; padding: 10px 0; text-align: center } .bare > img { width: 110px } .bare h3 { margin: 0 } .bare p { max-width: 400px }
 .made { display: flex; align-items: center; gap: 10px; margin-bottom: 14px } .made img { width: 40px }

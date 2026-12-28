@@ -306,3 +306,4 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — ui polish — picture quality: Automatic follows the speed of the computer, Low is a fixed 60% of the sharpest picture, High is always the sharpest.
 - 2026-12-28 — ui polish — the time of day when the app opens is a setting. "Same as last time" is the default.
 - 2026-12-28 — ui polish — a new field in `settings.json` gets its default when it is missing, so old files keep the user's choices. `app:openFolder` has no payload: main decides the path.
+- 2026-12-28 — ui polish — every dropdown is a normal `<select class="field">` drawn in the game look by CSS only (`appearance: base-select`). Do not build a separate list.
