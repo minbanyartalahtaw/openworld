@@ -7,7 +7,12 @@ files:
   - out/**
   - package.json
   - "!**/*.map"
+  # The Claude SDK brings its own copy of these, so they are not needed a second time.
+  - "!node_modules/{zod,@modelcontextprotocol,@anthropic-ai/sdk}/**"
 asar: true
+# The Claude engine is a program of its own, and the system can only start it outside the archive.
+asarUnpack:
+  - node_modules/@anthropic-ai/claude-agent-sdk-*/**
 linux:
   target: [AppImage]
   category: Game
