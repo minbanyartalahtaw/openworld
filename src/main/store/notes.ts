@@ -1,0 +1,67 @@
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Note } from '../../shared/town'
+import { type Report, stamp, writeSafe } from './files'
+
+let last = 0
+/** The time now, but never the same twice, so file names keep the order in which notes were written. */
+const tick = (): number => (last = Math.max(Date.now(), last + 1))
+
+/** A folder with one Markdown file per note: your Study, or an agent's memories. */
+export class Notes {
+  private notes: Note[]
+  /** Removed since the app started. Only these can come back. */
+  private removed = new Map<string, Note>()
+
+  constructor(private folder: string, report: Report) {
+    const files = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.md')) : []
+    this.notes = files.flatMap(({ name }) => {
+      try {
+        return [{ id: name.slice(0, -3), text: readFileSync(join(folder, name), 'utf8').replace(/\r?\n$/, '') }]
+      } catch (error) {
+        console.error('Unreadable note', name, error)
+        report(`A note could not be read: ${join(folder, name)}`)
+        return []
+      }
+    })
+    this.sort()
+  }
+
+  list(): Note[] {
+    return this.notes.map((note) => ({ ...note }))
+  }
+
+  add(text: string): Note {
+    let id = stamp(tick())
+    while (existsSync(this.file(id))) id = stamp(tick())
+    return this.put({ id, text })
+  }
+
+  remove(id: string): void {
+    // The id comes from the page, so it only picks a note we listed. It never becomes a path itself.
+    const note = this.notes.find((n) => n.id === id)
+    if (!note) throw new Error('No such note')
+    rmSync(this.file(note.id), { force: true })
+    this.notes = this.notes.filter((n) => n !== note)
+    this.removed.set(note.id, note)
+  }
+
+  restore(id: string): Note {
+    const note = this.removed.get(id)
+    if (!note) throw new Error('No such note')
+    this.removed.delete(id)
+    return this.put(note)
+  }
+
+  private put(note: Note): Note {
+    writeSafe(this.file(note.id), `${note.text}\n`)
+    this.notes.push(note)
+    this.sort()
+    return { ...note }
+  }
+
+  private file = (id: string): string => join(this.folder, `${id}.md`)
+  private sort(): void {
+    this.notes.sort((a, b) => (a.id < b.id ? -1 : 1))
+  }
+}

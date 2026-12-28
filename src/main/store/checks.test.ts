@@ -1,0 +1,45 @@
+import { expect, test } from 'vitest'
+import { limits } from '../../shared/town'
+import { agentChanges, agentIds, anAgentId, changedChannel, newAgent, newChannel, thread } from './checks'
+import { newAgentId, newChannelId } from './ids'
+
+const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: 'Your agent', slot: 0, instructions: 'Help.' }
+const channel = { name: 'Team', about: '', color: '#f0503f', members: [], lead: null }
+
+test('only ids made by the app are accepted', () => {
+  for (let i = 0; i < 200; i++) expect(anAgentId(newAgentId())).toHaveLength(12)
+  for (const id of ['', 'a_', '../../etc', 'a_k3f9x2m7q', 'a_k3f9x2m7qpp', 'a_K3F9X2M7QP', 'a_k3f9x2m7qp\n', 'a_../../../..', 7, null, ['a_k3f9x2m7qp']]) expect(() => anAgentId(id), String(id)).toThrow()
+  expect(thread({ kind: 'channel', id: newChannelId() }).kind).toBe('channel')
+  expect(() => thread({ kind: 'agent', id: newChannelId() })).toThrow()
+})
+
+test('names are trimmed, filled in, short and on one line', () => {
+  expect(newAgent({ ...agent, name: '  Ann  ' }).name).toBe('Ann')
+  for (const name of ['', '   ', 'x'.repeat(limits.name + 1), 'two\nlines', 5, undefined]) expect(() => newAgent({ ...agent, name })).toThrow('name')
+})
+
+test('instructions have a limit, and unknown fields are dropped', () => {
+  expect(newAgent({ ...agent, instructions: 'x'.repeat(limits.instructions) }).instructions).toHaveLength(limits.instructions)
+  expect(() => newAgent({ ...agent, instructions: 'x'.repeat(limits.instructions + 1) })).toThrow('instructions')
+  expect(newAgent({ ...agent, id: 'mine', path: '/etc' })).toEqual(agent)
+  expect(() => newAgent({ ...agent, kind: 'dragon' })).toThrow('kind')
+  expect(() => newAgent({ ...agent, slot: limits.agents })).toThrow('slot')
+})
+
+test('changes may leave fields out, but not carry wrong ones', () => {
+  expect(agentChanges({ color: '#20b978' })).toEqual({ color: '#20b978' })
+  expect(agentChanges({ slot: 4, id: 'x' })).toEqual({})
+  expect(() => agentChanges({ color: 'red' })).toThrow('color')
+  expect(() => agentChanges(null)).toThrow()
+  expect(() => agentChanges({ tasks: [['Water', 'yes']] })).toThrow('tasks[0][1]')
+})
+
+test('channels need different members, and a lead who is one of them', () => {
+  const [a, b] = [newAgentId(), newAgentId()]
+  expect(newChannel({ ...channel, members: [a, b], lead: b }).lead).toBe(b)
+  expect(() => newChannel({ ...channel, members: [a], lead: b })).toThrow('lead')
+  expect(() => newChannel({ ...channel, members: [a, a] })).toThrow('repeats')
+  expect(() => newChannel({ ...channel, members: Array.from({ length: limits.members + 1 }, newAgentId) })).toThrow('members')
+  expect(() => changedChannel({ ...channel, id: 'c-../..' })).toThrow('id')
+  expect(() => agentIds([a, a])).toThrow('repeats')
+})

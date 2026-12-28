@@ -1,0 +1,227 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { type MapSnapshot, type NewAgent, limits } from '../../shared/town'
+import { agentIdFrom } from './ids'
+import { type Store, keepFor, openStore } from './index'
+
+let root: string
+let store: Store
+const reopen = (now?: number) => {
+  store.close()
+  store = openStore(root, now)
+}
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'openworld-'))
+  store = openStore(root)
+})
+afterEach(() => {
+  store.close()
+  rmSync(root, { recursive: true })
+  vi.restoreAllMocks()
+})
+
+const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot, instructions: `Help with ${name}.` })
+const map: MapSnapshot = {
+  kind: 'open-world-map', version: 2, auto: true, own: false, fed: [], away: [], roads: [[3, 'sand']], decor: [], homes: [],
+  sites: { mine: { x: 0, z: 0, turn: 0 }, library: { x: 8, z: 0, turn: 1 } }, spots: []
+}
+const town = { map, time: 'evening', color: '#3f6fe0', samples: false } as const
+const files = (...path: string[]) => readdirSync(join(root, ...path)).sort()
+const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => {})
+
+test('a new agent gets its own folder, named by its id', () => {
+  const agent = store.agents.create(draft('Ann', 0))
+  expect(agent.id).toMatch(/^a_[0-9a-z]{10}$/)
+  expect(files('agents')).toEqual([agent.id])
+  expect(files('agents', agent.id)).toEqual(['AGENTS.md', 'agent.json', 'memory', 'skills', 'workspace'])
+  expect(readFileSync(join(root, 'agents', agent.id, 'AGENTS.md'), 'utf8')).toBe('Help with Ann.\n')
+  reopen()
+  expect(store.agents.list()).toEqual([agent])
+})
+
+test('changing an agent keeps its folder, and leaves files alone that did not change', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  writeFileSync(join(root, 'agents', id, 'AGENTS.md'), 'Edited by hand.\n')
+  store.agents.update(id, { name: 'Anna', color: '#20b978', tasks: [['Water', true]] })
+  reopen()
+  expect(store.agents.list()[0]).toMatchObject({ id, name: 'Anna', color: '#20b978', instructions: 'Edited by hand.', profile: { tasks: [['Water', true]] } })
+  expect(files('agents')).toEqual([id])
+})
+
+test('names, houses and the size of the town are guarded', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  store.agents.create(draft('Bo', 1))
+  expect(() => store.agents.create(draft('ANN', 2))).toThrow('name')
+  expect(() => store.agents.create(draft('Cy', 1))).toThrow('lives there')
+  expect(() => store.agents.update(id, { name: 'bo' })).toThrow('name')
+  store.agents.update(id, { name: 'ann' })
+  for (let i = 2; i < limits.agents; i++) store.agents.create(draft(`Agent ${i}`, i))
+  expect(() => store.agents.create(draft('One more', 5))).toThrow('full')
+})
+
+test('delete moves an agent to the trash, and undo brings everything back exactly', () => {
+  const [a, b] = [store.agents.create(draft('Ann', 0)), store.agents.create(draft('Bo', 1))]
+  store.notes(a.id).add('Likes roses')
+  writeFileSync(join(root, 'agents', a.id, 'workspace', 'plan.txt'), 'roses')
+  const team = store.channels.create({ name: 'Team', about: '', color: '#f0503f', members: [a.id, b.id], lead: a.id })
+  store.addMessage({ kind: 'agent', id: a.id }, { who: 'player', name: 'You', text: 'Hi' })
+  const before = store.agents.list()
+
+  expect(store.deleteAgents([a.id])).toEqual([{ ...team, members: [b.id], lead: b.id }])
+  expect(files('agents')).toEqual([b.id])
+  expect(files('trash')[0]).toMatch(new RegExp(`^${a.id}-`))
+  expect(() => store.readMessages({ kind: 'agent', id: a.id }, null)).toThrow('No such chat')
+
+  const back = store.restoreAgents([{ id: a.id, slot: 0 }])
+  expect(back.channels).toEqual([team])
+  expect(store.agents.list()).toEqual(before)
+  expect(files('trash')).toEqual([])
+  expect(readFileSync(join(root, 'agents', a.id, 'workspace', 'plan.txt'), 'utf8')).toBe('roses')
+  expect(store.readMessages({ kind: 'agent', id: a.id }, null).messages).toHaveLength(1)
+})
+
+test('an agent whose house or name is taken meanwhile still comes back', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  store.deleteAgents([id])
+  store.agents.create(draft('Ann', 0))
+  expect(store.restoreAgents([{ id, slot: 0 }]).agents[0]).toMatchObject({ id, slot: 1, name: 'Ann 2' })
+  expect(store.restoreAgents([{ id: 'a_0000000000', slot: 5 }]).agents).toEqual([])
+})
+
+test('the trash and deleted chats are emptied after 30 days, not before', () => {
+  const [a, b] = [store.agents.create(draft('Ann', 0)), store.agents.create(draft('Bo', 1))]
+  const team = store.channels.create({ name: 'Team', about: '', color: '#f0503f', members: [b.id], lead: b.id })
+  for (const thread of [{ kind: 'agent', id: a.id }, { kind: 'agent', id: b.id }, { kind: 'channel', id: team.id }] as const) store.addMessage(thread, { who: 'player', name: 'You', text: 'Hi' })
+  store.deleteAgents([a.id])
+  store.channels.delete(team.id)
+  const day = 24 * 60 * 60 * 1000
+  reopen(Date.now() + keepFor - day)
+  expect(files('trash')).toHaveLength(1)
+  expect(store.channels.restore(team.id)).toMatchObject({ count: 1, members: [b.id] })
+  store.channels.delete(team.id)
+  reopen(Date.now() + keepFor + 2 * day)
+  expect(files('trash')).toEqual([])
+  expect(store.restoreAgents([{ id: a.id, slot: 0 }]).agents).toEqual([])
+  expect(() => store.channels.restore(team.id)).toThrow()
+  expect(store.readMessages({ kind: 'agent', id: b.id }, null).messages).toHaveLength(1)
+})
+
+test('chats keep their whole history and are read page by page', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  const thread = { kind: 'agent', id } as const
+  for (let i = 0; i < 260; i++) store.addMessage(thread, { who: 'player', name: 'You', text: `Line ${i}` })
+  reopen()
+  const all: string[] = []
+  let [before, more]: [number | null, boolean] = [null, true]
+  while (more) {
+    const page = store.readMessages(thread, before)
+    all.unshift(...page.messages.map((m) => m.text))
+    before = page.messages[0].id
+    more = page.more
+  }
+  expect(all).toEqual(Array.from({ length: 260 }, (_, i) => `Line ${i}`))
+})
+
+test('notes are Markdown files that keep their order, also after undo and edits by hand', () => {
+  const notes = store.notes('me')
+  const [, second] = ['One', 'Two\nlines', 'Three'].map((text) => notes.add(text))
+  notes.remove(second.id)
+  expect(notes.list().map((n) => n.text)).toEqual(['One', 'Three'])
+  notes.restore(second.id)
+  writeFileSync(join(root, 'me', 'notes', 'by hand.md'), 'Mine\n')
+  reopen()
+  expect(store.me.load().notes.map((n) => n.text)).toEqual(['One', 'Two\nlines', 'Three', 'Mine'])
+  expect(() => store.notes('me').remove('../../town')).toThrow('No such note')
+  expect(() => store.notes('me').restore('../../town')).toThrow('No such note')
+  store.notes('me').remove('by hand')
+  expect(files('me', 'notes')).toHaveLength(3)
+})
+
+test('the map and your own lists survive a restart', () => {
+  store.town.save(town)
+  store.me.save({ skills: ['Draw'], tasks: [['Rest', false]] })
+  reopen()
+  expect(store.town.load()).toEqual(town)
+  expect(store.me.load()).toEqual({ notes: [], skills: ['Draw'], tasks: [['Rest', false]] })
+})
+
+test('damaged files are set aside and reported, and the rest still opens', () => {
+  quiet()
+  const [a, b] = [store.agents.create(draft('Ann', 0)), store.agents.create(draft('Bo', 1))]
+  store.town.save(town)
+  store.close()
+  writeFileSync(join(root, 'town.json'), '{"map":')
+  writeFileSync(join(root, 'agents', a.id, 'agent.json'), '{}')
+  writeFileSync(join(root, 'openworld.sqlite'), 'this is not a database, but it is long enough to look like a file')
+  for (const extra of ['-wal', '-shm']) rmSync(join(root, `openworld.sqlite${extra}`), { force: true })
+  store = openStore(root)
+  expect(store.town.load()).toBeNull()
+  expect(store.agents.list().map((x) => x.id)).toEqual([b.id])
+  expect(store.channels.list()).toEqual([])
+  expect(store.problems()).toHaveLength(3)
+  expect(store.problems()).toEqual([])
+  const aside = files().filter((f) => f.includes('.broken-'))
+  expect(aside).toHaveLength(2)
+  expect(readFileSync(join(root, aside.find((f) => f.startsWith('town.json'))!), 'utf8')).toBe('{"map":')
+  expect(files('agents', a.id).some((f) => f.startsWith('agent.json.broken-'))).toBe(true)
+  reopen()
+  expect(store.problems()).toEqual([])
+})
+
+test('half-made agent folders are cleaned up, and other folders are left alone', () => {
+  mkdirSync(join(root, 'agents', 'a_0000000000.tmp', 'memory'), { recursive: true })
+  mkdirSync(join(root, 'agents', 'my own folder'))
+  reopen()
+  expect(files('agents')).toEqual(['my own folder'])
+  expect(store.agents.list()).toEqual([])
+})
+
+const old = {
+  version: 1, map, time: 'midnight', library: { samples: true },
+  mine: { notes: ['First', 'Second'], skills: ['Draw'], tasks: [['Rest', true]], color: '#20b978' },
+  residents: [{ id: 'a-abc', ...draft('Ann', 3) }, { id: 'a-def', ...draft('Bo', 0) }],
+  channels: [{ id: 'c-lx3k9a2b', name: 'Team', about: 'Plans', color: '#f0503f', members: ['a-abc', 'a-def'], lead: 'a-def', talk: [{ who: 'player', name: 'You', text: 'Hi all' }, { who: 'a-abc', name: 'Ann', text: 'Hi' }, { who: 'a-gone', name: 'Cy', text: 'Bye' }] }],
+  profiles: [['a-abc', { switches: [['Remember our talks', false]], memory: ['Roses', 'Tulips'], skills: [], tasks: [], routines: [], talk: [{ who: 'player', name: 'You', text: 'Hello' }] }]]
+}
+
+test('the old browser save is imported once, with nothing lost', () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  const [ann, bo] = ['a-abc', 'a-def'].map(agentIdFrom)
+  expect(store.importOld(old)).toBe('done')
+  reopen()
+  expect(store.town.load()).toEqual({ map, time: 'midnight', color: '#20b978', samples: true })
+  expect(store.agents.list().map((a) => [a.id, a.name, a.slot])).toEqual([[bo, 'Bo', 0], [ann, 'Ann', 3]])
+  const { profile } = store.agents.list()[1]
+  expect([profile.switches, profile.memory.map((n) => n.text)]).toEqual([[['Remember our talks', false]], ['Roses', 'Tulips']])
+  expect(store.me.load().notes.map((n) => n.text)).toEqual(['First', 'Second'])
+  expect(store.channels.list()).toEqual([{ id: 'c-lx3k9a2b', name: 'Team', about: 'Plans', color: '#f0503f', members: [ann, bo], lead: bo, count: 3, last: { who: '', name: 'Cy', text: 'Bye' } }])
+  expect(store.readMessages({ kind: 'channel', id: 'c-lx3k9a2b' }, null).messages.map((m) => m.who)).toEqual(['player', ann, ''])
+  // Asked again, for example because the browser save could not be cleared: nothing doubles.
+  expect(store.importOld(old)).toBe('done')
+  expect(store.agents.list()).toHaveLength(2)
+})
+
+test('an import that was cut off runs again without doubling anything', () => {
+  vi.spyOn(console, 'log').mockImplementation(() => {})
+  store.importOld(old)
+  rmSync(join(root, 'town.json')) // It is written last, so without it the import did not finish.
+  reopen()
+  expect(store.importOld(old)).toBe('done')
+  expect(store.agents.list()).toHaveLength(2)
+  expect(store.me.load().notes).toHaveLength(2)
+  expect(store.channels.list()[0].count).toBe(3)
+})
+
+test('an old save never replaces a newer town, and a damaged one changes nothing', () => {
+  quiet()
+  expect(store.importOld({ ...old, residents: [{ id: 'x' }] })).toBe('damaged')
+  expect(store.importOld(null)).toBe('damaged')
+  expect(files('agents')).toEqual([])
+  store.notes('me').add('Newer')
+  expect(store.importOld(old)).toBe('skipped')
+  store.town.save(town)
+  expect(store.importOld(old)).toBe('skipped')
+  expect(existsSync(join(root, 'agents', agentIdFrom('a-abc')))).toBe(false)
+})

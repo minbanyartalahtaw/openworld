@@ -1,0 +1,136 @@
+import {
+  type AgentChanges, type Line, type MapSnapshot, type NewAgent, type NewChannel, type Spot, type Thread, type Town,
+  agentKinds, decorNames, limits, streetNames, times
+} from '../../shared/town'
+import { agentId, channelId } from './ids'
+
+/** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
+export type Check<T> = (value: unknown, at?: string) => T
+
+export class BadData extends Error {}
+const fail = (at: string, want: string): never => { throw new BadData(`${at} must be ${want}`) }
+
+export const text = (max = Infinity): Check<string> => (value, at = 'value') =>
+  typeof value === 'string' && value.length <= max ? value : fail(at, `text of at most ${max} characters`)
+
+/** Text that is not blank. Spaces around it are cut off. */
+export const filled = (max = Infinity): Check<string> => (value, at = 'value') =>
+  text(max)(value, at).trim() || fail(at, 'filled in')
+
+/** One line without control characters, such as a name. */
+export const line = (max: number): Check<string> => (value, at = 'value') => {
+  const good = filled(max)(value, at)
+  return /\p{Cc}/u.test(good) ? fail(at, 'one line') : good
+}
+
+export const flag: Check<boolean> = (value, at = 'value') => (typeof value === 'boolean' ? value : fail(at, 'true or false'))
+
+export const whole = (min: number, max: number): Check<number> => (value, at = 'value') =>
+  Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max ? (value as number) : fail(at, `a whole number from ${min} to ${max}`)
+
+export const oneOf = <const T extends string | number>(options: readonly T[]): Check<T> => (value, at = 'value') =>
+  options.find((option) => option === value) ?? fail(at, `one of ${options.join(', ')}`)
+
+export const match = (pattern: RegExp, what: string): Check<string> => (value, at = 'value') =>
+  typeof value === 'string' && pattern.test(value) ? value : fail(at, what)
+
+export const maybe = <T>(check: Check<T>): Check<T | null> => (value, at) => (value === null ? null : check(value, at))
+
+export const listOf = <T>(check: Check<T>, max = Infinity): Check<T[]> => (value, at = 'value') =>
+  Array.isArray(value) && value.length <= max ? value.map((item: unknown, i) => check(item, `${at}[${i}]`)) : fail(at, `a list of at most ${max}`)
+
+export const tuple = <T extends unknown[]>(...checks: { [K in keyof T]: Check<T[K]> }): Check<T> => (value, at = 'value') =>
+  Array.isArray(value) && value.length === checks.length ? (checks.map((check, i) => check(value[i], `${at}[${i}]`)) as T) : fail(at, `a list of ${checks.length}`)
+
+type Shape<T> = { [K in keyof T]-?: Check<T[K]> }
+const fieldsOf = (value: unknown, at: string): Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : fail(at, 'an object')
+
+export const shape = <T extends object>(checks: Shape<T>): Check<T> => (value, at = 'value') => {
+  const fields = fieldsOf(value, at)
+  return Object.fromEntries(Object.entries<Check<unknown>>(checks).map(([name, check]) => [name, check(fields[name], `${at}.${name}`)])) as T
+}
+
+/** Like `shape`, but every field may be missing. */
+export const partial = <T extends object>(checks: Shape<T>): Check<Partial<T>> => (value, at = 'value') => {
+  const fields = fieldsOf(value, at)
+  return Object.fromEntries(Object.entries<Check<unknown>>(checks).filter(([name]) => fields[name] !== undefined).map(([name, check]) => [name, check(fields[name], `${at}.${name}`)])) as Partial<T>
+}
+
+const unique = <T>(check: Check<T[]>): Check<T[]> => (value, at = 'value') => {
+  const list = check(value, at)
+  return new Set(list).size === list.length ? list : fail(at, 'without repeats')
+}
+
+export const color = match(/^#[0-9a-f]{6}$/i, 'a color')
+export const anAgentId = match(agentId, 'an agent id')
+export const aChannelId = match(channelId, 'a channel id')
+export const slot = whole(0, limits.agents - 1)
+export const taskList = listOf(tuple<[string, boolean]>(text(), flag))
+export const agentIds = unique(listOf(anAgentId, limits.agents))
+
+const cell = whole(0, 80 * 64 - 1)
+const spot = shape<Spot>({ x: whole(-200, 200), z: whole(-200, 200), turn: whole(0, 3) })
+const ref = text(40)
+const map = shape<MapSnapshot>({
+  kind: oneOf(['open-world-map']), version: oneOf([2]), auto: flag, own: flag,
+  fed: listOf(ref, 1000), away: listOf(ref, 1000),
+  roads: listOf(tuple(cell, oneOf(streetNames)), 80 * 64), decor: listOf(tuple(cell, oneOf(decorNames)), 80 * 64),
+  homes: listOf(tuple(whole(-200, 200), whole(-200, 200), whole(0, 3)), limits.agents),
+  sites: shape({ mine: spot, library: spot }), spots: listOf(tuple(ref, spot), 100)
+})
+export const town = shape<Town>({ map, time: oneOf(times), color, samples: flag })
+
+/** The parts of an agent that live in `agent.json`. Lengths are free here: a person may have edited the file. */
+export const agentFields = {
+  kind: oneOf(agentKinds), name: line(200), color, trait: text(), slot: whole(-1, 1e6),
+  switches: taskList, skills: listOf(tuple<[string, number]>(text(), whole(0, 100))), tasks: taskList,
+  routines: listOf(tuple<[string, string]>(text(), text()))
+}
+
+const typed = { kind: agentFields.kind, name: line(limits.name), color, trait: text(limits.line), instructions: filled(limits.instructions) }
+export const newAgent = shape<NewAgent>({ ...typed, slot })
+const shortTasks = listOf(tuple<[string, boolean]>(text(limits.message), flag), 1000)
+export const agentChanges: Check<AgentChanges> = partial<Required<AgentChanges>>({
+  ...typed, switches: shortTasks, tasks: shortTasks,
+  skills: listOf(tuple<[string, number]>(text(limits.message), whole(0, 100)), 1000),
+  routines: listOf(tuple<[string, string]>(text(limits.message), text(limits.message)), 1000)
+})
+
+export const shelves = shape<{ skills: string[]; tasks: [string, boolean][] }>({ skills: listOf(text(limits.message), 1000), tasks: shortTasks })
+/** The same as `shelves`, for a file a person may have edited. */
+export const shelvesFile = shape<{ skills: string[]; tasks: [string, boolean][] }>({ skills: listOf(text()), tasks: taskList })
+
+const channelFields = { name: line(limits.name), about: text(limits.about), color, members: unique(listOf(anAgentId, limits.members)), lead: maybe(anAgentId) }
+const leadIsMember = <T extends NewChannel>(check: Check<T>): Check<T> => (value, at = 'value') => {
+  const good = check(value, at)
+  return good.lead === null || good.members.includes(good.lead) ? good : fail(`${at}.lead`, 'a member')
+}
+export const newChannel = leadIsMember(shape<NewChannel>(channelFields))
+export const changedChannel = leadIsMember(shape<NewChannel & { id: string }>({ id: aChannelId, ...channelFields }))
+
+export const thread: Check<Thread> = (value, at = 'thread') => {
+  const { kind, id } = shape<Thread>({ kind: oneOf(['agent', 'channel']), id: text(40) })(value, at)
+  return { kind, id: (kind === 'agent' ? anAgentId : aChannelId)(id, `${at}.id`) }
+}
+
+/** The save Phase 2 kept in browser storage. Its agents had other ids, and all chats were inside it. */
+export interface OldTown {
+  map: MapSnapshot
+  time: Town['time']
+  mine: { notes: string[]; skills: string[]; tasks: [string, boolean][]; color: string }
+  library: { samples: boolean }
+  residents: (NewAgent & { id: string })[]
+  channels: { id: string; name: string; about: string; color: string; members: string[]; lead: string | null; talk: Line[] }[]
+  profiles: [string, OldProfile][]
+}
+interface OldProfile { switches: [string, boolean][]; memory: string[]; skills: [string, number][]; tasks: [string, boolean][]; routines: [string, string][]; talk: Line[] }
+const talk = listOf(shape<Line>({ who: text(), name: text(), text: text() }))
+const { kind, name, trait, switches, skills, tasks, routines } = agentFields
+export const oldTown = shape<OldTown & { version: 1 }>({
+  version: oneOf([1]), map, time: oneOf(times),
+  mine: shape({ notes: listOf(text()), skills: listOf(text()), tasks: taskList, color }), library: shape({ samples: flag }),
+  residents: listOf(shape({ id: text(), kind, name, color, trait, slot, instructions: text() }), limits.agents),
+  channels: listOf(shape({ id: aChannelId, name, about: text(), color, members: unique(listOf(text(), limits.members)), lead: maybe(text()), talk }), limits.channels),
+  profiles: listOf(tuple<[string, OldProfile]>(text(), shape<OldProfile>({ switches, memory: listOf(text()), skills, tasks, routines, talk: (value, at) => (value === undefined ? [] : talk(value, at)) })))
+})
