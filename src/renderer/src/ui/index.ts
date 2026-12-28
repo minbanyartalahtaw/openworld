@@ -195,7 +195,7 @@ export const startUi = (game: Game) => {
     const exits = /^(agent|channel) /.test(state.showing) ? ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'] : state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
     if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset)) return
-    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories, settings: section, choice } = hit.dataset
+    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories, settings: section, choice, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
     if ((born && (paint ?? hat)) ?? (draft && (paint ?? member ?? lead))) touch()
@@ -215,6 +215,7 @@ export const startUi = (game: Game) => {
     } else if (unkey) settings.setKey(unkey, null)
     else if (section) settings.show(section as Section)
     else if (choice) settings.pick(choice, hit.value)
+    else if (brain) mind.pick(brain)
     else if ('root' in hit.dataset) attempt(() => api().app.openFolder(), () => {})
     else if (usage) mind.usage(usage)
     else if (memories) shelf.memory(residents.find((r) => r.id === memories)!)
@@ -297,6 +298,7 @@ export const startUi = (game: Game) => {
     field.setCustomValidity('')
     const writing = field.closest<HTMLElement>('.write')
     if (writing) return chat.typed(writing, field.value)
+    if (field.id === 'level') return mind.slide(field, false)
     if (state.draft && field.id === 'seek') return team.search(field.value)
     if (['shape', 'edit', 'write', 'notes', 'agent', 'channel'].includes(state.showing.split(' ')[0])) touch()
     if (field.closest('[data-form=key]')) return settings.typed()
@@ -312,6 +314,7 @@ export const startUi = (game: Game) => {
   })
 
   document.addEventListener('change', (e) => {
+    if (e.target instanceof HTMLInputElement && e.target.id === 'level') return mind.slide(e.target, true)
     const field = e.target as HTMLSelectElement
     if (!field.dataset.mind) return
     if (field.closest('[data-of=town]')) return settings.pick(field.dataset.mind, field.value)
@@ -348,7 +351,7 @@ export const startUi = (game: Game) => {
   })
 
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.isComposing || panel.querySelector('select:open')) return
+    if (e.key !== 'Escape' || e.isComposing || panel.querySelector('select:open, :popover-open')) return
     if (!panel.hidden) {
       if (!leaveOpen()) close()
     }

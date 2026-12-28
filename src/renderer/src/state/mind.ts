@@ -29,6 +29,13 @@ export const describe = (mind: Mind) => {
 /** Another model for an agent. A thinking level the new model does not have goes back to the town's. */
 export const withModel = (mind: Mind, model: Model | null): Mind =>
   ({ model, thinking: mind.thinking && has(model ?? brains.settings.model, mind.thinking) ? mind.thinking : null })
+/** Another model for an agent, picked in its chat. The level it thinks at is always one that model has. */
+export const pickedModel = (mind: Mind, model: Model): Mind => {
+  const next = withModel(mind, model)
+  const levels = levelsOf(model)
+  if (!levels.length || has(model, effective(next).thinking)) return next
+  return { model, thinking: (levels.find((level) => level.id === 'medium') ?? levels[0]).id }
+}
 /** Another model for the town. */
 export const townWith = (settings: Settings, model: Model): Settings =>
   ({ ...settings, model, thinking: has(model, settings.thinking) ? settings.thinking : levelsOf(model).find((level) => level.id === 'medium')?.id ?? levelsOf(model)[0]?.id ?? settings.thinking })

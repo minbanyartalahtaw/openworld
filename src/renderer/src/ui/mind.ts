@@ -1,9 +1,9 @@
 import type { Sum } from '../../../shared/agent-events'
 import type { Mind, Model } from '../../../shared/town'
-import { brains, choiceOf, describe, effective, keyOf, levelsOf, modelOf, nameOfLevel, nameOfModel, withModel } from '../state/mind'
+import { brains, choiceOf, describe, effective, keyOf, levelsOf, modelOf, nameOfLevel, nameOfModel, pickedModel, withModel } from '../state/mind'
 import { readUsage, sumParts } from '../state/records'
-import { residents } from '../state/town'
-import { face, safe } from './html'
+import { type Resident, residents, save, saver } from '../state/town'
+import { button, face, safe } from './html'
 import type { Shell } from './shell'
 
 export const option = (value: string, text: string, now: string) => `<option value="${safe(value)}" ${value === now ? 'selected' : ''}>${safe(text)}</option>`
@@ -28,12 +28,78 @@ const mindLists = (mind: Mind) => lists(mind.model, mind.thinking, effective(min
 /** The model and thinking level of one agent, inside its settings or while it is being made. */
 export const mindFields = (mind: Mind) => `<div class="mind" data-of="agent">${mindLists(mind)}</div>`
 
+const brainLabel = (name: string) => `Model: ${name}. Change model and thinking`
+const brainBody = (mind: Mind) => {
+  const { model, thinking } = effective(mind)
+  const offers = brains.providers.filter((p) => p.models.length)
+  if (!offers.length) return brains.providers.length ? `<p>No AI service is connected.</p><div class="ask">${button('Settings', 'info', 'data-settings="ai"')}</div>` : '<p>Looking for AI services…</p>'
+  const now = keyOf(model)
+  const models = offers.map((p) => `<h3>${offers.length > 1 ? safe(p.name) : 'Model'}</h3><div class="brains" role="group" aria-label="${safe(p.name)}">${p.models.map((m) => {
+    const key = keyOf({ provider: p.id, id: m.id })
+    return `<button data-brain="${safe(key)}" aria-pressed="${key === now}"><b>${safe(m.name)}</b>${m.about ? `<span>${safe(m.about)}</span>` : ''}</button>`
+  }).join('')}</div>`).join('')
+  const levels = levelsOf(model)
+  const at = levels.findIndex((level) => level.id === thinking)
+  const name = safe(levels[at]?.name ?? 'Automatic')
+  const slide = levels.length > 1
+    ? `<div class="slide" style="--at:${Math.max(at, 0) / (levels.length - 1)}"><input type="range" id="level" min="0" max="${levels.length - 1}" step="1" value="${Math.max(at, 0)}" aria-label="Thinking" aria-valuetext="${name}"><p aria-hidden="true">${levels.map(() => '<i></i>').join('')}</p></div><p class="poles" aria-hidden="true"><span>Faster</span><span>Thinks more</span></p>`
+    : '<p>This model has no thinking levels.</p>'
+  return `${models}<h3>Thinking${levels.length > 1 ? ` <b class="chip make" id="level-name">${name}</b>` : ''}</h3>${slide}`
+}
+/** The button in an agent's chat that picks its model and how much it thinks. */
+export const brainButton = ({ mind }: Resident) => {
+  const name = safe(nameOfModel(effective(mind).model))
+  return `<button class="brain" popovertarget="brain" aria-label="${brainLabel(name)}"><span>${name}</span></button>`
+}
+export const brainBox = ({ id, mind }: Resident) => `<div id="brain" popover data-id="${id}" role="dialog" aria-label="Model and thinking">${brainBody(mind)}</div>`
+
 export const costNote = 'Tokens are the pieces of text the AI reads and writes. The cost is an estimate at API key prices. With a Claude plan you do not pay it on top.'
 export const sums = (sum: Sum | undefined) => (sum?.answers ? `<dl class="sums">${sumParts(sum).map(([value, name]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : '<p>Nothing yet.</p>')
 
 /** What agents think with, in their settings and while they are made. */
-export const makeMind = ({ panel, open, attempt }: Shell) => {
+export const makeMind = ({ panel, open, attempt, tell }: Shell) => {
+  const brain = () => {
+    const box = panel.querySelector<HTMLElement>('#brain')
+    const agent = residents.find((r) => r.id === box?.dataset.id)
+    return box && agent ? { box, agent } : null
+  }
+  const drawBrain = () => {
+    const now = brain()
+    if (!now) return
+    const { box, agent } = now
+    const at = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement : null
+    box.innerHTML = brainBody(agent.mind)
+    if (at) (box.querySelector<HTMLElement>(at.id ? `#${at.id}` : '[data-brain][aria-pressed=true]') ?? box.querySelector<HTMLElement>('button'))?.focus()
+    const opener = panel.querySelector<HTMLElement>('.brain')!
+    const name = nameOfModel(effective(agent.mind).model)
+    opener.ariaLabel = brainLabel(name)
+    opener.firstElementChild!.textContent = name
+  }
+  const keepBrain = (agent: Resident, mind: Mind) => {
+    agent.mind = mind
+    save()
+    void saver.flush().then(() => { if (!saver.ok) tell('This could not be saved. It lasts until you close the app.') })
+  }
+  /** Another model was picked in the chat. */
+  const pick = (key: string) => {
+    const [now, model] = [brain(), modelOf(key)]
+    if (!now || !model) return
+    keepBrain(now.agent, pickedModel(now.agent.mind, model))
+    drawBrain()
+  }
+  /** The thinking line moves. It is saved when it is let go. */
+  const slide = (field: HTMLInputElement, done: boolean) => {
+    const now = brain()
+    const levels = now ? levelsOf(effective(now.agent.mind).model) : []
+    const level = levels[Number(field.value)]
+    if (!now || !level) return
+    field.parentElement!.style.setProperty('--at', String(Number(field.value) / (levels.length - 1)))
+    field.setAttribute('aria-valuetext', level.name)
+    panel.querySelector('#level-name')!.textContent = level.name
+    if (done) keepBrain(now.agent, { ...now.agent.mind, thinking: level.id })
+  }
   const redraw = () => {
+    drawBrain()
     const own = panel.querySelector('[data-of=agent]')
     if (!own) return
     const [model, thinking] = [...own.querySelectorAll('select')]
@@ -56,5 +122,5 @@ export const makeMind = ({ panel, open, attempt }: Shell) => {
     box.innerHTML = mindLists(next)
     box.querySelector<HTMLElement>(`[data-mind=${what}]`)?.focus()
   }
-  return { usage, change, redraw, describe }
+  return { usage, change, redraw, describe, pick, slide }
 }

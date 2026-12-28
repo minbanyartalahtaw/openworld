@@ -31,7 +31,7 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
     if (!c) return
     const people = c.members.map((m) => residents.find((r) => r.id === m)!)
     const here = people.length && now.plan.spots.has(id)
-    talkbox(id, safe(c.name), pic('chat'), safe(c.about) || headcount(c), button(headcount(c), 'plain', 'data-extra aria-expanded="false" aria-controls="extra"') + button('Settings', 'plain', `data-edit="${id}"`), `<ul class="crew">${people.map((r) => `<li style="--team:${r.color}">${face(r)}<span>${safe(r.name)}</span>${r.id === c.lead ? '<b class="chip make">★ Lead</b>' : ''}</li>`).join('') || none('Nobody is in this channel yet.')}</ul>
+    talkbox(id, safe(c.name), pic('chat'), `<span>${safe(c.about) || headcount(c)}</span>`, button(headcount(c), 'plain', 'data-extra aria-expanded="false" aria-controls="extra"') + button('Settings', 'plain', `data-edit="${id}"`), `<ul class="crew">${people.map((r) => `<li style="--team:${r.color}">${face(r)}<span>${safe(r.name)}</span>${r.id === c.lead ? '<b class="chip make">★ Lead</b>' : ''}</li>`).join('') || none('Nobody is in this channel yet.')}</ul>
       <div class="ask">${button('Call everyone', 'main', `data-call="${id}" ${here ? '' : 'disabled'}`)}</div>`)
   }
   const crewRows = () => order.filter((r) => r.name.toLowerCase().includes(seek.trim().toLowerCase())).map((r) => {

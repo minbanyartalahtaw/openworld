@@ -2,12 +2,12 @@ import type { AgentEvent, Doing, Live } from '../../../shared/agent-events'
 import { type Message, type Thread, limits } from '../../../shared/town'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
 import { dayOf } from '../state/files'
-import { emptied, isBusy, liveOf, nowIn, readFill, statusOf, usedOf } from '../state/live'
-import { describe } from '../state/mind'
+import { emptied, isBusy, nowIn, readFill, usedOf } from '../state/live'
 import { clockOf } from '../state/records'
 import { api } from '../state/store'
 import { type Resident, channels, nameOf, residents } from '../state/town'
 import { button, face, pic, safe } from './html'
+import { brainBox, brainButton } from './mind'
 import type { Shell } from './shell'
 
 const doing: Record<Doing, (label: string) => string> = {
@@ -109,9 +109,6 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
   const pulse = (key: string) => {
     const box = showing(key) && panel.querySelector<HTMLElement>('.now')
     if (!box) return
-    const status = panel.querySelector<HTMLElement>('[data-live]')
-    if (status && status.textContent !== statusOf(key)) status.textContent = statusOf(key)
-    if (status) status.dataset.live = liveOf(key)?.status ?? 'idle'
     const html = current(key)
     if (html !== drawn || !box.childElementCount !== !html) box.innerHTML = drawn = html
     for (const typing of box.querySelectorAll<HTMLElement>('.typing')) {
@@ -170,7 +167,7 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
   const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false) => {
     const text = unsent.get(key) ?? ''
     const back = turnTo(`chat ${key}`)
-    panel.innerHTML = `<div class="window talkbox" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2>${title}</h2><span>${under}</span></div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
+    panel.innerHTML = `<div class="window talkbox" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2>${title}</h2>${under}</div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
       ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
     panel.hidden = false
@@ -210,13 +207,14 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
     })
   }
   const chat = (agent: Resident) => {
-    talkbox(agent.id, safe(agent.name), face(agent), `<i class="state" data-live="idle">${statusOf(agent.id)}</i>. ${safe(describe(agent.mind))}`, `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '')
+    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '')
+    panel.querySelector('.window')!.insertAdjacentHTML('beforeend', brainBox(agent))
     readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
   }
   /** What two agents wrote to each other. */
   const peek = (id: string) => {
     const [a, b] = id.split('.').map((one) => safe(nameOf(one) ?? 'an agent who left'))
-    talkbox(id, `${a} and ${b}`, pic('chat'), 'What these two wrote to each other. You can only read here.', '', '', true)
+    talkbox(id, `${a} and ${b}`, pic('chat'), '<span>What these two wrote to each other. You can only read here.</span>', '', '', true)
   }
 
   const typed = (form: HTMLElement, text: string) => {

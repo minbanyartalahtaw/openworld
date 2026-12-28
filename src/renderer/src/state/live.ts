@@ -19,7 +19,6 @@ const working = (live: Live | undefined) => Boolean(live && ['queued', 'thinking
 /** The agents somebody asked and waits for, in all chains or in those that started in one chat. */
 export const waitsFor = (who: string, root?: string) =>
   [...new Set([...chains.values()].filter((c) => !root || c.root.id === root).flatMap((c) => c.waiting.filter((w) => w.who === who).flatMap((w) => w.on)))]
-export const statusOf = (id: string) => (!lives.has(id) && waitsFor(id).length ? statusWords.queued : statusWords[lives.get(id)?.status ?? 'idle'])
 
 /** Everything that goes on in one chat, or started there. `key` is the id of an agent, a channel or a pair. */
 export const nowIn = (key: string) => {
