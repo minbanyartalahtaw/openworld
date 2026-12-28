@@ -1,9 +1,13 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { ClaudeProvider } from './agents/claude'
+import { Providers } from './agents/providers'
+import { Runner } from './agents/runner'
 import { registerIpc } from './ipc'
+import { keyLock } from './key-lock'
 import { dataRoot } from './paths'
 import { applySecurity } from './security'
 import { openStore } from './store'
-import { createMainWindow } from './window'
+import { announce, createMainWindow } from './window'
 
 function focusWindow(): void {
   const window = BrowserWindow.getAllWindows()[0]
@@ -23,9 +27,15 @@ function start(): void {
   if (app.isPackaged) Menu.setApplicationMenu(null)
   else console.log('Data folder:', dataRoot())
   applySecurity()
-  const store = openStore(dataRoot())
-  app.on('will-quit', () => store.close())
-  registerIpc(store)
+  const store = openStore(dataRoot(), Date.now(), keyLock)
+  // Every AI service the app knows. A new one is one more entry here.
+  const providers = new Providers([new ClaudeProvider()], store.keys)
+  const runner = new Runner(store, providers, (id, event) => announce('agent:event', { id, event }), app.getName())
+  app.on('will-quit', () => {
+    runner.close()
+    store.close()
+  })
+  registerIpc(store, runner, providers)
   createMainWindow()
 }
 

@@ -2,8 +2,10 @@ import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { IpcChannel, IpcRequest, IpcResponse, Platform } from '../shared/ipc'
 import { isSamePage } from './app-url'
 import { dataRoot } from './paths'
+import type { Providers } from './agents/providers'
+import type { Runner } from './agents/runner'
 import type { Store } from './store'
-import { agentChanges, agentIds, anAgentId, aChannelId, changedChannel, type Check, filled, listOf, maybe, newAgent, newChannel, shape, shelves, slot, text, thread, town, whole } from './store/checks'
+import { agentChanges, agentIds, anAgentId, aChannelId, apiKey, changedChannel, type Check, filled, flag, listOf, match, maybe, newAgent, newChannel, providerId, settings, shape, shelves, slot, text, thread, town, whole } from './store/checks'
 import { appUrl, finishClosing } from './window'
 import { limits } from '../shared/town'
 
@@ -40,7 +42,7 @@ const oneAgent = shape<{ id: string }>({ id: anAgentId })
 const oneChannel = shape<{ id: string }>({ id: aChannelId })
 const oneNote = shape<{ owner: string; id: string }>({ owner, id: text(255) })
 
-export function registerIpc(store: Store): void {
+export function registerIpc(store: Store, runner: Runner, providers: Providers): void {
   handle('app:info', noPayload, () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -61,7 +63,11 @@ export function registerIpc(store: Store): void {
   handle('agents:list', noPayload, () => store.agents.list())
   handle('agents:create', newAgent, (agent) => store.agents.create(agent))
   handle('agents:update', shape({ id: anAgentId, changes: agentChanges }), ({ id, changes }) => store.agents.update(id, changes))
-  handle('agents:delete', shape({ ids: agentIds }), ({ ids }) => store.deleteAgents(ids))
+  handle('agents:delete', shape({ ids: agentIds }), async ({ ids }) => {
+    await runner.halt(ids)
+    runner.drop(ids)
+    return store.deleteAgents(ids)
+  })
   handle('agents:restore', shape({ agents: listOf(shape({ id: anAgentId, slot }), limits.agents) }), ({ agents }) => store.restoreAgents(agents))
   handle('agents:openFolder', oneAgent, async ({ id }) => {
     const problem = await shell.openPath(store.agents.folder(id))
@@ -81,5 +87,20 @@ export function registerIpc(store: Store): void {
   handle('channels:restore', oneChannel, ({ id }) => store.channels.restore(id))
 
   handle('messages:list', shape({ thread, before: maybe(whole(1, Number.MAX_SAFE_INTEGER)) }), (page) => store.readMessages(page.thread, page.before))
-  handle('messages:add', shape({ thread, text: filled(limits.message) }), (message) => store.addMessage(message.thread, { who: 'player', name: 'You', text: message.text }))
+  handle('messages:add', shape({ id: aChannelId, text: filled(limits.message) }), ({ id, text }) => store.addMessage({ kind: 'channel', id }, { who: 'player', name: 'You', text }))
+
+  handle('chat:send', shape({ id: anAgentId, text: filled(limits.message) }), ({ id, text }) => runner.send(id, text))
+  handle('chat:retry', oneAgent, ({ id }) => runner.retry(id))
+  handle('chat:stop', oneAgent, ({ id }) => runner.stop(id))
+  handle('chat:permissionAnswer', shape({ request: match(/^[0-9a-f-]{36}$/, 'a question'), allow: flag }), ({ request, allow }) => runner.answer(request, allow))
+  handle('chat:fresh', oneAgent, ({ id }) => runner.fresh(id))
+  handle('chat:live', noPayload, () => runner.live())
+
+  handle('settings:load', noPayload, () => store.settings.load())
+  handle('settings:save', settings, (next) => {
+    store.settings.save(next)
+    runner.resize(next.atOnce)
+  })
+  handle('providers:list', noPayload, () => providers.list())
+  handle('providers:key', shape({ provider: providerId, key: maybe(apiKey) }), ({ provider, key }) => providers.setKey(provider, key))
 }

@@ -63,6 +63,11 @@ function tell<E extends IpcEvent>(window: BrowserWindow, event: E, payload: IpcE
   window.webContents.send(event, payload)
 }
 
+/** Sends an event to every open window. */
+export function announce<E extends IpcEvent>(event: E, payload: IpcEvents[E]): void {
+  for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) tell(window, event, payload)
+}
+
 export function createMainWindow(): BrowserWindow {
   const state = loadState()
   const window = new BrowserWindow({
