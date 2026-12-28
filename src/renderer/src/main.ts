@@ -1,42 +1,26 @@
+import '@fontsource/lilita-one'
 import '@fontsource-variable/rubik'
-import { formatAppLine } from '../../shared/version'
-import { startScene } from './scene'
-import './style.css'
+import { localTownStore } from './state/store'
+import { restore, saver } from './state/town'
+import { startUi } from './ui'
+import { makeIcons } from './ui/icons'
+import './ui/style.css'
+import { Game } from './world/game'
 
-function find<T extends HTMLElement>(selector: string, type: new () => T): T {
-  const element = document.querySelector(selector)
-  if (!(element instanceof type)) throw new Error(`Missing ${selector} in index.html`)
-  return element
+const start = async () => {
+  restore(await localTownStore.load())
+  // Building the town blocks the window for a moment, so let "Opening town…" appear first.
+  await new Promise((resolve) => setTimeout(resolve, 40))
+  makeIcons()
+  const game = new Game(document.querySelector<HTMLCanvasElement>('#world')!, document.querySelector<HTMLElement>('#labels')!)
+  const shell = startUi(game)
+  addEventListener('pagehide', () => saver.flush())
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saver.flush() })
+  document.querySelector('#opening')!.classList.add('done')
+  if (import.meta.env.DEV) await (await import('./ui/dev')).startDev(shell)
 }
 
-const hud = find('#hud', HTMLDivElement)
-const addLine = (text = ''): HTMLElement => {
-  const line = document.createElement('div')
-  line.textContent = text
-  hud.append(line)
-  return line
-}
-
-/** Returns a function to call once per frame; it shows the frame rate every second. */
-function fpsCounter(): () => void {
-  const line = addLine()
-  let frames = 0
-  let since = performance.now()
-  return () => {
-    frames += 1
-    const now = performance.now()
-    if (now - since < 1000) return
-    line.textContent = `${Math.round((frames * 1000) / (now - since))} fps`
-    frames = 0
-    since = now
-  }
-}
-
-async function showAppInfo(): Promise<void> {
-  const info = await window.openworld.app.info()
-  addLine(formatAppLine(info))
-  if (import.meta.env.DEV) addLine(info.dataRoot)
-}
-
-startScene(find('#world', HTMLCanvasElement), import.meta.env.DEV ? fpsCounter() : undefined)
-showAppInfo().catch((error: unknown) => console.error('Could not read the app info', error))
+start().catch((error: unknown) => {
+  console.error('Could not open the town', error)
+  document.querySelector('#opening')!.textContent = 'The town could not open. Please restart the app.'
+})
