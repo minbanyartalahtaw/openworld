@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
-import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
+import { z } from 'zod'
 import type { Choice } from '../../../shared/agent-events'
-import type { Act, AgentProvider, ProviderState, Step, Turn } from '../provider'
+import type { Act, AgentProvider, ProviderState, Step, Tool, Turn } from '../provider'
 import { ProviderTrouble } from '../provider'
 import { troubleOf } from './trouble'
 
@@ -34,6 +35,10 @@ function environment(key: string | null): Record<string, string | undefined> {
   }
 }
 
+/** A conversation is summed up at about this many tokens. The engine starts `reserve` tokens before its window is full. */
+const roomFor = 100_000
+const reserve = 33_000
+
 /** Every option that keeps the user's own Claude Code set-up out: settings, hooks, skills, tools and CLAUDE.md. */
 const apart = (key: string | null, cwd: string): Options => ({
   cwd,
@@ -43,7 +48,7 @@ const apart = (key: string | null, cwd: string): Options => ({
   strictMcpConfig: true,
   skills: [],
   plugins: [],
-  settings: { disableBundledSkills: true, autoMemoryEnabled: false, disableClaudeAiConnectors: true, disableWorkflows: true },
+  settings: { disableBundledSkills: true, autoMemoryEnabled: false, disableClaudeAiConnectors: true, disableWorkflows: true, autoCompactEnabled: true, autoCompactWindow: roomFor + reserve },
   settingsDelivery: 'initialize',
   permissionMode: 'default'
 })
@@ -77,16 +82,35 @@ export function actOf(tool: string, input: Record<string, unknown>): Act | null 
 const pinned = (act: Act, input: Record<string, unknown>, file: string): Record<string, unknown> =>
   ({ ...input, [act.kind === 'list' || act.kind === 'search' ? 'path' : 'file_path']: file })
 
+/** Our own tools reach Claude through a server inside the app. Claude sees them under this name. */
+const server = 'town'
+const ourName = (tool: Tool): string => `mcp__${server}__${tool.name}`
+async function serve(ours: Tool[]): Promise<NonNullable<Options['mcpServers']>> {
+  if (!ours.length) return {}
+  const { createSdkMcpServer, tool } = await sdk()
+  return {
+    [server]: createSdkMcpServer({
+      name: server, alwaysLoad: true,
+      tools: ours.map(({ name, about, fields: all, call }) => tool(name, about, Object.fromEntries(Object.entries(all).map(([field, what]) => [field, z.string().describe(what)])), async (input) => {
+        const { ok, text } = await call(input)
+        return { content: [{ type: 'text', text }], isError: !ok }
+      }))
+    })
+  }
+}
+
 const noTool = 'You do not have this tool.'
 const fields = (input: unknown): Record<string, unknown> => (typeof input === 'object' && input !== null ? input as Record<string, unknown> : {})
 
 /** Puts our own check in front of every tool call. It fails closed: an error in here blocks the call. */
-export function guards({ check, ask, started, done }: Pick<Turn, 'check' | 'ask' | 'started' | 'done'>): Pick<Options, 'hooks' | 'canUseTool'> {
+export function guards({ check, ask, started, done, tools: ours }: Pick<Turn, 'check' | 'ask' | 'started' | 'done' | 'tools'>): Pick<Options, 'hooks' | 'canUseTool'> {
   const decide = (permissionDecision: 'allow' | 'deny' | 'ask', permissionDecisionReason: string, updatedInput?: Record<string, unknown>): HookJSONOutput =>
     ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason, ...(updatedInput && { updatedInput }) } })
   const before: HookCallback = (event) => {
     if (event.hook_event_name !== 'PreToolUse') return Promise.resolve({})
     const input = fields(event.tool_input)
+    // Our own tools check everything themselves.
+    if (ours.some((tool) => ourName(tool) === event.tool_name)) return Promise.resolve(decide('allow', 'A tool of the app'))
     const act = actOf(event.tool_name, input)
     if (!act) return Promise.resolve(decide('deny', noTool))
     const verdict = check(act)
@@ -118,8 +142,17 @@ export function guards({ check, ask, started, done }: Pick<Turn, 'check' | 'ask'
   }
 }
 
+/** What a turn used. For a conversation that goes on, Claude counts from its very beginning, so `spent` is taken off. */
+function costOf({ usage, total_cost_usd: total }: SDKResultMessage, spent: number): Step {
+  return {
+    type: 'cost', total, usd: Math.max(0, total - spent), read: usage.input_tokens + (usage.cache_creation_input_tokens ?? 0),
+    cached: usage.cache_read_input_tokens ?? 0, written: usage.output_tokens
+  }
+}
+
 /** Turns Claude's messages into ours, and its failures into `ProviderTrouble`. */
-export async function* steps(messages: AsyncIterable<SDKMessage>): AsyncGenerator<Step> {
+export async function* steps(messages: AsyncIterable<SDKMessage>, spent = 0): AsyncGenerator<Step> {
+  let held = 0
   let said = false
   let limit: number | undefined
   let wrong: ProviderTrouble | null = null
@@ -127,9 +160,17 @@ export async function* steps(messages: AsyncIterable<SDKMessage>): AsyncGenerato
     for await (const message of messages) {
       if (message.type === 'system' && message.subtype === 'init') yield { type: 'session', id: message.session_id }
       else if (message.type === 'system' && message.subtype === 'api_retry' && message.error_status === null && message.attempt >= 3) throw troubleOf('offline', '')
-      else if (message.type === 'rate_limit_event' && message.rate_limit_info.status === 'rejected') limit = message.rate_limit_info.resetsAt
+      else if (message.type === 'system' && message.subtype === 'compact_boundary') {
+        held = message.compact_metadata.post_tokens ?? 0
+        yield { type: 'compacted' }
+      } else if (message.type === 'rate_limit_event' && message.rate_limit_info.status === 'rejected') limit = message.rate_limit_info.resetsAt
       else if (message.type === 'stream_event' && message.parent_tool_use_id === null) {
         const { event } = message
+        // Everything the model read for this step is what the conversation holds, and then its answer comes on top.
+        if (event.type === 'message_start') {
+          const { usage } = event.message
+          held = usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0)
+        } else if (event.type === 'message_delta') held += event.usage.output_tokens
         // Text before and after using a file is two paragraphs of one answer.
         if (event.type === 'content_block_start' && event.content_block.type === 'text' && said) yield { type: 'text', text: '\n\n' }
         if (event.type !== 'content_block_delta' || event.delta.type !== 'text_delta' || !event.delta.text) continue
@@ -138,6 +179,9 @@ export async function* steps(messages: AsyncIterable<SDKMessage>): AsyncGenerato
       } else if (message.type === 'assistant' && message.error) {
         wrong = troubleOf(message.error, message.message.content.map((part) => (part.type === 'text' ? part.text : '')).join(' '), limit)
       } else if (message.type === 'result') {
+        yield costOf(message, spent)
+        if (held) yield { type: 'fill', fill: { used: held, size: roomFor } }
+        if (message.subtype === 'error_max_budget_usd') throw new ProviderTrouble('budget', 'This reached the most that one message may cost.')
         if (message.subtype === 'error_max_turns') throw new ProviderTrouble('steps', 'This took more steps than one answer may have, so it stopped here. Write “go on” to continue.')
         if (message.subtype !== 'success' || message.is_error) throw wrong ?? troubleOf('unknown', message.subtype === 'success' ? message.result : message.errors.join(' '), limit)
         if (message.stop_reason === 'refusal' && !said) throw new ProviderTrouble('refused', 'Claude did not want to answer this. Try to ask it in another way.')
@@ -152,6 +196,7 @@ export async function* steps(messages: AsyncIterable<SDKMessage>): AsyncGenerato
 export class ClaudeProvider implements AgentProvider {
   readonly id = 'claude'
   readonly name = 'Claude'
+  readonly small = 'haiku'
 
   async look(key: string | null): Promise<ProviderState> {
     const { query } = await sdk()
@@ -196,7 +241,10 @@ export class ClaudeProvider implements AgentProvider {
           ...apart(turn.key, turn.folder),
           ...guards(turn),
           abortController: stop,
-          tools: Object.keys(tools),
+          tools: turn.files ? Object.keys(tools) : [],
+          mcpServers: await serve(turn.tools),
+          persistSession: turn.keep,
+          maxBudgetUsd: turn.budget,
           model: turn.model,
           ...(turn.thinking && { effort: turn.thinking as NonNullable<Options['effort']> }),
           ...(turn.session && { resume: turn.session }),
@@ -206,7 +254,7 @@ export class ClaudeProvider implements AgentProvider {
           includePartialMessages: true,
           verbatimPrompts: true
         }
-      }))
+      }), turn.spent)
     } finally {
       turn.signal.removeEventListener('abort', abort)
     }

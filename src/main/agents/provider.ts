@@ -1,4 +1,4 @@
-import type { Doing, ModelChoice, Trouble } from '../../shared/agent-events'
+import type { Doing, Fill, ModelChoice, Trouble } from '../../shared/agent-events'
 
 /**
  * The line between the town and the AI services. Claude, Codex, Hermes, Pi or a local model each get
@@ -6,10 +6,21 @@ import type { Doing, ModelChoice, Trouble } from '../../shared/agent-events'
  */
 
 /** Something an agent wants to do with a file or folder. */
-export interface Act { kind: Doing; path: string; pattern?: string }
+export interface Act { kind: Exclude<Doing, 'message'>; path: string; pattern?: string }
 
 /** The answer to an `Act`. `file` is the real, checked path: a provider must use it instead of what the model wrote. */
 export type Verdict = { go: 'yes' | 'ask'; file: string } | { go: 'no'; why: string }
+
+/**
+ * Something the app itself lets agents do. A provider only passes it on in its own form, and gives the
+ * agent the text that comes back. Every field is a text.
+ */
+export interface Tool {
+  name: string
+  about: string
+  fields: Record<string, string>
+  call: (input: Record<string, unknown>) => Promise<{ ok: boolean; text: string }>
+}
 
 /** One answer to one or more messages. */
 export interface Turn {
@@ -22,6 +33,15 @@ export interface Turn {
   thinking: string | null
   /** The conversation to go on with, by the service's own name for it. */
   session: string | null
+  /** Whether the service keeps this turn, so a later one can go on with it. */
+  keep: boolean
+  /** What the service counted for `session` until now, in dollars. */
+  spent: number
+  /** Whether the agent may use the files in its folder. */
+  files: boolean
+  tools: Tool[]
+  /** The most this turn may cost, in dollars, as far as the service can tell. */
+  budget: number
   /** How often the model may be called before the turn ends. */
   steps: number
   key: string | null
@@ -40,6 +60,12 @@ export type Step =
   /** The conversation has a name now, so it can be continued later. */
   | { type: 'session'; id: string }
   | { type: 'text'; text: string }
+  /** What the turn used. `usd` is an estimate for this turn, `total` is for the whole conversation. */
+  | { type: 'cost'; usd: number; total: number; read: number; cached: number; written: number }
+  /** How full the conversation is. */
+  | { type: 'fill'; fill: Fill }
+  /** The service summed up the older part of the conversation to make room. */
+  | { type: 'compacted' }
 
 /** A turn that failed for a reason the user can understand. The text is shown as it is. */
 export class ProviderTrouble extends Error {
@@ -52,6 +78,8 @@ export interface AgentProvider {
   /** Saved with agents and settings, so it never changes. */
   readonly id: string
   readonly name: string
+  /** Its cheapest model, for small jobs such as summing up a channel. */
+  readonly small: string
   /** How you are signed in and what there is to choose. Must not cost anything. */
   look(key: string | null): Promise<ProviderState>
   /** Runs one turn. Ends when the answer is complete, throws when it is not, and stops on `turn.signal`. */

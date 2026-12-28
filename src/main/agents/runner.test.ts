@@ -3,24 +3,28 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { AgentEvent } from '../../shared/agent-events'
+import type { IpcEvents } from '../../shared/ipc'
 import { type Store, openStore } from '../store'
 import { FakeProvider } from './fake'
 import { type Act, ProviderTrouble, type Step, type Turn } from './provider'
 import { Providers } from './providers'
-import { Runner } from './runner'
+import { type Emit, Runner } from './runner'
 
 let root: string
 let store: Store
 let runner: Runner
 let fake: FakeProvider
 let events: [string, AgentEvent][]
+const emit: Emit = (name, payload) => {
+  if (name === 'agent:event') events.push([(payload as IpcEvents['agent:event']).id, (payload as IpcEvents['agent:event']).event])
+}
 
 /** Starts the app's agents with a service that does what `play` says. */
 const start = (play: (turn: Turn, n: number) => AsyncIterable<Step>) => {
   fake = new FakeProvider(play)
   events = []
-  store.settings.save({ model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3 })
-  runner = new Runner(store, new Providers([fake], store.keys), (id, event) => events.push([id, event]), 'Open World')
+  store.settings.save({ model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3, budget: 1 })
+  runner = new Runner(store, new Providers([fake], store.keys), emit, 'Open World')
 }
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'openworld-run-'))
@@ -38,7 +42,7 @@ const chat = (id: string) => store.readMessages({ kind: 'agent', id }, null).mes
 const statuses = (id: string) => events.flatMap(([who, e]) => (who === id && e.type === 'status' ? [e.status] : []))
 const idle = async () => {
   await new Promise((resolve) => setTimeout(resolve, 5)) // Long enough for everybody to start.
-  await vi.waitFor(() => expect(runner.live().filter(([, l]) => l.status !== 'error')).toEqual([]))
+  await vi.waitFor(() => expect(runner.live().agents.filter(([, l]) => l.status !== 'error')).toEqual([]))
 }
 const seen = (id: string, type: AgentEvent['type']) => events.some(([who, e]) => who === id && e.type === type)
 /** Ends when the turn is stopped, as a real service does. */
@@ -95,7 +99,7 @@ test('when the service lost the conversation, the agent gets the last messages i
   expect(fake.turns[1].prompt).toContain('User: One\n\nYou: You said: One')
 })
 
-test('Start fresh forgets the conversation and keeps the chat', async () => {
+test('an agent can forget the conversation, and the chat stays', async () => {
   start(echo)
   const id = agent()
   runner.send(id, 'One')
@@ -105,7 +109,7 @@ test('Start fresh forgets the conversation and keeps the chat', async () => {
   runner.send(id, 'Two')
   await idle()
   expect([fake.turns[1].session, fake.turns[1].prompt]).toEqual([null, 'Two'])
-  expect(chat(id)).toHaveLength(4)
+  expect(chat(id).map(([who]) => who)).toEqual(['player', 'agent', 'note', 'player', 'agent'])
 })
 
 test('with five agents three work, two wait, and all finish', async () => {
@@ -120,7 +124,7 @@ test('with five agents three work, two wait, and all finish', async () => {
   const ids = Array.from({ length: 5 }, () => agent())
   for (const id of ids) runner.send(id, 'Go')
   await vi.waitFor(() => expect(doors).toHaveLength(3))
-  expect(runner.live().map(([, l]) => l.status).sort()).toEqual(['queued', 'queued', 'thinking', 'thinking', 'thinking'])
+  expect(runner.live().agents.map(([, l]) => l.status).sort()).toEqual(['queued', 'queued', 'thinking', 'thinking', 'thinking'])
   doors[0]()
   await vi.waitFor(() => expect(doors).toHaveLength(4))
   for (const open of doors) open()
@@ -164,7 +168,7 @@ test('an agent that is still waiting can be stopped too', async () => {
   await vi.waitFor(() => expect(statuses(b)).toEqual(['queued', 'idle']))
   expect(fake.turns).toHaveLength(1)
   await runner.halt([a, b])
-  expect(runner.live()).toEqual([])
+  expect(runner.live().agents).toEqual([])
 })
 
 test('messages written while an agent works are answered next, together', async () => {
@@ -211,7 +215,7 @@ test('an agent changes its own files freely, but asks before it changes yours', 
       return asks[n - 1]
     })
     expect([request.name, request.label]).toEqual(['write', 'yours.txt'])
-    expect(runner.live()[0][1].status).toBe('needs_user')
+    expect(runner.live().agents[0][1].status).toBe('needs_user')
     runner.answer(request.request, allow)
   }
   runner.send(id, 'Go')
@@ -253,12 +257,12 @@ test('a failure is told in plain words, keeps the question, and can be tried aga
   })
   const id = agent()
   runner.send(id, 'Hello')
-  await vi.waitFor(() => expect(runner.live()[0]?.[1].error).toEqual({ trouble: 'offline', text: 'No internet connection.' }))
+  await vi.waitFor(() => expect(runner.live().agents[0]?.[1].error).toEqual({ trouble: 'offline', text: 'No internet connection.' }))
   expect(chat(id)).toHaveLength(1)
   runner.retry(id)
   await vi.waitFor(() => expect(chat(id)).toHaveLength(2))
   expect(fake.turns[1].prompt).toBe('Hello')
-  expect(runner.live()).toEqual([])
+  expect(runner.live().agents).toEqual([])
 })
 
 test('an answer that breaks off is kept, and trying again goes on from there', async () => {
@@ -308,5 +312,5 @@ test('each agent can have its own service, model and thinking level', async () =
   await idle()
   expect(fake.turns.map((t) => t.model)).toEqual(['small'])
   expect(other.turns.map((t) => [t.model, t.thinking])).toEqual([['big', null]])
-  expect(runner.live().map(([id, l]) => [id, l.error?.trouble])).toEqual([[c, 'model']])
+  expect(runner.live().agents.map(([id, l]) => [id, l.error?.trouble])).toEqual([[c, 'model']])
 })

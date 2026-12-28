@@ -3,6 +3,7 @@ import type { AgentProvider, ProviderState, Step, Turn } from './provider'
 /** A stand-in for an AI service, for tests: `play` decides what every turn does. Never costs anything. */
 export class FakeProvider implements AgentProvider {
   readonly name = 'Fake'
+  readonly small = 'small'
   turns: Turn[] = []
   sessions = new Set<string>()
   state: ProviderState = { ready: true, account: 'Ready.', models: [{ id: 'small', name: 'Small', about: '', thinking: [{ id: 'low', name: 'Low' }] }] }

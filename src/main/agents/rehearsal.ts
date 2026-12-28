@@ -1,0 +1,37 @@
+import { setTimeout as pause } from 'node:timers/promises'
+import { FakeProvider } from './fake'
+import type { AgentProvider, Step } from './provider'
+
+const seconds = (least: number, most: number): number => (least + Math.random() * (most - least)) * 1000
+
+/**
+ * Plays an AI service, to try out and measure the town without sending anything. An agent works for a few
+ * seconds; when a message says “ask Bo and Cy”, it asks them and puts their answers together.
+ */
+export function rehearsal(): AgentProvider {
+  let n = 0
+  const fake: FakeProvider = new FakeProvider(async function* (turn): AsyncGenerator<Step> {
+    const id = turn.session ?? `s${++n}`
+    if (turn.keep) {
+      fake.sessions.add(id)
+      yield { type: 'session', id }
+    }
+    await pause(seconds(1, 3), undefined, { signal: turn.signal })
+    const [tool] = turn.tools
+    const answers = [...turn.prompt.matchAll(/<reply from="([^"]+)"/g)].map((found) => found[1])
+    // Only what it is told now counts, not what was said before in a channel.
+    const now = /<request[^]*<\/request>/.exec(turn.prompt)?.[0] ?? turn.prompt.split('\n\n').at(-1)!
+    const names = answers.length ? [] : /\bask ([^.!?\n<]+)/i.exec(now)?.[1].split(/,| and /).map((name) => name.trim()).filter(Boolean) ?? []
+    const sent: string[] = []
+    if (tool) for (const to of names) if ((await tool.call({ to, text: `Please help me with this, ${to}.` })).ok) sent.push(to)
+    const text = answers.length ? `This is what ${answers.join(' and ')} told me. Put together, it is a good plan for the whole town.` : sent.length ? `I asked ${sent.join(' and ')}.` : 'Here is my part: plant the roses next to the fence, and water them in the evening.'
+    for (const word of text.split(/(?<= )/)) {
+      yield { type: 'text', text: word }
+      await pause(60, undefined, { signal: turn.signal })
+    }
+    await pause(seconds(0.5, 2), undefined, { signal: turn.signal })
+    yield { type: 'cost', usd: 0.002, total: turn.spent + 0.002, read: 900, cached: 4000, written: 60 }
+    yield { type: 'fill', fill: { used: Math.min(99_000, 5000 + 1500 * fake.turns.length), size: 100_000 } }
+  }, 'claude')
+  return fake
+}

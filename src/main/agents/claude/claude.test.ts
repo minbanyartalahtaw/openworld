@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest'
 import type { Act, ProviderTrouble, Step, Verdict } from '../provider'
 import { actOf, guards, steps, title } from './index'
 import { troubleOf } from './trouble'
+import { messageTool } from '../tools'
 
 /** Only the fields the adapter reads. */
 const from = async function* (...messages: object[]) { for (const message of messages) yield await Promise.resolve(message as SDKMessage) }
@@ -10,7 +11,8 @@ const init = { type: 'system', subtype: 'init', session_id: 's1' }
 const start = { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_start', content_block: { type: 'text' } } }
 const delta = (text: string) => ({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
 const wrong = (error: string, text: string) => ({ type: 'assistant', error, message: { content: [{ type: 'text', text }] } })
-const result = (more: object = {}) => ({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', result: '', ...more })
+const none = { total_cost_usd: 0, usage: { input_tokens: 0, output_tokens: 0 } }
+const result = (more: object = {}) => ({ type: 'result', ...none, subtype: 'success', is_error: false, stop_reason: 'end_turn', result: '', ...more })
 
 const run = async (...messages: object[]) => {
   const out: Step[] = []
@@ -35,8 +37,8 @@ test('every failure has plain words', async () => {
   expect(await run(init, wrong('rate_limit', 'x'), failed)).toMatchObject({ trouble: 'busy', says: 'Claude is busy. Try again in a minute.' })
   expect(await run(init, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1_800_000_000 } }, wrong('rate_limit', 'x'), failed)).toMatchObject({ trouble: 'limit' })
   expect(await run(init, wrong('model_not_found', 'x'), failed)).toMatchObject({ trouble: 'model' })
-  expect(await run(init, start, delta('Half'), { type: 'result', subtype: 'error_max_turns', is_error: true, errors: [] })).toMatchObject({ trouble: 'steps', text: 'Half' })
-  expect(await run(init, { type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['weird internal thing'] })).toMatchObject({ trouble: 'other', says: expect.not.stringContaining('weird') as string })
+  expect(await run(init, start, delta('Half'), { type: 'result', ...none, subtype: 'error_max_turns', is_error: true, errors: [] })).toMatchObject({ trouble: 'steps', text: 'Half' })
+  expect(await run(init, { type: 'result', ...none, subtype: 'error_during_execution', is_error: true, errors: ['weird internal thing'] })).toMatchObject({ trouble: 'other', says: expect.not.stringContaining('weird') as string })
   expect(await run(init, result({ stop_reason: 'refusal' }))).toMatchObject({ trouble: 'refused' })
 })
 
@@ -62,7 +64,7 @@ test('tool calls become acts, and unknown tools do not', () => {
 })
 
 const guarded = (verdict: Verdict, yes = false) => {
-  const host = { check: vi.fn<(act: Act) => Verdict>(() => verdict), ask: vi.fn(() => Promise.resolve(yes)), started: vi.fn(), done: vi.fn() }
+  const host = { check: vi.fn<(act: Act) => Verdict>(() => verdict), ask: vi.fn(() => Promise.resolve(yes)), started: vi.fn(), done: vi.fn(), tools: [messageTool(vi.fn())] }
   const { hooks, canUseTool } = guards(host)
   const matcher = hooks!.PreToolUse![0]
   const before = async (tool_name: string, tool_input: unknown) => {
@@ -80,6 +82,9 @@ test('every call is checked first, and runs on the checked path', async () => {
   expect(await before('Read', { file_path: 'link', limit: 5 })).toMatchObject({ permissionDecision: 'allow', updatedInput: { file_path: '/real/notes.txt', limit: 5 } })
   expect(host.started).toHaveBeenCalledOnce()
   expect(await before('Bash', { command: 'ls' })).toMatchObject({ permissionDecision: 'deny' })
+  // Only our own tools, by their full name.
+  expect(await before('mcp__town__message_agent', { to: 'Bo' })).toMatchObject({ permissionDecision: 'allow' })
+  for (const other of ['message_agent', 'mcp__other__message_agent', 'mcp__town__x']) expect(await before(other, {})).toMatchObject({ permissionDecision: 'deny' })
 })
 
 test('a no stays a no in both places', async () => {
@@ -97,4 +102,17 @@ test('a question goes to the user, and only a yes lets the call through', async 
   expect(await no.ask('Edit', { file_path: 'a.txt' })).toMatchObject({ behavior: 'deny' })
   const yes = guarded({ go: 'ask', file: '/real/a.txt' }, true)
   expect(await yes.ask('Edit', { file_path: 'a.txt', old_string: 'x' })).toEqual({ behavior: 'allow', updatedInput: { file_path: '/real/a.txt', old_string: 'x' } })
+})
+
+test('cost, how full it is, and summing up are told in our words', async () => {
+  const model = (type: string, more: object) => ({ type: 'stream_event', parent_tool_use_id: null, event: { type, ...more } })
+  const out: Step[] = []
+  const messages = from(init, { type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 100_000, post_tokens: 4000 } },
+    model('message_start', { message: { usage: { input_tokens: 10, cache_creation_input_tokens: 200, cache_read_input_tokens: 3000 } } }), model('message_delta', { usage: { output_tokens: 40 } }),
+    result({ total_cost_usd: 0.5, usage: { input_tokens: 10, cache_creation_input_tokens: 200, cache_read_input_tokens: 3000, output_tokens: 40 } }))
+  for await (const step of steps(messages, 0.4)) out.push(step)
+  expect(out.slice(1)).toEqual([
+    { type: 'compacted' }, { type: 'cost', total: 0.5, usd: expect.closeTo(0.1) as number, read: 210, cached: 3000, written: 40 }, { type: 'fill', fill: { used: 3250, size: 100_000 } }
+  ])
+  expect(await run(init, start, delta('Half'), { type: 'result', ...none, subtype: 'error_max_budget_usd', is_error: true, errors: [] })).toMatchObject({ trouble: 'budget', text: 'Half' })
 })
