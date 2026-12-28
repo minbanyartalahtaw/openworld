@@ -36,7 +36,6 @@ const start = async () => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) void saver.flush() })
   document.querySelector('#opening')!.classList.add('done')
   if (problems.length) shell.warn(problems)
-  if (import.meta.env.DEV) await (await import('./ui/dev')).startDev(shell)
 }
 
 start().catch((error: unknown) => {

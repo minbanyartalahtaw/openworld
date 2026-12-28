@@ -131,8 +131,6 @@ export class Game {
   private pace = new Pace()
   private timer = 0
   private tick = 0
-  /** Frames drawn so far. */
-  frames = 0
   /** Whether an agent walks where the camera can see it. */
   private strolling = false
   private quality = { share: 1, frames: 0, since: 0, calm: 0 }
@@ -1177,7 +1175,6 @@ export class Game {
   private advance(now: number) {
     const dt = Math.min(0.1, (now - this.last) / 1000)
     this.last = now
-    this.frames++
     if (this.moving) this.pace.wake(now, 400)
     this.tune(now)
     if (this.designing) this.pan(dt)

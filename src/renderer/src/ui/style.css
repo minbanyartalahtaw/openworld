@@ -200,7 +200,6 @@ select.field::picker-icon { display: none }
 #opening.done { opacity: 0; pointer-events: none }
 
 /* Tools for development only */
-#dev { position: fixed; left: 16px; top: 104px; display: grid; gap: 6px; justify-items: start; color: #fff; font-size: 13px; font-weight: 700; text-shadow: var(--cut) } #dev .btn { min-height: 32px; font-size: 14px }
 
 /* Memories, skills and files */
 .long { white-space: pre-wrap; overflow-wrap: anywhere } .notes .pair { flex: none; display: flex; align-items: center; gap: 10px } .notes .pair .btn { min-height: 36px; font-size: 15px; padding-inline: 12px } .notes .pair .x { padding-inline: 0 }

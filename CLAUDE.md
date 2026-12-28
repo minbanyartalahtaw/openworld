@@ -319,3 +319,4 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-29 — ui polish — the "Connect an AI" page opens by itself at the start while nothing is connected. Models and thinking levels show only after an AI is connected, everywhere in the app.
 - 2026-12-29 — ui polish — the Library has no folders of its own any more: no folder list, no label on a file, and no tool for agents to sort files. The old `folder` column stays in the database, unused. The shared folder is something else and stays.
 - 2026-12-29 — ui polish — a file in the Library has one button, Open. It shows the file inside the app: the beginning of a text or table, or a picture. Download there saves a copy where the user chooses, and the copy is never executable. The app does not start other programs for files.
+- 2026-12-29 — ui polish — `npm run dev` shows no extra panel any more (frame rate, version line and "Fill to 100 agents" are gone). The version is in Settings.
