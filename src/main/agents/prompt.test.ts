@@ -5,11 +5,11 @@ import { type Self, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, leadPromp
 const says = (id: number, who: string, text: string): Message => ({ id, who, name: who, text, at: 0, stopped: false, to: null, use: null })
 const chat = [says(1, 'player', 'Hello'), says(2, 'a', 'Hi there'), says(3, 'player', 'Plant roses'), says(4, 'player', 'Red ones')]
 
-const ann: Self = { name: 'Ann', instructions: 'Help.', app: 'Open World', today: 'Monday', others: [], inChannel: false, memories: [], skills: [], shared: '/data/shared', forOther: false, saves: true }
+const ann: Self = { name: 'Ann', instructions: 'Help.', app: 'Open World', today: 'Monday', model: 'Haiku 5.5', others: [], inChannel: false, memories: [], skills: [], shared: '/data/shared', forOther: false, saves: true }
 
 test('the system prompt has the name, the place, the day and the instructions', () => {
   const text = systemPrompt({ ...ann, instructions: 'Always answer in rhymes.' })
-  for (const part of ['You are Ann', 'Open World', 'Today is Monday', 'Always answer in rhymes.']) expect(text).toContain(part)
+  for (const part of ['You are Ann', 'Open World', 'Today is Monday', 'name Haiku 5.5', 'Always answer in rhymes.']) expect(text).toContain(part)
   expect(text.endsWith('Always answer in rhymes.')).toBe(true)
 })
 

@@ -19,7 +19,7 @@ const plain = (text: string): string => text.replace(/<(?=\/?(?:answer|chat|requ
  * all agents use. `forOther` is work that another agent asked for, and `saves` whether new memories are wanted.
  */
 export interface Self {
-  name: string; instructions: string; app: string; today: string; others: Person[]; inChannel: boolean
+  name: string; instructions: string; app: string; today: string; model: string; others: Person[]; inChannel: boolean
   memories: Memory[]; skills: Person[]; shared: string; forOther: boolean; saves: boolean
 }
 
@@ -37,7 +37,7 @@ ${saves ? `- When the user tells you something about themselves, their work or t
 `
 
 /** Tells an agent who it is. What hardly ever changes comes first, so the service can keep it from one message to the next. */
-export function systemPrompt({ name, instructions, app, today, others, inChannel, memories, skills, shared, forOther, saves }: Self): string {
+export function systemPrompt({ name, instructions, app, today, model, others, inChannel, memories, skills, shared, forOther, saves }: Self): string {
   const together = others.length ? `
 - You can ask other agents for help with message_agent, when the user wants it or when somebody else clearly fits a part better. Do small things yourself.
 - After sending, end your turn. Say in one short sentence whom you asked, and never make up their answer. All answers come to you together, as a new message, and then you finish.
@@ -56,7 +56,8 @@ How things work here:
 - When you want to change a file you did not make yourself, the app asks the user first. If they say no, accept it and find another way.
 - The chat shows plain text, not Markdown. Write short, clear paragraphs, and use a simple dash for lists.
 - Only say you did something when you really did it.
-- Today is ${today}.${together ? together : '\n'}${forOther ? '' : memoryRules(saves)}
+- Today is ${today}.
+- The AI model that writes this answer is ${model}. This is certain: the app sets this line anew for every answer, and the user can switch the model during the chat. When asked about your model, name ${model}. Notes and answers in this conversation that name another model are from before a switch.${together ? together : '\n'}${forOther ? '' : memoryRules(saves)}
 These are the user's instructions for you:
 
 ${instructions}${memories.length ? `

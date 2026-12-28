@@ -1,4 +1,4 @@
-import type { ProviderInfo } from '../../shared/agent-events'
+import type { ModelChoice, ProviderInfo } from '../../shared/agent-events'
 import type { Model } from '../../shared/town'
 import type { Keys } from '../store/keys'
 import type { AgentProvider } from './provider'
@@ -30,11 +30,19 @@ export class Providers {
 
   /** The thinking level to use: the wanted one, unless we know that this model does not have it. */
   async thinking({ provider: id, id: model }: Model, wanted: string): Promise<string | null> {
-    const provider = this.get(id)
-    if (!provider) return null
-    const info = this.known.get(id) ?? await this.look(provider)
-    const levels = info.models.find((one) => one.id === model)?.thinking
+    if (!this.get(id)) return null
+    const levels = (await this.choice({ provider: id, id: model }))?.thinking
     return !levels || levels.some((level) => level.id === wanted) ? wanted : null
+  }
+
+  async nameOf(model: Model): Promise<string> {
+    return (await this.choice(model))?.name ?? model.id
+  }
+
+  private async choice({ provider: id, id: model }: Model): Promise<ModelChoice | undefined> {
+    const provider = this.get(id)
+    const info = provider && (this.known.get(id) ?? await this.look(provider))
+    return info?.models.find((one) => one.id === model)
   }
 
   private async look(provider: AgentProvider): Promise<ProviderInfo> {

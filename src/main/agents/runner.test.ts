@@ -87,6 +87,20 @@ test('the conversation goes on, also after a restart, and changed instructions c
   expect(fake.turns[0].system).toContain('I am new.')
 })
 
+test('a switched model answers the next message of the same conversation, and the agent is told its name', async () => {
+  start(echo)
+  fake.state.models.push({ id: 'big', name: 'Big 2', about: '', thinking: [] })
+  const id = agent()
+  runner.send(id, 'One')
+  await idle()
+  store.agents.update(id, { mind: { model: { provider: 'fake', id: 'big' }, thinking: null } })
+  runner.send(id, 'Two')
+  await idle()
+  expect(fake.turns.map((turn) => [turn.model, turn.session])).toEqual([['small', null], ['big', 's1']])
+  expect(fake.turns[0].system).toContain('name Small.')
+  expect(fake.turns[1].system).toContain('name Big 2.')
+})
+
 test('when the service lost the conversation, the agent gets the last messages instead', async () => {
   start(echo)
   const id = agent()

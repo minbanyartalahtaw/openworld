@@ -503,7 +503,7 @@ export class Runner {
         folder, prompt: asked.text, model: model.id, session: asked.session, spent: asked.spent, keep: isChat(job), files: true,
         budget: Math.max(0.01, chain.budget - chain.spent), steps: maxSteps, key: await providers.key(provider.id), signal,
         system: systemPrompt({
-          name, instructions, app: this.app, others, inChannel: chain.root.kind === 'channel', saves, forOther: job.parent !== null, shared: store.shared,
+          name, instructions, app: this.app, model: await providers.nameOf(model), others, inChannel: chain.root.kind === 'channel', saves, forOther: job.parent !== null, shared: store.shared,
           memories: store.agents.memory(agent).essential(), skills: store.listSkills(agent).filter((one) => one.on),
           today: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         }),
