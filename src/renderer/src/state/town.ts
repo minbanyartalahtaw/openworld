@@ -1,5 +1,4 @@
 import { type Agent, type AgentKind, type Channel, type Look, type MapSnapshot, type Mind, type Mine, type Note, type Profile, type Time, agentKinds, limits, newProfile, townMind } from '../../../shared/town'
-import type { NoteOwner } from '../../../shared/ipc'
 import { Saver, part } from './saver'
 import { type Saved, api } from './store'
 
@@ -9,7 +8,7 @@ export const limit = limits.agents
 export const residents: Resident[] = []
 export const channels: Channel[] = []
 export const most = limits.channels
-export const mine: Mine & { color: string } = { notes: [], skills: [], tasks: [], color: '#3f6fe0' }
+export const mine: Mine & { color: string } = { notes: [], tasks: [], color: '#3f6fe0' }
 
 export const clock: { time: Time } = { time: 'morning' }
 
@@ -107,21 +106,30 @@ export const dropAgents = async (ids: string[]): Promise<Undo> => {
   }
 }
 
-const notesOf = (owner: NoteOwner) => (owner === 'me' ? mine.notes : profiles.get(owner)?.memory ?? [])
-const putNote = (owner: NoteOwner, note: Note) => {
-  notesOf(owner).push(note)
-  notesOf(owner).sort((a, b) => (a.id < b.id ? -1 : 1))
+/** Puts a note in its place in a list, instead of the one with the same id. */
+export const putNote = <T extends Note>(list: T[], note: T) => {
+  const at = list.findIndex((n) => n.id === note.id)
+  if (at < 0) list.push(note)
+  else list[at] = note
+  list.sort((a, b) => (a.id < b.id ? -1 : 1))
 }
-/** Adds a note to your Study, or a memory to an agent. */
-export const addNote = async (owner: NoteOwner, text: string) => putNote(owner, await api().notes.add({ owner, text }))
-export const dropNote = async (owner: NoteOwner, id: string): Promise<Undo> => {
-  await api().notes.remove({ owner, id })
-  const list = notesOf(owner)
-  list.splice(list.findIndex((n) => n.id === id), 1)
+/** Adds a note to your Study, or changes the one with this id. */
+export const saveNote = async (id: string | null, text: string) => putNote(mine.notes, await (id ? api().notes.update({ id, text }) : api().notes.add({ text })))
+export const dropNote = async (id: string): Promise<Undo> => {
+  await api().notes.remove({ id })
+  mine.notes.splice(mine.notes.findIndex((n) => n.id === id), 1)
   return async () => {
-    putNote(owner, await api().notes.restore({ owner, id }))
+    putNote(mine.notes, await api().notes.restore({ id }))
     return 1
   }
+}
+
+/** An agent changed its own instructions, after you allowed it. Answers what they were before. */
+export const hearInstructions = (id: string, instructions: string) => {
+  const agent = residents.find((r) => r.id === id)
+  const before = agent?.instructions ?? ''
+  if (agent) agent.instructions = instructions
+  return before
 }
 
 /** Saves a changed channel, or makes a new one when it has no id yet. */
@@ -165,15 +173,15 @@ export const restore = ({ town, me, agents: people, channels: groups }: Saved) =
 }
 
 /**
- * What saves itself after `save()`: the map, your lists and the details of agents. Making and deleting
- * things, notes and messages are not here; they go to main at once.
+ * What saves itself after `save()`: the map, your tasks and the details of agents. Making and deleting
+ * things, notes, memories, skills and messages are not here; they go to main at once.
  */
 export const saver = new Saver(() => [
   part('town', { map: land.map(), time: clock.time, color: mine.color }, (_, town) => api().town.save(town)),
-  part('me', { skills: mine.skills, tasks: mine.tasks }, (_, lists) => api().me.save(lists)),
+  part('me', { tasks: mine.tasks }, (_, lists) => api().me.save(lists)),
   ...residents.map((r) => {
-    const { switches, skills, tasks, routines } = profileOf(r)
-    return part(r.id, { kind: r.kind, name: r.name, color: r.color, trait: r.trait, instructions: r.instructions, mind: r.mind, switches, skills, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))
+    const { switches, tasks, routines } = profileOf(r)
+    return part(r.id, { kind: r.kind, name: r.name, color: r.color, trait: r.trait, instructions: r.instructions, mind: r.mind, switches, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))
   })
 ])
 export const save = () => saver.save()

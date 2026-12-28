@@ -3,7 +3,7 @@ import type { OpenWorldApi } from '../../../shared/ipc'
 import { type Agent, type Channel, type Town, limits, newProfile } from '../../../shared/town'
 import '../world/homes'
 import { now, pack, read, townPlan, unpack, write } from '../world/plan'
-import { addNote, blankAgent, channels, dropAgents, dropChannel, dropNote, freeSlot, mine, nameTaken, profileOf, residents, restore, saveAgent, saveChannel, saver } from './town'
+import { blankAgent, channels, dropAgents, dropChannel, dropNote, freeSlot, mine, nameTaken, profileOf, residents, restore, saveAgent, saveChannel, saveNote, saver } from './town'
 
 /** Stands in for main. The real one has its own tests; this one only answers the way it does. */
 const fakeMain = () => {
@@ -64,7 +64,7 @@ const addAgents = async (...names: string[]) => {
   for (const name of names) await addAgent(name)
   return [...residents]
 }
-const empty = { town: null, me: { notes: [], skills: [], tasks: [] }, agents: [], channels: [] }
+const empty = { town: null, me: { notes: [], tasks: [] }, agents: [], channels: [] }
 const team = (members: string[]): Channel => ({ id: '', name: 'Team', about: '', color: '#f0503f', members, lead: members[0], count: 0, last: null })
 
 beforeEach(() => {
@@ -143,8 +143,8 @@ test('a change to an agent sends only that change, and a deleted agent sends not
 })
 
 test('a removed note comes back in its old place', async () => {
-  for (const text of ['One', 'back', 'Three']) await addNote('me', text)
-  const undo = await dropNote('me', mine.notes[1].id)
+  for (const text of ['One', 'back', 'Three']) await saveNote(null, text)
+  const undo = await dropNote(mine.notes[1].id)
   expect(mine.notes.map((n) => n.text)).toEqual(['One', 'Three'])
   await undo()
   expect(mine.notes.map((n) => n.text)).toEqual(['One', 'back', 'Three'])

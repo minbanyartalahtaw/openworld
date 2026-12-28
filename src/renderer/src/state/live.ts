@@ -1,7 +1,9 @@
 import { type AgentEvent, type AgentStatus, type ChainView, type Fill, type Live, type Walk, follow } from '../../../shared/agent-events'
 import type { Message, Thread } from '../../../shared/town'
 import { hearMessage } from './chats'
+import { hearMemories } from './shelf'
 import { api } from './store'
+import { hearInstructions } from './town'
 
 /** What agents are doing right now. Main keeps the same lists; events keep the two the same. */
 const lives = new Map<string, Live>()
@@ -53,6 +55,11 @@ export interface Ears {
   chain: (chain: ChainView) => void
   fill: (id: string) => void
   walk: (walk: Walk) => void
+  /** An agent added a rule to its own instructions. */
+  rule: (id: string, before: string, now: string) => void
+  /** An agent changed something on its bookshelf, or wrote a skill. */
+  shelf: (id: string) => void
+  files: () => void
 }
 
 /** Listens to the agents from now on. */
@@ -78,6 +85,12 @@ export const startLive = async (ears: Ears) => {
     ears.fill(id)
   })
   api().on('agent:walk', ears.walk)
+  api().on('agent:instructions', ({ id, instructions }) => ears.rule(id, hearInstructions(id, instructions), instructions))
+  api().on('memory:changed', ({ agent }) => {
+    hearMemories(agent).then(() => ears.shelf(agent)).catch((error: unknown) => console.error('No memories', error))
+  })
+  api().on('skills:changed', ({ owner }) => ears.shelf(owner))
+  api().on('library:changed', ears.files)
   const now = await api().chat.live()
   // Main answers and tells in order, so events after this answer are also newer than it.
   lives.clear()
