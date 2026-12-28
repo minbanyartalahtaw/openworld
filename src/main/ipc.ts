@@ -5,7 +5,7 @@ import { dataRoot } from './paths'
 import type { Providers } from './agents/providers'
 import type { Runner } from './agents/runner'
 import type { Store } from './store'
-import { agentChanges, agentIds, anAgentId, aChannelId, apiKey, changedChannel, type Check, filled, flag, listOf, match, maybe, newAgent, newChannel, providerId, settings, shape, shelves, slot, text, thread, town, whole } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, aChannelId, apiKey, changedChannel, type Check, filled, flag, listOf, match, maybe, newAgent, newChannel, providerId, settings, shape, shelves, slot, text, thread, town, whole } from './store/checks'
 import { appUrl, finishClosing } from './window'
 import { limits } from '../shared/town'
 
@@ -40,6 +40,7 @@ function platform(): Platform {
 const owner: Check<string> = (value, at) => (value === 'me' ? value : anAgentId(value, at))
 const oneAgent = shape<{ id: string }>({ id: anAgentId })
 const oneChannel = shape<{ id: string }>({ id: aChannelId })
+const oneChat = shape<{ id: string }>({ id: aChatId })
 const oneNote = shape<{ owner: string; id: string }>({ owner, id: text(255) })
 
 export function registerIpc(store: Store, runner: Runner, providers: Providers): void {
@@ -83,18 +84,25 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   handle('channels:list', noPayload, () => store.channels.list())
   handle('channels:create', newChannel, (channel) => store.channels.create(channel))
   handle('channels:update', changedChannel, (channel) => store.channels.update(channel))
-  handle('channels:delete', oneChannel, ({ id }) => store.channels.delete(id))
+  handle('channels:delete', oneChannel, ({ id }) => {
+    runner.haltChannel(id)
+    store.channels.delete(id)
+  })
   handle('channels:restore', oneChannel, ({ id }) => store.channels.restore(id))
 
   handle('messages:list', shape({ thread, before: maybe(whole(1, Number.MAX_SAFE_INTEGER)) }), (page) => store.readMessages(page.thread, page.before))
-  handle('messages:add', shape({ id: aChannelId, text: filled(limits.message) }), ({ id, text }) => store.addMessage({ kind: 'channel', id }, { who: 'player', name: 'You', text }))
+  handle('channel:send', shape({ id: aChannelId, text: filled(limits.message) }), ({ id, text }) => runner.sendToChannel(id, text))
 
   handle('chat:send', shape({ id: anAgentId, text: filled(limits.message) }), ({ id, text }) => runner.send(id, text))
-  handle('chat:retry', oneAgent, ({ id }) => runner.retry(id))
-  handle('chat:stop', oneAgent, ({ id }) => runner.stop(id))
+  handle('chat:retry', oneChat, ({ id }) => runner.retry(id))
+  handle('chat:stop', oneChat, ({ id }) => runner.stop(id))
   handle('chat:permissionAnswer', shape({ request: match(/^[0-9a-f-]{36}$/, 'a question'), allow: flag }), ({ request, allow }) => runner.answer(request, allow))
   handle('chat:fresh', oneAgent, ({ id }) => runner.fresh(id))
   handle('chat:live', noPayload, () => runner.live())
+  handle('chat:fill', oneAgent, ({ id }) => store.agents.brief(id).talk.fill)
+
+  handle('activity:list', oneAgent, ({ id }) => store.records.activity(id))
+  handle('usage:load', noPayload, () => store.records.report())
 
   handle('settings:load', noPayload, () => store.settings.load())
   handle('settings:save', settings, (next) => {

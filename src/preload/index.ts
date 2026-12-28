@@ -7,7 +7,7 @@ const send = <C extends IpcChannel>(channel: C) => (request: IpcRequest<C>): Pro
   ipcRenderer.invoke(channel, request) as Promise<IpcResponse<C>>
 
 /** The only events the page may listen to. */
-const events: readonly string[] = ['app:closing', 'agent:event']
+const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk']
 
 const api: OpenWorldApi = {
   app: { info: ask('app:info'), problems: ask('app:problems'), readyToClose: ask('app:readyToClose') },
@@ -27,17 +27,21 @@ const api: OpenWorldApi = {
     create: send('channels:create'),
     update: send('channels:update'),
     delete: send('channels:delete'),
-    restore: send('channels:restore')
+    restore: send('channels:restore'),
+    send: send('channel:send')
   },
-  messages: { list: send('messages:list'), add: send('messages:add') },
+  messages: { list: send('messages:list') },
   chat: {
     send: send('chat:send'),
     retry: send('chat:retry'),
     stop: send('chat:stop'),
     permissionAnswer: send('chat:permissionAnswer'),
     fresh: send('chat:fresh'),
-    live: ask('chat:live')
+    live: ask('chat:live'),
+    fill: send('chat:fill')
   },
+  activity: { list: send('activity:list') },
+  usage: { load: ask('usage:load') },
   settings: { load: ask('settings:load'), save: send('settings:save') },
   providers: { list: ask('providers:list'), key: send('providers:key') },
   on: (event, listener) => {

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron'
 import { ClaudeProvider } from './agents/claude'
+import type { AgentProvider } from './agents/provider'
 import { Providers } from './agents/providers'
 import { Runner } from './agents/runner'
 import { registerIpc } from './ipc'
@@ -23,14 +24,22 @@ function focusWindow(): void {
   window.focus()
 }
 
-function start(): void {
+/**
+ * Every AI service the app knows. A new one is one more entry here. While developing, OPENWORLD_REHEARSAL
+ * puts a stand-in in Claude's place that costs nothing.
+ */
+async function services(): Promise<AgentProvider[]> {
+  if (!app.isPackaged && process.env['OPENWORLD_REHEARSAL']) return [(await import('./agents/rehearsal')).rehearsal()]
+  return [new ClaudeProvider()]
+}
+
+async function start(): Promise<void> {
   if (app.isPackaged) Menu.setApplicationMenu(null)
   else console.log('Data folder:', dataRoot())
   applySecurity()
   const store = openStore(dataRoot(), Date.now(), keyLock)
-  // Every AI service the app knows. A new one is one more entry here.
-  const providers = new Providers([new ClaudeProvider()], store.keys)
-  const runner = new Runner(store, providers, (id, event) => announce('agent:event', { id, event }), app.getName())
+  const providers = new Providers(await services(), store.keys)
+  const runner = new Runner(store, providers, announce, app.getName())
   app.on('will-quit', () => {
     runner.close()
     store.close()
