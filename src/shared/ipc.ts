@@ -1,5 +1,5 @@
 import type { Activity, AgentEvent, ChainView, Fill, Live, ProviderInfo, Settings, UsageReport, Walk } from './agent-events'
-import type { Agent, AgentChanges, Channel, Message, Mine, NewAgent, NewChannel, Note, Thread, Town } from './town'
+import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
 
@@ -12,8 +12,8 @@ export interface AppInfo {
   dataRoot: string
 }
 
-/** Whose notes: your Study, or an agent's memories (by agent id). */
-export type NoteOwner = 'me' | (string & {})
+/** One skill, by who it belongs to and the name of its folder. */
+export interface SkillRef { place: Owner; id: string }
 
 /** Every channel the renderer can call, declared once: name -> request and response. */
 export interface IpcContract {
@@ -40,10 +40,43 @@ export interface IpcContract {
 
   'me:load': { req: void; res: Mine }
   'me:save': { req: Omit<Mine, 'notes'>; res: void }
-  'notes:add': { req: { owner: NoteOwner; text: string }; res: Note }
-  'notes:remove': { req: { owner: NoteOwner; id: string }; res: void }
+  /** The notes in your Study. */
+  'notes:add': { req: { text: string }; res: Note }
+  'notes:update': { req: Note; res: Note }
+  'notes:remove': { req: { id: string }; res: void }
   /** Brings back a note removed since the app started. */
-  'notes:restore': { req: { owner: NoteOwner; id: string }; res: Note }
+  'notes:restore': { req: { id: string }; res: Note }
+
+  'memory:list': { req: { agent: string }; res: Memory[] }
+  /** Saves a memory you wrote. It comes back as searchable when there is no room for one more essential one. Passwords and keys are refused. */
+  'memory:save': { req: { agent: string; text: string; essential: boolean }; res: Memory | { problem: string } }
+  'memory:update': { req: { agent: string } & Memory; res: Memory | { problem: string } }
+  'memory:forget': { req: { agent: string; id: string }; res: void }
+  'memory:restore': { req: { agent: string; id: string }; res: Memory }
+
+  /** The shared skills for `me`. For an agent its own and those of the shared ones that are on. */
+  'skills:list': { req: { owner: Owner }; res: Skill[] }
+  'skills:read': { req: SkillRef; res: SkillText }
+  /** Makes a skill, or changes one when it has an id. */
+  'skills:save': { req: SkillText & { place: Owner; id: string | null }; res: SkillRef }
+  /** Turns a skill on or off, for one agent or (with `me`) for everybody. False when 20 are on already. */
+  'skills:toggle': { req: SkillRef & { owner: Owner; on: boolean }; res: boolean }
+  'skills:remove': { req: SkillRef; res: void }
+  'skills:restore': { req: SkillRef; res: void }
+  /** Lets you pick a folder and copies it. The copy is off. Null when you picked none, or a sentence about what is wrong with it. */
+  'skills:copy': { req: { place: Owner }; res: SkillRef | { problem: string } | null }
+  'skills:inspect': { req: SkillRef; res: SkillInside }
+
+  'library:list': { req: void; res: LibraryFile[] }
+  /** Opens a file with the program this computer uses for it. Only files that are not programs. */
+  'library:open': { req: { id: number }; res: void }
+  'library:reveal': { req: { id: number }; res: void }
+  /** The beginning of a file that is plain text. Null for any other file. */
+  'library:read': { req: { id: number }; res: { text: string; cut: boolean } | null }
+  /** Puts a file in one of the Library's folders, or in none. The file itself stays where it is. */
+  'library:setFolder': { req: { id: number; folder: string }; res: void }
+  /** Opens the folder that all agents share. */
+  'library:openShared': { req: void; res: void }
 
   'channels:list': { req: void; res: Channel[] }
   'channels:create': { req: NewChannel; res: Channel }
@@ -97,6 +130,14 @@ export interface IpcEvents {
   'chain:event': ChainView
   'chat:filled': { id: string; fill: Fill }
   'agent:walk': Walk
+  /** An agent changed its own instructions, after you allowed it. */
+  'agent:instructions': { id: string; instructions: string }
+  /** An agent changed something on its bookshelf. */
+  'memory:changed': { agent: string }
+  /** An agent wrote a skill. */
+  'skills:changed': { owner: string }
+  /** Files came, changed or went. */
+  'library:changed': void
 }
 export type IpcEvent = keyof IpcEvents
 
@@ -117,7 +158,32 @@ export interface OpenWorldApi {
     openFolder: Call<'agents:openFolder'>
   }
   me: { load: Call<'me:load'>; save: Call<'me:save'> }
-  notes: { add: Call<'notes:add'>; remove: Call<'notes:remove'>; restore: Call<'notes:restore'> }
+  notes: { add: Call<'notes:add'>; update: Call<'notes:update'>; remove: Call<'notes:remove'>; restore: Call<'notes:restore'> }
+  memory: {
+    list: Call<'memory:list'>
+    save: Call<'memory:save'>
+    update: Call<'memory:update'>
+    forget: Call<'memory:forget'>
+    restore: Call<'memory:restore'>
+  }
+  skills: {
+    list: Call<'skills:list'>
+    read: Call<'skills:read'>
+    save: Call<'skills:save'>
+    toggle: Call<'skills:toggle'>
+    remove: Call<'skills:remove'>
+    restore: Call<'skills:restore'>
+    copy: Call<'skills:copy'>
+    inspect: Call<'skills:inspect'>
+  }
+  library: {
+    list: Call<'library:list'>
+    open: Call<'library:open'>
+    reveal: Call<'library:reveal'>
+    read: Call<'library:read'>
+    setFolder: Call<'library:setFolder'>
+    openShared: Call<'library:openShared'>
+  }
   channels: {
     list: Call<'channels:list'>
     create: Call<'channels:create'>

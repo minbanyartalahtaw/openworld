@@ -18,7 +18,11 @@ export interface Look { id: string; kind: Kind; name: string; color: string; tra
 /** Limits on what can be made and typed. Main refuses anything over them. */
 export const limits = {
   agents: 100, channels: 12, members: 12,
-  name: 24, instructions: 20_000, about: 60, message: 4000, note: 4000, answer: 12_000, line: 200, key: 500
+  name: 24, instructions: 20_000, about: 60, message: 4000, note: 4000, answer: 12_000, line: 200, key: 500,
+  /** Memories: letters in one, how many, and how many bytes of essential ones go with every message. */
+  memory: 2000, memories: 256, essential: 4096,
+  /** Skills: letters in the name, the description and the text, and how many are on for one agent. */
+  skillName: 60, skillAbout: 200, skill: 20_000, skillsOn: 20, skills: 200, folder: 40
 }
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */
@@ -26,6 +30,23 @@ export interface Spot { x: number; z: number; turn: number }
 
 /** One saved note or memory. Its id is the name of its file. */
 export interface Note { id: string; text: string }
+
+/** Something an agent remembers. Essential ones go with every message, the others are found by searching. */
+export interface Memory extends Note { essential: boolean }
+
+/** Who a skill belongs to: `me` for the ones all agents share, or an agent's id. */
+export type Owner = 'me' | (string & {})
+/** Something an agent knows how to do. `id` is the name of its folder. */
+export interface Skill { place: Owner; id: string; name: string; about: string; on: boolean }
+/** What you write for a skill. Agents always see the first two, and the text only when they use it. */
+export interface SkillText { name: string; about: string; text: string }
+/** What is inside the folder of a skill. */
+export interface SkillInside { files: string[]; count: number; size: number; warnings: string[] }
+
+/** `text`, `table` and `picture` files open with a double click. Anything else could be a program. */
+export type FileKind = 'text' | 'table' | 'picture' | 'other'
+/** A file in the Library. `place` is an agent's id, or `shared`. `by` is the agent that made it, or null when it was you. */
+export interface LibraryFile { id: number; place: string; path: string; by: string | null; kind: FileKind; opens: boolean; size: number; at: number; folder: string }
 
 /** Something said in a chat. `who` is `player`, an agent's id, `note` for the app itself, or empty when that agent is long gone. */
 export interface Line { who: string; name: string; text: string }
@@ -39,16 +60,17 @@ export const pairOf = (a: string, b: string): Thread => ({ kind: 'pair', id: [a,
 
 export interface Profile {
   switches: [string, boolean][]
-  memory: Note[]
-  skills: [string, number][]
+  memory: Memory[]
   tasks: [string, boolean][]
   routines: [string, string][]
 }
 /** The rule that lets an agent message others only after you said yes. */
 export const askFirst = 'Ask me before messaging other agents'
+/** The rule that lets an agent save new memories. What it remembers already is used either way. */
+export const saveMemories = 'Save memories'
 export const newProfile = (): Profile => ({
-  memory: [], skills: [], tasks: [], routines: [],
-  switches: [['Remember our talks', true], [askFirst, false], ['Work while I am away', false]]
+  memory: [], tasks: [], routines: [],
+  switches: [[saveMemories, true], [askFirst, false], ['Work while I am away', false]]
 })
 
 /** A model of one AI service. */
@@ -68,10 +90,10 @@ export interface NewAgent {
   mind: Mind
 }
 export interface Agent extends NewAgent { id: string; profile: Profile }
-/** What can change about an agent. Memories are notes, so they are added and removed one by one. */
+/** What can change about an agent. Memories and skills are added and removed one by one. */
 export type AgentChanges = Partial<Omit<NewAgent, 'slot'> & Omit<Profile, 'memory'>>
 
-export interface Mine { notes: Note[]; skills: string[]; tasks: [string, boolean][] }
+export interface Mine { notes: Note[]; tasks: [string, boolean][] }
 
 export interface NewChannel { name: string; about: string; color: string; members: string[]; lead: string | null }
 export interface Channel extends NewChannel { id: string; count: number; last: Line | null }
