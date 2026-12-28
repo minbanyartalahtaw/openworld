@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import type { Choice } from '../../../shared/agent-events'
@@ -15,6 +17,28 @@ function program(): string {
   const file = process.platform === 'win32' ? 'claude.exe' : 'claude'
   const found = createRequire(import.meta.url).resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/${file}`)
   return found.replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked')
+}
+
+/** What the plugin calls itself. */
+const privacy = 'openworld-privacy'
+/**
+ * A small plugin of our own for the engine. With a Claude sign-in, the engine tells the model the email address
+ * of the account. No setting turns that off, so the plugin takes it out.
+ */
+function privacyPlugin(): string {
+  const folder = join(import.meta.dirname, '../../resources/privacy-plugin').replace(/app\.asar(?=[\\/])/, 'app.asar.unpacked')
+  if (!existsSync(join(folder, 'hooks', 'register.js'))) throw new ProviderTrouble('other', 'A part of the app is missing, so nothing was sent. Please install the app again.')
+  return folder
+}
+
+/** Passes everything on, but stops at once when the engine did not take the plugin. */
+export async function* withPrivacy(messages: AsyncIterable<SDKMessage>): AsyncGenerator<SDKMessage> {
+  for await (const message of messages) {
+    if (message.type === 'system' && message.subtype === 'init' && !message.plugins.some((plugin) => plugin.name === privacy)) {
+      throw new ProviderTrouble('other', 'Claude started without the part that keeps your account private, so this was stopped.')
+    }
+    yield message
+  }
 }
 
 /** The only settings of the user's own Claude that count here: where it is signed in, and through which service. */
@@ -47,7 +71,7 @@ const apart = (key: string | null, cwd: string): Options => ({
   settingSources: [],
   strictMcpConfig: true,
   skills: [],
-  plugins: [],
+  plugins: [{ type: 'local', path: privacyPlugin() }],
   settings: { disableBundledSkills: true, autoMemoryEnabled: false, disableClaudeAiConnectors: true, disableWorkflows: true, autoCompactEnabled: true, autoCompactWindow: roomFor + reserve },
   settingsDelivery: 'initialize',
   permissionMode: 'default'
@@ -235,7 +259,7 @@ export class ClaudeProvider implements AgentProvider {
     if (turn.signal.aborted) return
     turn.signal.addEventListener('abort', abort, { once: true })
     try {
-      yield* steps(query({
+      yield* steps(withPrivacy(query({
         prompt: turn.prompt,
         options: {
           ...apart(turn.key, turn.folder),
@@ -254,7 +278,7 @@ export class ClaudeProvider implements AgentProvider {
           includePartialMessages: true,
           verbatimPrompts: true
         }
-      }), turn.spent)
+      })), turn.spent)
     } finally {
       turn.signal.removeEventListener('abort', abort)
     }

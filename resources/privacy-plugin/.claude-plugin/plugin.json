@@ -1,0 +1,5 @@
+{
+  "name": "openworld-privacy",
+  "version": "1.0.0",
+  "description": "Keeps the account of the person who signed in out of what agents read."
+}
