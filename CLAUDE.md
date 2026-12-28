@@ -55,8 +55,8 @@ Agents physically walk to each other when they talk.
   **macOS** (`.dmg`) configured but not built or signed yet. No Android.
 - **Fully local, no server of ours.** All agent data (instructions, memory, skills,
   workspace, chats) is saved on the user's machine. Talking to Claude still goes over the
-  internet to Anthropic using the user's own Claude Code sign-in; that is the only network
-  call the app makes on its own.
+  internet to Anthropic, and only after the user connected Claude Code or the Claude API in
+  the app; that is the only network call the app makes.
 - AI goes through the **Claude Agent SDK** (`@anthropic-ai/claude-agent-sdk`), behind a
   **provider adapter** so other services (Codex, local models via Ollama) can be added.
 
@@ -164,6 +164,7 @@ town.json           map layout, time of day, owner house color
 openworld.sqlite    channels, chats, messages, event log
 settings.json       app settings (no secrets)
 keys.json           API keys, locked with safeStorage
+connections.json    which AI the user connected (no secrets)
 logs/
 ```
 
@@ -237,7 +238,7 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — phase 3 — `agents:changed` / `channels:changed` are not built yet, because nothing in main changes them on its own before Phase 5; `on(event, cb)` is ready for them.
 - 2026-12-28 — phase 4 — **never locked to Claude**: chat, queue, permissions and town use only our own types (`AgentProvider`, `AgentEvent`). Codex, Hermes, Pi and others come later as new providers. Only `src/main/agents/claude/` may import the Claude SDK; ESLint enforces it. Each agent saves its own service, model and thinking level.
 - 2026-12-28 — phase 4 — you choose the model **and the thinking level**, for the whole town and per agent. The choices come from the provider, not from a list in our code. Default: Claude Sonnet 5.6, medium.
-- 2026-12-28 — phase 4 — sign-in: the Claude sign-in already on this computer, or an API key in Settings (encrypted with `safeStorage`). The app never shows or handles a Claude.ai login. Before the app is given to others (Phase 7), the API key becomes the normal way and Anthropic's rules are checked again.
+- 2026-12-28 — phase 4 — sign-in (since 2026-12-29 only after the user presses Connect): the Claude sign-in already on this computer, or an API key in Settings (encrypted with `safeStorage`). The app never shows or handles a Claude.ai login. Before the app is given to others (Phase 7), the API key becomes the normal way and Anthropic's rules are checked again.
 - 2026-12-28 — phase 4 — the Claude engine (about 326 MB, separate program) ships inside the app.
 - 2026-12-28 — phase 4 — agents only list, search, read, write and edit files in their own `workspace/`; no shell, no web. Our own check runs before every tool call. "Allow once / Deny" appears when an agent wants to change a file it did not make.
 - 2026-12-28 — phase 4 — agents ignore the user's own Claude Code settings, hooks, skills, connected tools and `CLAUDE.md`.
@@ -312,3 +313,7 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — ui polish — an agent's chat has no status line. Under the name is one button with the model it uses. It opens a small box with the models and a line to slide for the thinking level, and saves at once for that agent only. The box is a native popover, so it is not one of the `select` dropdowns. Going back to the default is only in the agent's Settings. There the first choice reads "Default (Medium)", with the model or level that is the default right now.
 - 2026-12-29 — agents — every answer is told the name of the model that writes it, in the system prompt. A conversation keeps a note about the model it started with, so after a switch the agent named the old model, although the new one already answered.
 - 2026-12-29 — ui polish — the side list in Settings has only names, no pictures.
+- 2026-12-29 — agents — no AI is used, looked up or started until the user presses Connect. A provider has ways to connect: Claude Code (the sign-in on this computer) and Claude API (a key). Only one is used at a time. Main keeps the choice in `connections.json`, and the renderer can change it only with connect and disconnect.
+- 2026-12-29 — agents — a missing or lost key never falls back to the Claude Code sign-in. A key saved before this counts as connected. Disconnect keeps the key but does not use it; "Remove the key" deletes it.
+- 2026-12-29 — agents — an API key is checked for free with the list of models before it is saved. A refused key is not saved. Without internet it is saved, and the user is told that it could not be checked.
+- 2026-12-29 — ui polish — the "Connect an AI" page opens by itself at the start while nothing is connected. Models and thinking levels show only after an AI is connected, everywhere in the app.
