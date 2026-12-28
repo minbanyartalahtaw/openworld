@@ -1,19 +1,31 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Note } from '../../shared/town'
 import { type Report, stamp, writeSafe } from './files'
 
 let last = 0
 /** The time now, but never the same twice, so file names keep the order in which notes were written. */
-const tick = (): number => (last = Math.max(Date.now(), last + 1))
+export const tick = (): number => (last = Math.max(Date.now(), last + 1))
+
+/** Files in a bin start with the moment they were thrown away. */
+const thrown = /^(\d{4})-(\d\d)-(\d\d)-\d{9}_/
+/** Deletes what has been in a bin since before `time`. */
+export function emptyBin(bin: string, time: number): void {
+  if (!existsSync(bin)) return
+  for (const name of readdirSync(bin)) {
+    const [, year, month, day] = thrown.exec(name) ?? []
+    if (year && Date.UTC(Number(year), Number(month) - 1, Number(day) + 1) < time) rmSync(join(bin, name), { recursive: true, force: true })
+  }
+}
 
 /** A folder with one Markdown file per note: your Study, or an agent's memories. */
 export class Notes {
   private notes: Note[]
-  /** Removed since the app started. Only these can come back. */
-  private removed = new Map<string, Note>()
+  /** Removed since the app started, and where the file is now. Only these can come back. */
+  private removed = new Map<string, { note: Note; file: string | null }>()
 
-  constructor(private folder: string, report: Report) {
+  /** With a `bin`, removed notes are kept there for a while. */
+  constructor(private folder: string, report: Report, private bin: string | null = null) {
     const files = existsSync(folder) ? readdirSync(folder, { withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.md')) : []
     this.notes = files.flatMap(({ name }) => {
       try {
@@ -37,20 +49,39 @@ export class Notes {
     return this.put({ id, text })
   }
 
+  update(id: string, text: string): Note {
+    const note = this.find(id)
+    writeSafe(this.file(note.id), `${text}\n`)
+    note.text = text
+    return { ...note }
+  }
+
   remove(id: string): void {
-    // The id comes from the page, so it only picks a note we listed. It never becomes a path itself.
-    const note = this.notes.find((n) => n.id === id)
-    if (!note) throw new Error('No such note')
-    rmSync(this.file(note.id), { force: true })
+    const note = this.find(id)
+    let file: string | null = null
+    if (this.bin) {
+      mkdirSync(this.bin, { recursive: true })
+      file = join(this.bin, `${stamp(tick())}_${note.id}.md`)
+      renameSync(this.file(note.id), file)
+    } else rmSync(this.file(note.id), { force: true })
     this.notes = this.notes.filter((n) => n !== note)
-    this.removed.set(note.id, note)
+    this.removed.set(note.id, { note, file })
   }
 
   restore(id: string): Note {
-    const note = this.removed.get(id)
-    if (!note) throw new Error('No such note')
+    const gone = this.removed.get(id)
+    if (!gone) throw new Error('No such note')
+    const note = this.put(gone.note)
     this.removed.delete(id)
-    return this.put(note)
+    if (gone.file) rmSync(gone.file, { force: true })
+    return note
+  }
+
+  /** Ids come from the page or from an agent, so they only pick a note we listed. They never become a path. */
+  private find(id: string): Note {
+    const note = this.notes.find((n) => n.id === id)
+    if (!note) throw new Error('No such note')
+    return note
   }
 
   private put(note: Note): Note {

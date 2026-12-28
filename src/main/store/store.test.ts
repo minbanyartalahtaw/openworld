@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { type MapSnapshot, type NewAgent, limits } from '../../shared/town'
+import { type MapSnapshot, type NewAgent, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
 import type { Lock } from './keys'
@@ -64,7 +64,7 @@ test('names, houses and the size of the town are guarded', () => {
 
 test('delete moves an agent to the trash, and undo brings everything back exactly', () => {
   const [a, b] = [store.agents.create(draft('Ann', 0)), store.agents.create(draft('Bo', 1))]
-  store.notes(a.id).add('Likes roses')
+  store.agents.memory(a.id).add('Likes roses', true)
   writeFileSync(join(root, 'agents', a.id, 'workspace', 'plan.txt'), 'roses')
   const team = store.channels.create({ name: 'Team', about: '', color: '#f0503f', members: [a.id, b.id], lead: a.id })
   store.addMessage({ kind: 'agent', id: a.id }, { who: 'player', name: 'You', text: 'Hi' })
@@ -126,7 +126,7 @@ test('chats keep their whole history and are read page by page', () => {
 })
 
 test('notes are Markdown files that keep their order, also after undo and edits by hand', () => {
-  const notes = store.notes('me')
+  const notes = store.me.notes
   const [, second] = ['One', 'Two\nlines', 'Three'].map((text) => notes.add(text))
   notes.remove(second.id)
   expect(notes.list().map((n) => n.text)).toEqual(['One', 'Three'])
@@ -134,18 +134,18 @@ test('notes are Markdown files that keep their order, also after undo and edits 
   writeFileSync(join(root, 'me', 'notes', 'by hand.md'), 'Mine\n')
   reopen()
   expect(store.me.load().notes.map((n) => n.text)).toEqual(['One', 'Two\nlines', 'Three', 'Mine'])
-  expect(() => store.notes('me').remove('../../town')).toThrow('No such note')
-  expect(() => store.notes('me').restore('../../town')).toThrow('No such note')
-  store.notes('me').remove('by hand')
+  expect(() => store.me.notes.remove('../../town')).toThrow('No such note')
+  expect(() => store.me.notes.restore('../../town')).toThrow('No such note')
+  store.me.notes.remove('by hand')
   expect(files('me', 'notes')).toHaveLength(3)
 })
 
 test('the map and your own lists survive a restart', () => {
   store.town.save(town)
-  store.me.save({ skills: ['Draw'], tasks: [['Rest', false]] })
+  store.me.save([['Rest', false]])
   reopen()
   expect(store.town.load()).toEqual(town)
-  expect(store.me.load()).toEqual({ notes: [], skills: ['Draw'], tasks: [['Rest', false]] })
+  expect(store.me.load()).toEqual({ notes: [], tasks: [['Rest', false]] })
 })
 
 test('damaged files are set aside and reported, and the rest still opens', () => {
@@ -195,8 +195,9 @@ test('the old browser save is imported once, with nothing lost', () => {
   expect(store.town.load()).toEqual({ map, time: 'midnight', color: '#20b978' })
   expect(store.agents.list().map((a) => [a.id, a.name, a.slot])).toEqual([[bo, 'Bo', 0], [ann, 'Ann', 3]])
   const { profile } = store.agents.list()[1]
-  expect([profile.switches, profile.memory.map((n) => n.text)]).toEqual([[['Remember our talks', false]], ['Roses', 'Tulips']])
+  expect([profile.switches, profile.memory.map((n) => n.text)]).toEqual([[[saveMemories, false]], ['Roses', 'Tulips']])
   expect(store.me.load().notes.map((n) => n.text)).toEqual(['First', 'Second'])
+  expect(store.me.skills.list().map((s) => s.name)).toEqual(['Draw'])
   expect(store.channels.list()).toEqual([{ id: 'c-lx3k9a2b', name: 'Team', about: 'Plans', color: '#f0503f', members: [ann, bo], lead: bo, count: 3, last: { who: '', name: 'Cy', text: 'Bye' } }])
   expect(store.readMessages({ kind: 'channel', id: 'c-lx3k9a2b' }, null).messages.map((m) => m.who)).toEqual(['player', ann, ''])
   // Asked again, for example because the browser save could not be cleared: nothing doubles.
@@ -220,7 +221,7 @@ test('an old save never replaces a newer town, and a damaged one changes nothing
   expect(store.importOld({ ...old, residents: [{ id: 'x' }] })).toBe('damaged')
   expect(store.importOld(null)).toBe('damaged')
   expect(files('agents')).toEqual([])
-  store.notes('me').add('Newer')
+  store.me.notes.add('Newer')
   expect(store.importOld(old)).toBe('skipped')
   store.town.save(town)
   expect(store.importOld(old)).toBe('skipped')
@@ -234,13 +235,13 @@ test('an agent from before Phase 4 opens as before, and thinks like the town', (
   writeFileSync(file, JSON.stringify({ ...before, mind: undefined, talk: undefined }))
   reopen()
   expect(store.problems()).toEqual([])
-  expect(store.agents.brief(id)).toEqual({ name: 'Ann', instructions: 'Help with Ann.', mind: { model: null, thinking: null }, talk: { session: null, heard: 0, since: 0, cost: 0, fill: null }, asksFirst: false })
+  expect(store.agents.brief(id)).toEqual({ name: 'Ann', instructions: 'Help with Ann.', mind: { model: null, thinking: null }, talk: { session: null, heard: 0, since: 0, cost: 0, fill: null, forgot: [], version: 2 }, asksFirst: false, saves: true })
 })
 
 test('a model, a conversation and settings are still there after a restart', () => {
   const { id } = store.agents.create(draft('Ann', 0))
   const mind = { model: { provider: 'claude', id: 'opus' }, thinking: 'high' }
-  const talk = { session: { provider: 'claude', id: 's1' }, heard: 7, since: 2, cost: 0.25, fill: { used: 900, size: 100_000 } }
+  const talk = { session: { provider: 'claude', id: 's1' }, heard: 7, since: 2, cost: 0.25, fill: { used: 900, size: 100_000 }, forgot: ['Likes tea'], version: 2 }
   const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5, budget: 2 }
   store.agents.update(id, { mind })
   store.agents.keepTalk(id, talk)

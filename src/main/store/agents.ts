@@ -1,21 +1,29 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Agent, type AgentChanges, type NewAgent, type Profile, askFirst, limits, newProfile } from '../../shared/town'
-import { type Talk, agentFields, newTalk, orElse, shape, talkState, text } from './checks'
+import { type Agent, type AgentChanges, type NewAgent, type Profile, askFirst, limits, newProfile, saveMemories } from '../../shared/town'
+import { type Talk, agentFields, newTalk, offList, orElse, shape, skillLines, talkState, text } from './checks'
 import { type Report, isMissing, readOrSetAside, stamp, syncFolder, writeJson, writeSafe } from './files'
 import { agentId, newAgentId } from './ids'
+import { MemoryShelf } from './memory'
 import { Notes } from './notes'
 import type { StorePaths } from './paths'
+import { Skills } from './skills'
 
-/** What `agent.json` holds. Instructions are in `AGENTS.md`, memories in `memory/`. */
-type AgentFile = Omit<NewAgent, 'instructions'> & Omit<Profile, 'memory' | 'switches'> & { rules: Profile['switches']; talk: Talk; created: string; updated: string }
+/**
+ * What `agent.json` holds. Instructions are in `AGENTS.md`, memories in `memory/`, skills in `skills/`. The field
+ * `skills` has lines from before Phase 6, until they are turned into real skills.
+ */
+type AgentFile = Omit<NewAgent, 'instructions'> & Omit<Profile, 'memory' | 'switches'> & {
+  skills: [string, number][]; skillsOff: string[]; rules: Profile['switches']; talk: Talk; created: string; updated: string
+}
 const { switches, ...fields } = agentFields
-/** This rule did nothing before Phase 5 and was on for everybody, so it starts again as off. */
-const renamed = (list: Profile['switches']): Profile['switches'] => list.map(([rule, on]) => (rule === 'Ask me before sending' ? [askFirst, false] : [rule, on]))
+/** One rule did nothing before Phase 5 and was on for everybody, so it starts again as off. The other only has a new name. */
+const renamed = (list: Profile['switches']): Profile['switches'] =>
+  list.map(([rule, on]) => (rule === 'Ask me before sending' ? [askFirst, false] : [rule === 'Remember our talks' ? saveMemories : rule, on]))
 const rules: typeof switches = (value, at) => renamed(switches(value, at))
-const agentFile = shape<AgentFile>({ ...fields, rules, talk: orElse(talkState, newTalk), created: text(), updated: text() })
+const agentFile = shape<AgentFile>({ ...fields, skills: skillLines, skillsOff: offList, rules, talk: orElse(talkState, newTalk), created: text(), updated: text() })
 
-interface Entry { id: string; file: AgentFile; instructions: string; memory: Notes }
+interface Entry { id: string; file: AgentFile; instructions: string; memory: MemoryShelf }
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 const trashed = /^(a_[0-9a-hjkmnp-tv-z]{10})-(\d{4})-(\d\d)-(\d\d)-\d{9}$/
 
@@ -45,13 +53,32 @@ export class Agents {
     return this.entries.has(id)
   }
 
+  ids(): string[] {
+    return [...this.entries.keys()]
+  }
+
   nameOf(id: string): string | undefined {
     return this.entries.get(id)?.file.name
   }
 
-  /** The agent's own notes: its memories. */
-  memory(id: string): Notes {
+  /** The agent's bookshelf. */
+  memory(id: string): MemoryShelf {
     return this.get(id).memory
+  }
+
+  /** The agent's own skills. */
+  skills(id: string): Skills {
+    return new Skills(join(this.folder(id), 'skills'))
+  }
+
+  /** What is turned off for this agent: its own skills, and shared ones that only it does not use. */
+  skillsOff(id: string): string[] {
+    return this.get(id).file.skillsOff
+  }
+
+  turnOff(id: string, skillsOff: string[]): void {
+    const entry = this.get(id)
+    this.write(entry, { ...entry.file, skillsOff })
   }
 
   /** The agent's folder, for opening it in the file manager. */
@@ -67,9 +94,10 @@ export class Agents {
   }
 
   /** What an answer needs to know about the agent. */
-  brief(id: string): Pick<NewAgent, 'name' | 'instructions' | 'mind'> & { talk: Talk; asksFirst: boolean } {
+  brief(id: string): Pick<NewAgent, 'name' | 'instructions' | 'mind'> & { talk: Talk; asksFirst: boolean; saves: boolean } {
     const { file, instructions } = this.get(id)
-    return structuredClone({ name: file.name, instructions, mind: file.mind, talk: file.talk, asksFirst: file.rules.some(([rule, on]) => on && rule === askFirst) })
+    const has = (wanted: string): boolean => file.rules.some(([rule, on]) => on && rule === wanted)
+    return structuredClone({ name: file.name, instructions, mind: file.mind, talk: file.talk, asksFirst: has(askFirst), saves: has(saveMemories) })
   }
 
   /** Everybody in town, with the first line of what they are for. */
@@ -97,19 +125,20 @@ export class Agents {
   }
 
   /** Writes a whole agent. The folder gets its real name last, so half an agent never shows up. */
-  build(id: string, { instructions, ...look }: NewAgent, { memory, switches, ...rest }: Omit<Profile, 'memory'> & { memory: string[] }): Agent {
+  build(id: string, { instructions, ...look }: NewAgent, { memory, skills = [], switches, ...rest }: Omit<Profile, 'memory'> & { memory: string[]; skills?: [string, number][] }): Agent {
     const [folder, temp] = [join(this.paths.agents, id), join(this.paths.agents, `${id}.tmp`)]
     const now = new Date().toISOString()
-    const file: AgentFile = { ...look, ...rest, rules: renamed(switches), talk: newTalk(), created: now, updated: now }
+    const file: AgentFile = { ...look, ...rest, skills: [], skillsOff: [], rules: renamed(switches), talk: newTalk(), created: now, updated: now }
     rmSync(temp, { recursive: true, force: true })
     for (const part of ['memory', 'skills', 'workspace']) mkdirSync(join(temp, part), { recursive: true })
     const notes = new Notes(join(temp, 'memory'), this.report)
     for (const item of memory) notes.add(item)
+    new Skills(join(temp, 'skills')).convert(skills.map(([line]) => line))
     writeSafe(join(temp, 'AGENTS.md'), `${instructions}\n`)
     writeJson(join(temp, 'agent.json'), { version: 1, id, ...file })
     renameSync(temp, folder)
     syncFolder(this.paths.agents)
-    const entry = { id, file, instructions, memory: new Notes(join(folder, 'memory'), this.report) }
+    const entry = { id, file, instructions, memory: new MemoryShelf(join(folder, 'memory'), this.report) }
     this.entries.set(id, entry)
     return this.show(entry)
   }
@@ -142,8 +171,17 @@ export class Agents {
     return this.show(entry)
   }
 
-  /** Deletes what has been in the trash since before `time`. */
+  /** Whether the agent can still come back. */
+  inTrash(id: string): boolean {
+    return readdirSync(this.paths.trash).some((name) => trashed.exec(name)?.[1] === id)
+  }
+
+  /** Deletes what has been in the trash since before `time`, and the memories and skills that were removed before it. */
   emptyTrash(time: number): void {
+    for (const { id, memory } of this.entries.values()) {
+      memory.sweep(time)
+      this.skills(id).sweep(time)
+    }
     for (const name of readdirSync(this.paths.trash)) {
       const [, , year, month, day] = trashed.exec(name) ?? []
       if (year && Date.UTC(Number(year), Number(month) - 1, Number(day) + 1) < time) rmSync(join(this.paths.trash, name), { recursive: true, force: true })
@@ -156,7 +194,7 @@ export class Agents {
       const file = readOrSetAside(join(folder, 'agent.json'), agentFile, `The agent in ${folder}`, this.report)
       // No agent.json: it was set aside earlier, and the user was told then.
       if (!file) return null
-      return { id, file, instructions: this.guide(folder), memory: new Notes(join(folder, 'memory'), this.report) }
+      return { id, file, instructions: this.guide(folder), memory: new MemoryShelf(join(folder, 'memory'), this.report) }
     } catch (error) {
       console.error('Unreadable agent', folder, error)
       this.report(`The agent in ${folder} could not be read.`)
@@ -181,6 +219,18 @@ export class Agents {
     for (let n = 2; this.nameTaken(own); n++) own = `${name.slice(0, limits.name - 4)} ${n}`
     if (free !== slot || own !== name) this.write(entry, { ...entry.file, slot: free, name: own })
     this.entries.set(entry.id, entry)
+    this.convert(entry)
+  }
+
+  /** Turns skill lines from before Phase 6 into skills, once. */
+  private convert(entry: Entry): void {
+    if (!entry.file.skills.length) return
+    try {
+      this.skills(entry.id).convert(entry.file.skills.map(([line]) => line))
+      this.write(entry, { ...entry.file, skills: [] })
+    } catch (error) {
+      console.error('Skill lines could not be turned into skills', entry.id, error)
+    }
   }
 
   private write(entry: Entry, file: AgentFile): void {
@@ -189,8 +239,8 @@ export class Agents {
   }
 
   private show({ id, file, instructions, memory }: Entry): Agent {
-    const { kind, name, color, trait, slot, mind, skills, tasks, routines } = file
-    return structuredClone({ id, kind, name, color, trait, slot, instructions, mind, profile: { switches: file.rules, memory: memory.list(), skills, tasks, routines } })
+    const { kind, name, color, trait, slot, mind, tasks, routines } = file
+    return structuredClone({ id, kind, name, color, trait, slot, instructions, mind, profile: { switches: file.rules, memory: memory.list(), tasks, routines } })
   }
 
   private get(id: string): Entry {

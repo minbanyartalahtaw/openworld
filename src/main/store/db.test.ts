@@ -8,7 +8,7 @@ test('an empty database gets every table, and migrating again changes nothing', 
   const db = new DatabaseSync(':memory:')
   migrate(db)
   const made = tables(db)
-  expect(made).toEqual(['agent_files', 'channel_members', 'channel_summaries', 'channels', 'deleted_agents', 'events', 'messages', 'migrations', 'usage'])
+  expect(made).toEqual(['agent_files', 'channel_members', 'channel_summaries', 'channels', 'deleted_agents', 'events', 'library_files', 'messages', 'migrations', 'usage'])
   migrate(db)
   expect(tables(db)).toEqual(made)
   expect(db.prepare('SELECT name FROM migrations').all().map((row) => row['name'])).toEqual(migrations.map((m) => m.name))

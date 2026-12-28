@@ -1,5 +1,5 @@
 import {
-  type AgentChanges, type Line, type MapSnapshot, type Mind, type Model, type NewAgent, type NewChannel, type Spot, type Thread, type Town,
+  type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type SkillText, type Spot, type Thread, type Town,
   agentKinds, decorNames, limits, pairOf, streetNames, times, townMind
 } from '../../shared/town'
 import { type Fill, type Settings, atOnceLimits, budgetLimits, newSettings } from '../../shared/agent-events'
@@ -100,13 +100,19 @@ export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceL
 export const apiKey = match(new RegExp(`^[\\x21-\\x7e]{8,${limits.key}}$`), 'an API key')
 
 /**
- * Where an agent's conversation is: the service's own name for it, and which messages it has heard.
- * `cost` is what the service counted for it so far, and `fill` how full it is.
+ * How conversations are made. One that was made in an older way is not continued: up to version 1, Claude
+ * wrote the email address of the user into it.
  */
-export interface Talk { session: { provider: string; id: string } | null; heard: number; since: number; cost: number; fill: Fill | null }
-export const newTalk = (): Talk => ({ session: null, heard: 0, since: 0, cost: 0, fill: null })
+export const talkVersion = 2
+/**
+ * Where an agent's conversation is: the service's own name for it, and which messages it has heard.
+ * `cost` is what the service counted for it so far, and `fill` how full it is. `forgot` are memories the
+ * user removed or changed since the agent last listened.
+ */
+export interface Talk { session: { provider: string; id: string } | null; heard: number; since: number; cost: number; fill: Fill | null; forgot: string[]; version: number }
+export const newTalk = (): Talk => ({ session: null, heard: 0, since: 0, cost: 0, fill: null, forgot: [], version: talkVersion })
 const anId = whole(0, Number.MAX_SAFE_INTEGER)
-export const talkState = shape<Talk>({ session: maybe(shape({ provider: providerId, id: line(200) })), heard: anId, since: anId, cost: orElse(amount(0, Infinity), () => 0), fill: orElse(maybe(shape<Fill>({ used: anId, size: anId })), () => null) })
+export const talkState = shape<Talk>({ session: maybe(shape({ provider: providerId, id: line(200) })), heard: anId, since: anId, cost: orElse(amount(0, Infinity), () => 0), fill: orElse(maybe(shape<Fill>({ used: anId, size: anId })), () => null), forgot: orElse(listOf(text()), () => []), version: orElse(whole(1, 1000), () => 1) })
 
 /** Locked API keys, by AI service. */
 export const keyFile = shape<{ keys: Record<string, string> }>({
@@ -116,22 +122,44 @@ export const keyFile = shape<{ keys: Record<string, string> }>({
 /** The parts of an agent that live in `agent.json`. Lengths are free here: a person may have edited the file. */
 export const agentFields = {
   kind: oneOf(agentKinds), name: line(200), color, trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind),
-  switches: taskList, skills: listOf(tuple<[string, number]>(text(), whole(0, 100))), tasks: taskList,
+  switches: taskList, tasks: taskList,
   routines: listOf(tuple<[string, string]>(text(), text()))
 }
+/** Before Phase 6 an agent's skills were lines in `agent.json`. */
+export const skillLines = orElse(listOf(tuple<[string, number]>(text(), whole(0, 100))), () => [])
+/** Skills that are turned off. */
+export const offList = orElse(listOf(text()), () => [])
 
 const typed = { kind: agentFields.kind, name: line(limits.name), color, trait: text(limits.line), instructions: filled(limits.instructions), mind }
 export const newAgent = shape<NewAgent>({ ...typed, slot })
 const shortTasks = listOf(tuple<[string, boolean]>(text(limits.message), flag), 1000)
 export const agentChanges: Check<AgentChanges> = partial<Required<AgentChanges>>({
   ...typed, switches: shortTasks, tasks: shortTasks,
-  skills: listOf(tuple<[string, number]>(text(limits.message), whole(0, 100)), 1000),
   routines: listOf(tuple<[string, string]>(text(limits.message), text(limits.message)), 1000)
 })
 
-export const shelves = shape<{ skills: string[]; tasks: [string, boolean][] }>({ skills: listOf(text(limits.message), 1000), tasks: shortTasks })
-/** The same as `shelves`, for a file a person may have edited. */
-export const shelvesFile = shape<{ skills: string[]; tasks: [string, boolean][] }>({ skills: listOf(text()), tasks: taskList })
+export const ownTasks = shape<{ tasks: [string, boolean][] }>({ tasks: shortTasks })
+/** What `me.json` holds. `skills` are lines from before Phase 6. */
+export interface OwnLists { skills: string[]; skillsOff: string[]; tasks: [string, boolean][] }
+export const mineFile = shape<OwnLists>({ skills: orElse(listOf(text()), () => []), skillsOff: offList, tasks: taskList })
+
+/** Ids of notes and skills are names of files. They only ever pick one that is there. */
+const fileId = text(255)
+export const anOwner: Check<Owner> = (value, at) => (value === 'me' ? value : anAgentId(value, at))
+export const oneNote = shape<{ id: string }>({ id: fileId })
+export const newNote = shape<{ text: string }>({ text: filled(limits.note) })
+export const changedNote = shape<{ id: string; text: string }>({ id: fileId, text: filled(limits.note) })
+export const oneMemory = shape<{ agent: string; id: string }>({ agent: anAgentId, id: fileId })
+export const newMemory = shape<{ agent: string; text: string; essential: boolean }>({ agent: anAgentId, text: filled(limits.memory), essential: flag })
+/** Memories from before Phase 6 could be as long as a note, and stay so. */
+export const changedMemory = shape<{ agent: string } & Memory>({ agent: anAgentId, id: fileId, text: filled(limits.note), essential: flag })
+export const oneSkill = shape<{ place: Owner; id: string }>({ place: anOwner, id: fileId })
+export const skillText = { name: line(limits.skillName), about: line(limits.skillAbout), text: filled(limits.skill) } satisfies Shape<SkillText>
+export const changedSkill = shape<SkillText & { place: Owner; id: string | null }>({ ...skillText, place: anOwner, id: maybe(fileId) })
+export const skillSwitch = shape<{ owner: Owner; place: Owner; id: string; on: boolean }>({ owner: anOwner, place: anOwner, id: fileId, on: flag })
+export const oneFile = shape<{ id: number }>({ id: anId })
+/** The name of a folder in the Library, or nothing for none. */
+export const folderName: Check<string> = (value, at) => (value === '' ? '' : line(limits.folder)(value, at))
 
 const channelFields = { name: line(limits.name), about: text(limits.about), color, members: unique(listOf(anAgentId, limits.members)), lead: maybe(anAgentId) }
 const leadIsMember = <T extends NewChannel>(check: Check<T>): Check<T> => (value, at = 'value') => {
@@ -158,11 +186,11 @@ export interface OldTown {
 }
 interface OldProfile { switches: [string, boolean][]; memory: string[]; skills: [string, number][]; tasks: [string, boolean][]; routines: [string, string][]; talk: Line[] }
 const talk = listOf(shape<Line>({ who: text(), name: text(), text: text() }))
-const { kind, name, trait, switches, skills, tasks, routines } = agentFields
+const { kind, name, trait, switches, tasks, routines } = agentFields
 export const oldTown = shape<OldTown & { version: 1 }>({
   version: oneOf([1]), map, time: oneOf(times),
   mine: shape({ notes: listOf(text()), skills: listOf(text()), tasks: taskList, color }),
   residents: listOf(shape({ id: text(), kind, name, color, trait, slot, instructions: text() }), limits.agents),
   channels: listOf(shape({ id: aChannelId, name, about: text(), color, members: unique(listOf(text(), limits.members)), lead: maybe(text()), talk }), limits.channels),
-  profiles: listOf(tuple<[string, OldProfile]>(text(), shape<OldProfile>({ switches, memory: listOf(text()), skills, tasks, routines, talk: (value, at) => (value === undefined ? [] : talk(value, at)) })))
+  profiles: listOf(tuple<[string, OldProfile]>(text(), shape<OldProfile>({ switches, memory: listOf(text()), skills: skillLines, tasks, routines, talk: (value, at) => (value === undefined ? [] : talk(value, at)) })))
 })

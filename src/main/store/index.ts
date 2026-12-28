@@ -1,18 +1,18 @@
 import { isDeepStrictEqual } from 'node:util'
-import type { NoteOwner } from '../../shared/ipc'
-import { type Agent, type Channel, type Line, type Message, type Thread, townMind } from '../../shared/town'
+import { type Agent, type Channel, type Line, type Message, type Owner, type Skill, type Thread, limits, townMind } from '../../shared/town'
 import { Agents } from './agents'
 import { Channels } from './channels'
 import { type OldTown, oldTown } from './checks'
 import { openDatabase, transaction } from './db'
 import { agentIdFrom } from './ids'
 import { Keys, type Lock } from './keys'
+import { Library, shared } from './library'
 import { Me } from './me'
 import { type Extra, Messages } from './messages'
-import type { Notes } from './notes'
 import { storePaths } from './paths'
 import { Records, type Used } from './records'
 import { SettingsStore } from './settings'
+import type { Skills } from './skills'
 import { TownStore } from './town'
 import { Works } from './works'
 
@@ -42,8 +42,18 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const keys = new Keys(paths, lock, report)
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)
+  me.skills.sweep(now - keepFor)
+  const library = new Library(db, paths, () => agents.ids(), (id) => agents.inTrash(id))
 
-  const notesOf = (owner: NoteOwner): Notes => (owner === 'me' ? me.notes : agents.memory(owner))
+  const skillsOf = (place: Owner): Skills => (place === 'me' ? me.skills : agents.skills(place))
+  /** The off list of an agent names its own skills and shared ones. The one of `me` has only shared ones. */
+  const offName = (owner: Owner, place: Owner, id: string): string => (owner === 'me' ? id : `${place === 'me' ? 'me' : 'own'}/${id}`)
+  const offOf = (owner: Owner): string[] => (owner === 'me' ? me.skillsOff : agents.skillsOff(owner))
+  const turn = (owner: Owner, name: string, on: boolean): void => {
+    const off = [...offOf(owner).filter((one) => one !== name), ...(on ? [] : [name])]
+    if (owner === 'me') me.turnOff(off)
+    else agents.turnOff(owner, off)
+  }
   const checkThread = ({ kind, id }: Thread): void => {
     const there = kind === 'pair' ? id.split('.').some((one) => agents.has(one)) : kind === 'agent' ? agents.has(id) : channels.has(id)
     if (!there) throw new Error('No such chat')
@@ -72,7 +82,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     }
     for (const note of me.notes.list()) me.notes.remove(note.id)
     for (const text of old.mine.notes) me.notes.add(text)
-    me.save(old.mine)
+    me.takeOver(old.mine.skills, old.mine.tasks)
     transaction(db, () => {
       const add = (thread: Thread, talk: Line[]): void => {
         messages.clear(thread)
@@ -95,13 +105,14 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     agents = new Agents(paths, report)
     const files = new Map(old.profiles)
     const said = (thread: Thread): number => messages.count(thread)
+    const cameOver = (skills: Skills, lines: string[]): boolean => lines.every((line) => !line.trim() || skills.find(line.trim().replace(/\s+/g, ' ').slice(0, limits.skillName)) !== undefined)
     return (
       isDeepStrictEqual(me.load().notes.map((n) => n.text), old.mine.notes) &&
-      isDeepStrictEqual([me.load().skills, me.load().tasks], [old.mine.skills, old.mine.tasks]) &&
+      isDeepStrictEqual(me.load().tasks, old.mine.tasks) && cameOver(me.skills, old.mine.skills) &&
       old.residents.every(({ id, ...agent }) => {
         const { profile, id: own, ...found } = agents.list().find((a) => a.id === agentIdFrom(id)) ?? ({} as Agent)
         const file = files.get(id)
-        return isDeepStrictEqual(found, { ...agent, mind: townMind(), instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
+        return isDeepStrictEqual(found, { ...agent, mind: townMind(), instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && cameOver(agents.skills(own), file?.skills.map(([line]) => line) ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
       }) &&
       old.channels.every((c) => channels.has(c.id) && said({ kind: 'channel', id: c.id }) === c.talk.length)
     )
@@ -116,11 +127,45 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     works,
     settings,
     keys,
+    library,
+    /** The folder that all agents use together. */
+    shared: paths.shared,
 
     /** What could not be read, once. */
     problems: (): string[] => problems.splice(0),
 
-    notes: notesOf,
+    skills: skillsOf,
+
+    /** The shared skills for `me`. For an agent its own first, and then the shared ones that are on. Never more than 20 are on. */
+    listSkills(owner: Owner): Skill[] {
+      const off = new Set(offOf(owner))
+      const places: Owner[] = owner === 'me' ? ['me'] : [owner, 'me']
+      const all = places.flatMap((place) => skillsOf(place).list().filter(({ id }) => owner === 'me' || place !== 'me' || !me.skillsOff.includes(id)).map((one) => ({ ...one, place })))
+      let on = 0
+      return all.map(({ place, id, name, about }) => ({ place, id, name, about, on: !off.has(offName(owner, place, id)) && (owner === 'me' || on++ < limits.skillsOn) }))
+    },
+
+    /** False when the agent has as many skills on as it may have. */
+    toggleSkill(owner: Owner, place: Owner, id: string, on: boolean): boolean {
+      if ((owner === 'me' && place !== 'me') || (owner !== 'me' && place !== 'me' && place !== owner) || !skillsOf(place).has(id)) throw new Error('No such skill')
+      if (on && owner !== 'me' && this.listSkills(owner).filter((one) => one.on).length >= limits.skillsOn) return false
+      turn(owner, offName(owner, place, id), on)
+      return true
+    },
+
+    /** Copies a skill folder in. It stays off until you turn it on. */
+    copySkill(place: Owner, source: string): string {
+      const id = skillsOf(place).copy(source)
+      turn(place, offName(place, place, id), false)
+      return id
+    },
+
+    /** You removed or changed a memory: a running conversation may still hold the old text, so the agent is told with the next message. */
+    unlearn(agent: string, text: string, back = false): void {
+      const { talk } = agents.brief(agent)
+      const [short, rest] = [text.slice(0, 300), talk.forgot]
+      if (talk.session) agents.keepTalk(agent, { ...talk, forgot: back ? rest.filter((one) => one !== short) : [...rest.filter((one) => one !== short), short].slice(-20) })
+    },
 
     deleteAgents(ids: string[], time = Date.now()): Channel[] {
       for (const id of ids) {
@@ -137,7 +182,10 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     restoreAgents(wanted: { id: string; slot: number }[]): { agents: Agent[]; channels: Channel[] } {
       const back = wanted.flatMap(({ id, slot }) => {
         const agent = agents.recover(id, slot)
-        if (agent) transaction(db, () => channels.returnAgent(id))
+        if (agent) {
+          transaction(db, () => channels.returnAgent(id))
+          library.scan(id)
+        }
         return agent ?? []
       })
       return { agents: back, channels: channels.list() }
@@ -187,7 +235,11 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
       return 'done'
     },
 
-    close: (): void => db.close()
+    close: (): void => {
+      library.close()
+      db.close()
+    }
   }
 }
+export { shared }
 export type Store = ReturnType<typeof openStore>

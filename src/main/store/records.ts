@@ -8,9 +8,12 @@ export interface Used {
 }
 /** Something agents did together. Never what was said. `reply` tells an answer from a question. */
 export interface Happened {
-  agent: string; kind: 'message_sent' | 'message_received' | 'chain_stopped'
-  other?: string | null; chain: string; channel?: string | null; reply?: boolean; why?: string
+  agent: string; kind: 'message_sent' | 'message_received' | 'chain_stopped' | 'memory_saved' | 'memory_forgotten' | 'skill_used' | 'skill_saved'
+  other?: string | null; chain?: string | null; channel?: string | null; reply?: boolean; why?: string
 }
+
+/** What an event is called in an agent's activity list. A message is named by which way it went. */
+const shown: Partial<Record<string, Activity['kind']>> = { chain_stopped: 'stopped', memory_saved: 'remembered', memory_forgotten: 'forgot', skill_used: 'used_skill', skill_saved: 'saved_skill' }
 
 const sums = 'count(*) AS answers, coalesce(sum(tokens_in + tokens_out), 0) AS tokens, coalesce(sum(cost_usd), 0) AS usd'
 const toSum = (row: Record<string, unknown> | undefined): Sum => ({ answers: row!['answers'] as number, tokens: row!['tokens'] as number, usd: row!['usd'] as number })
@@ -35,7 +38,7 @@ export class Records {
     }
   }
 
-  add({ agent, kind, other = null, chain, channel = null, reply = false, why = '' }: Happened): void {
+  add({ agent, kind, other = null, chain = null, channel = null, reply = false, why = '' }: Happened): void {
     this.db.prepare('INSERT INTO events (agent_id, kind, data_json, created_at, other_agent_id, chain_id, channel_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .run(agent, kind, JSON.stringify({ ...(reply && { reply }), ...(why && { why }) }), Date.now(), other, chain, channel)
   }
@@ -43,11 +46,11 @@ export class Records {
   /** The newest events of an agent, newest first. */
   activity(agent: string, most = 20): Activity[] {
     const rows = this.db.prepare(`SELECT e.id, kind, data_json, e.created_at, other_agent_id, name FROM events e LEFT JOIN channels c ON c.id = channel_id
-      WHERE agent_id = ? AND kind IN ('message_sent', 'message_received', 'chain_stopped') ORDER BY e.id DESC LIMIT ?`).all(agent, most)
+      WHERE agent_id = ? AND kind IN ('message_sent', 'message_received', ${Object.keys(shown).map((kind) => `'${kind}'`).join(', ')}) ORDER BY e.id DESC LIMIT ?`).all(agent, most)
     return rows.map((row) => {
       const { reply, why } = JSON.parse(row['data_json'] as string) as { reply?: boolean; why?: string }
       const other = row['other_agent_id'] as string | null
-      const kind = row['kind'] === 'chain_stopped' ? 'stopped' : row['kind'] === 'message_sent' ? (reply ? 'answered' : 'asked') : reply ? 'got_reply' : 'was_asked'
+      const kind = shown[row['kind'] as string] ?? (row['kind'] === 'message_sent' ? (reply ? 'answered' : 'asked') : reply ? 'got_reply' : 'was_asked')
       return { id: row['id'] as number, at: row['created_at'] as number, kind, other: other ? { id: other, name: this.nameOf(other) ?? 'an agent who left' } : null, channel: row['name'] as string | null, why: why ?? '' }
     })
   }
