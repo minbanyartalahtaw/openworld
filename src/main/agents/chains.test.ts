@@ -38,7 +38,7 @@ const start = (plays: Record<string, Play>, { atOnce = 3, budget = 1, usd = 0 } 
   })
   events = []
   store.settings.save({ ...newSettings(), model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce, budget })
-  runner = new Runner(store, new Providers([fake], store.keys), (event, payload) => { events.push({ event, payload } as (typeof events)[number]) }, 'Open World')
+  runner = new Runner(store, new Providers([fake], store.keys, store.links), (event, payload) => { events.push({ event, payload } as (typeof events)[number]) }, 'Open World')
 }
 const whose = (turn: Turn) => /^You are (\w+)/.exec(turn.system)?.[1] ?? 'summary'
 const turnsOf = (name: string) => fake.turns.filter((turn) => whose(turn) === name)
@@ -47,6 +47,7 @@ const of = <E extends IpcEvent>(name: E) => events.flatMap((one) => (one.event =
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'openworld-chain-'))
   store = openStore(root)
+  store.links.set('fake', 'account')
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -209,7 +210,7 @@ test('a single answer that reaches the limit keeps its text', async () => {
     yield { type: 'text', text: 'Half' }
     throw new ProviderTrouble('budget', 'x')
   })
-  runner = new Runner(store, new Providers([fake], store.keys), () => {}, 'Open World')
+  runner = new Runner(store, new Providers([fake], store.keys, store.links), () => {}, 'Open World')
   const a = agent('Ann')
   runner.send(a, 'Go')
   await quiet()
@@ -349,7 +350,7 @@ test('how full a conversation is gets saved, and only the chat with you is one',
     yield { type: 'cost', usd: 0.02, total: turn.spent + 0.02, read: 1, cached: 0, written: 1 }
     yield { type: 'fill', fill: { used: 38_000, size: 100_000 } }
   })
-  runner = new Runner(store, new Providers([fake], store.keys), () => {}, 'Open World')
+  runner = new Runner(store, new Providers([fake], store.keys, store.links), () => {}, 'Open World')
   const a = agent('Ann')
   runner.send(a, 'Go')
   await quiet()

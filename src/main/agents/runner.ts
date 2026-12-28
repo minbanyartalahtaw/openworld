@@ -489,6 +489,7 @@ export class Runner {
       const provider = providers.get(model.provider)
       if (!provider) throw new ProviderTrouble('model', 'The AI provider of this agent is not in this version of the app. Choose another model in its settings.')
       run.used = { provider: provider.id, model: model.id }
+      const { key } = await providers.access(provider.id)
       const folder = store.agents.workspace(agent)
       const asked = await this.prompt(run, provider, folder)
       Object.assign(job, { goOn: false, replies: [], missing: [] })
@@ -501,7 +502,7 @@ export class Runner {
       })
       const steps = provider.run({
         folder, prompt: asked.text, model: model.id, session: asked.session, spent: asked.spent, keep: isChat(job), files: true,
-        budget: Math.max(0.01, chain.budget - chain.spent), steps: maxSteps, key: await providers.key(provider.id), signal,
+        budget: Math.max(0.01, chain.budget - chain.spent), steps: maxSteps, key, signal,
         system: systemPrompt({
           name, instructions, app: this.app, model: await providers.nameOf(model), others, inChannel: chain.root.kind === 'channel', saves, forOther: job.parent !== null, shared: store.shared,
           memories: store.agents.memory(agent).essential(), skills: store.listSkills(agent).filter((one) => one.on),

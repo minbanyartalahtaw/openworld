@@ -68,7 +68,7 @@ const api: OpenWorldApi = {
   activity: { list: send('activity:list') },
   usage: { load: ask('usage:load') },
   settings: { load: ask('settings:load'), save: send('settings:save') },
-  providers: { list: ask('providers:list'), key: send('providers:key') },
+  providers: { list: ask('providers:list'), connect: send('providers:connect'), disconnect: send('providers:disconnect'), removeKey: send('providers:removeKey') },
   on: (event, listener) => {
     if (!events.includes(event)) throw new Error(`Unknown event: ${event}`)
     // The page never gets Electron's own event object.

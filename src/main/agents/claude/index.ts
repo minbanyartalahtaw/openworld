@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import type { Choice } from '../../../shared/agent-events'
+import type { Choice, WayInfo } from '../../../shared/agent-events'
 import type { Act, AgentProvider, ProviderState, Step, Tool, Turn } from '../provider'
 import { ProviderTrouble } from '../provider'
 import { troubleOf } from './trouble'
@@ -221,6 +221,21 @@ export class ClaudeProvider implements AgentProvider {
   readonly id = 'claude'
   readonly name = 'Claude'
   readonly small = 'haiku'
+  readonly ways: readonly WayInfo[] = [
+    { id: 'account', name: 'Claude Code', about: 'Uses the account you are signed in to with Claude Code on this computer. Answers count toward your Claude plan.' },
+    { id: 'key', name: 'Claude API', about: 'Uses an API key that you make at platform.claude.com. You pay Anthropic for what your agents use.' }
+  ]
+
+  async accepts(key: string): Promise<boolean | null> {
+    try {
+      const { status } = await fetch(`${(process.env['ANTHROPIC_BASE_URL'] ?? 'https://api.anthropic.com').replace(/\/+$/, '')}/v1/models?limit=1`, {
+        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(10_000)
+      })
+      return status === 401 ? false : status < 400 ? true : null
+    } catch {
+      return null
+    }
+  }
 
   async look(key: string | null): Promise<ProviderState> {
     const { query } = await sdk()
@@ -237,7 +252,7 @@ export class ClaudeProvider implements AgentProvider {
       const ready = Boolean(key ?? account.subscriptionType ?? account.apiKeySource ?? other) || (account.tokenSource ?? 'none') !== 'none'
       return {
         ready,
-        account: !ready ? 'Not signed in. Paste an API key below, or sign in to Claude Code on this computer.'
+        account: !ready ? 'Claude Code is not signed in on this computer. Open a terminal, type claude, and sign in. Then try again here. You can also use the Claude API.'
           : key ? 'Uses your API key.'
             : account.subscriptionType ? `Uses the Claude sign-in on this computer (${account.subscriptionType}).` : 'Uses the Claude access that is set up on this computer.',
         // “Default” is Claude's own choice. The town has its own.

@@ -80,6 +80,9 @@ export interface ProviderInfo extends Choice {
   account: string
   /** Whether an API key was given: kept encrypted on disk, or only until the app closes. */
   key: 'none' | 'saved' | 'session'
+  /** What the user connected. Null means nothing may be used. */
+  way: Way | null
+  ways: readonly WayInfo[]
   models: ModelChoice[]
 }
 

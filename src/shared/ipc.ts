@@ -1,4 +1,4 @@
-import type { Activity, AgentEvent, ChainView, Fill, Live, ProviderInfo, Settings, UsageReport, Walk } from './agent-events'
+import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
@@ -112,8 +112,10 @@ export interface IpcContract {
   'settings:save': { req: Settings; res: void }
 
   'providers:list': { req: void; res: ProviderInfo[] }
-  /** Keeps an API key, or forgets it. A key only ever goes in; nothing sends it back. */
-  'providers:key': { req: { provider: string; key: string | null }; res: void }
+  /** Connects a provider because the user asked for it. A key only ever goes in; nothing sends it back. */
+  'providers:connect': { req: { provider: string; way: Way; key: string | null }; res: Joined }
+  'providers:disconnect': { req: { provider: string }; res: void }
+  'providers:removeKey': { req: { provider: string }; res: void }
 }
 
 export type IpcChannel = keyof IpcContract
@@ -206,7 +208,7 @@ export interface OpenWorldApi {
   activity: { list: Call<'activity:list'> }
   usage: { load: Call<'usage:load'> }
   settings: { load: Call<'settings:load'>; save: Call<'settings:save'> }
-  providers: { list: Call<'providers:list'>; key: Call<'providers:key'> }
+  providers: { list: Call<'providers:list'>; connect: Call<'providers:connect'>; disconnect: Call<'providers:disconnect'>; removeKey: Call<'providers:removeKey'> }
   /** Listens to main. Returns a function that stops listening. */
   on: <E extends IpcEvent>(event: E, listener: (payload: IpcEvents[E]) => void) => () => void
 }

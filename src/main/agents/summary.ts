@@ -24,6 +24,8 @@ export class Summaries {
     const older = said.slice(0, -newest)
     const upTo = older.at(-1)?.id
     if (!upTo) return false
+    const access = await this.providers.access(provider.id).catch(() => null)
+    if (!access || this.busy.has(channel)) return false
     const stop = new AbortController()
     this.busy.set(channel, stop)
     const from = Date.now()
@@ -32,7 +34,7 @@ export class Summaries {
       const steps = provider.run({
         folder, system: summarySystem(longest), prompt: summaryPrompt(before?.text ?? '', talk(older, (who) => store.agents.nameOf(who) ?? 'an agent', 40_000)),
         model: provider.small, thinking: null, session: null, keep: false, spent: 0, files: false, tools: [], budget: 0.1, steps: 1,
-        key: await this.providers.key(provider.id), signal: stop.signal,
+        key: access.key, signal: stop.signal,
         check: () => ({ go: 'no', why: 'Only write the summary.' }), ask: () => Promise.resolve(false), started: () => {}, done: () => {}
       })
       for await (const step of steps) {

@@ -1,4 +1,5 @@
 import { type Channel as ChannelData } from '../../../shared/town'
+import { linked } from '../state/mind'
 import { type Resident, type Undo, channels, residents, save, saver } from '../state/town'
 import { type Game, type Pick, statusText } from '../world/game'
 import { seatAll } from '../world/homes'
@@ -33,7 +34,12 @@ export const makeShell = (game: Game) => {
 
   const tally = () => {
     find('#total').textContent = `${residents.length + 1} ${residents.length ? 'houses' : 'house'}`
-    find('#welcome').hidden = residents.length > 0
+    const off = linked() === 'no'
+    const welcome = find('#welcome')
+    welcome.hidden = residents.length > 0 && !off
+    const [title, text, act] = !off ? ['Welcome to your town', 'Create your first agent. It moves into its own house, and you can talk with it.', button('Create New Agent', 'main', 'data-shape=""', 'group')]
+      : [residents.length ? 'No AI is connected' : 'Welcome to your town', residents.length ? 'Your agents cannot answer yet. You choose which AI they may use.' : 'First connect an AI, so your agents can answer. You choose which one.', button('Connect an AI', 'main', 'data-open="connect"')]
+    welcome.innerHTML = `<h2>${title}</h2><p>${text}</p>${act}`
     find('#kinds').textContent = `${residents.length} of ${room} agents, ${channels.length} ${channels.length === 1 ? 'channel' : 'channels'}`
   }
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'chat' : p.id === 'library' ? 'library' : 'house'))

@@ -12,6 +12,9 @@ export const saveSettings = async (next: Settings) => {
   brains.settings = next
 }
 
+/** Whether agents can use an AI right now. `loading` until main has answered. */
+export const linked = (): 'loading' | 'yes' | 'no' => (!brains.providers.length ? 'loading' : brains.providers.some((p) => p.ready) ? 'yes' : 'no')
+
 export const choiceOf = (model: Model): ModelChoice | undefined => brains.providers.find((p) => p.id === model.provider)?.models.find((m) => m.id === model.id)
 export const nameOfModel = (model: Model) => choiceOf(model)?.name ?? model.id
 /** The thinking levels a model has. A model we know nothing about keeps the level that was set. */

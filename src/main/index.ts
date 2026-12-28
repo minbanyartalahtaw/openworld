@@ -39,7 +39,7 @@ async function start(): Promise<void> {
   else console.log('Data folder:', dataRoot())
   applySecurity()
   const store = openStore(dataRoot(), Date.now(), keyLock)
-  const providers = new Providers(await services(), store.keys)
+  const providers = new Providers(await services(), store.keys, store.links)
   const runner = new Runner(store, providers, announce, app.getName())
   app.on('will-quit', () => {
     runner.close()

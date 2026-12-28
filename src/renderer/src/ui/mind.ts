@@ -1,6 +1,6 @@
 import type { Sum } from '../../../shared/agent-events'
 import type { Mind, Model } from '../../../shared/town'
-import { brains, choiceOf, describe, effective, keyOf, levelsOf, modelOf, nameOfLevel, nameOfModel, pickedModel, withModel } from '../state/mind'
+import { brains, choiceOf, describe, effective, keyOf, levelsOf, linked, modelOf, nameOfLevel, nameOfModel, pickedModel, withModel } from '../state/mind'
 import { readUsage, sumParts } from '../state/records'
 import { type Resident, residents, save, saver } from '../state/town'
 import { button, face, safe } from './html'
@@ -24,15 +24,17 @@ export const lists = (model: Model | null, thinking: string | null, real: Model,
     + (about || uses ? `<p>${uses ? `Uses ${safe(uses)}.` : `${safe(nameOfModel(real))}:`} ${about ? `${safe(about)}.` : ''}</p>` : '')
 }
 
-const mindLists = (mind: Mind) => lists(mind.model, mind.thinking, effective(mind).model, describe(mind))
+const mindLists = (mind: Mind) => linked() === 'no' ? '<p>No AI is connected. Connect one in Settings, under AI Provider. Then you can choose a model here.</p>' : lists(mind.model, mind.thinking, effective(mind).model, describe(mind))
 /** The model and thinking level of one agent, inside its settings or while it is being made. */
 export const mindFields = (mind: Mind) => `<div class="mind" data-of="agent">${mindLists(mind)}</div>`
 
-const brainLabel = (name: string) => `Model: ${name}. Change model and thinking`
+const brainLabel = (name: string) => (linked() === 'no' ? 'No AI is connected. Connect one' : `Model: ${name}. Change model and thinking`)
+const brainName = (mind: Mind) => (linked() === 'no' ? 'Connect an AI' : nameOfModel(effective(mind).model))
 const brainBody = (mind: Mind) => {
   const { model, thinking } = effective(mind)
-  const offers = brains.providers.filter((p) => p.models.length)
-  if (!offers.length) return brains.providers.length ? `<p>No AI provider is connected.</p><div class="ask">${button('Settings', 'info', 'data-settings="ai"')}</div>` : '<p>Looking for AI providers…</p>'
+  if (linked() === 'loading') return '<p>Looking for AI providers…</p>'
+  if (linked() === 'no') return `<p>No AI is connected. Connect one first, and then you can choose a model.</p><div class="ask">${button('Connect an AI', 'go', 'data-settings="ai"')}</div>`
+  const offers = brains.providers.filter((p) => p.ready && p.models.length)
   const now = keyOf(model)
   const models = offers.map((p) => `<h3>${offers.length > 1 ? safe(p.name) : 'Model'}</h3><div class="brains" role="group" aria-label="${safe(p.name)}">${p.models.map((m) => {
     const key = keyOf({ provider: p.id, id: m.id })
@@ -48,7 +50,7 @@ const brainBody = (mind: Mind) => {
 }
 /** The button in an agent's chat that picks its model and how much it thinks. */
 export const brainButton = ({ mind }: Resident) => {
-  const name = safe(nameOfModel(effective(mind).model))
+  const name = safe(brainName(mind))
   return `<button class="brain" popovertarget="brain" aria-label="${brainLabel(name)}"><span>${name}</span></button>`
 }
 export const brainBox = ({ id, mind }: Resident) => `<div id="brain" popover data-id="${id}" role="dialog" aria-label="Model and thinking">${brainBody(mind)}</div>`
@@ -57,7 +59,7 @@ export const costNote = 'Tokens are the pieces of text the AI reads and writes. 
 export const sums = (sum: Sum | undefined) => (sum?.answers ? `<dl class="sums">${sumParts(sum).map(([value, name]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : '<p>Nothing yet.</p>')
 
 /** What agents think with, in their settings and while they are made. */
-export const makeMind = ({ panel, open, attempt, tell }: Shell) => {
+export const makeMind = ({ panel, state, open, attempt, tell }: Shell) => {
   const brain = () => {
     const box = panel.querySelector<HTMLElement>('#brain')
     const agent = residents.find((r) => r.id === box?.dataset.id)
@@ -71,7 +73,7 @@ export const makeMind = ({ panel, open, attempt, tell }: Shell) => {
     box.innerHTML = brainBody(agent.mind)
     if (at) (box.querySelector<HTMLElement>(at.id ? `#${at.id}` : '[data-brain][aria-pressed=true]') ?? box.querySelector<HTMLElement>('button'))?.focus()
     const opener = panel.querySelector<HTMLElement>('.brain')!
-    const name = nameOfModel(effective(agent.mind).model)
+    const name = brainName(agent.mind)
     opener.ariaLabel = brainLabel(name)
     opener.firstElementChild!.textContent = name
   }
@@ -101,10 +103,10 @@ export const makeMind = ({ panel, open, attempt, tell }: Shell) => {
   const redraw = () => {
     drawBrain()
     const own = panel.querySelector('[data-of=agent]')
-    if (!own) return
+    if (!own || !state.born) return
     const [model, thinking] = [...own.querySelectorAll('select')]
-    const at = [model, thinking].find((field) => field === document.activeElement)?.dataset.mind
-    own.innerHTML = mindLists({ model: modelOf(model.value), thinking: thinking.value || null })
+    const at = [model, thinking].find((field) => field && field === document.activeElement)?.dataset.mind
+    own.innerHTML = mindLists(state.born.mind)
     if (at) own.querySelector<HTMLElement>(`[data-mind=${at}]`)!.focus()
   }
   /** What one agent used so far. */

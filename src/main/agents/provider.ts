@@ -1,4 +1,4 @@
-import type { FileDoing, Fill, ModelChoice, Trouble } from '../../shared/agent-events'
+import type { FileDoing, Fill, ModelChoice, Trouble, WayInfo } from '../../shared/agent-events'
 
 /**
  * The line between the town and the AI services. Claude, Codex, Hermes, Pi or a local model each get
@@ -80,6 +80,10 @@ export interface AgentProvider {
   readonly name: string
   /** Its cheapest model, for small jobs such as summing up a channel. */
   readonly small: string
+  /** The ways the user can connect it. */
+  readonly ways: readonly WayInfo[]
+  /** Asks the service about a key, for free. Null when it could not be asked. */
+  accepts(key: string): Promise<boolean | null>
   /** How you are signed in and what there is to choose. Must not cost anything. */
   look(key: string | null): Promise<ProviderState>
   /** Runs one turn. Ends when the answer is complete, throws when it is not, and stops on `turn.signal`. */

@@ -24,11 +24,12 @@ const start = (play: (turn: Turn, n: number) => AsyncIterable<Step>) => {
   fake = new FakeProvider(play)
   events = []
   store.settings.save({ ...newSettings(), model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3, budget: 1 })
-  runner = new Runner(store, new Providers([fake], store.keys), emit, 'Open World')
+  runner = new Runner(store, new Providers([fake], store.keys, store.links), emit, 'Open World')
 }
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'openworld-run-'))
   store = openStore(root)
+  store.links.set('fake', 'account')
 })
 afterEach(() => {
   store.close()
@@ -318,7 +319,8 @@ test('each agent can have its own service, model and thinking level', async () =
   start(echo)
   const other = new FakeProvider(echo, 'other')
   other.state = { ready: true, account: '', models: [{ id: 'big', name: 'Big', about: '', thinking: [] }] }
-  runner = new Runner(store, new Providers([fake, other], store.keys), () => {}, 'Open World')
+  store.links.set('other', 'account')
+  runner = new Runner(store, new Providers([fake, other], store.keys, store.links), () => {}, 'Open World')
   const [a, b, c] = [agent(), agent(), agent()]
   store.agents.update(b, { mind: { model: { provider: 'other', id: 'big' }, thinking: 'max' } })
   store.agents.update(c, { mind: { model: { provider: 'gone', id: 'x' }, thinking: null } })
@@ -327,4 +329,17 @@ test('each agent can have its own service, model and thinking level', async () =
   expect(fake.turns.map((t) => t.model)).toEqual(['small'])
   expect(other.turns.map((t) => [t.model, t.thinking])).toEqual([['big', null]])
   expect(runner.live().agents.map(([id, l]) => [id, l.error?.trouble])).toEqual([[c, 'model']])
+})
+
+test('without a connection nothing is sent, and trying again works after connecting', async () => {
+  start(echo)
+  store.links.set('fake', null)
+  const id = agent()
+  runner.send(id, 'Hello')
+  await vi.waitFor(() => expect(runner.live().agents[0]?.[1].error?.trouble).toBe('signin'))
+  expect(fake.turns).toEqual([])
+  store.links.set('fake', 'account')
+  runner.retry(id)
+  await vi.waitFor(() => expect(chat(id)).toHaveLength(2))
+  expect(fake.turns[0].prompt).toBe('Hello')
 })

@@ -17,6 +17,7 @@ import { makeLibrary } from './library'
 import { makeMind } from './mind'
 import { startPlanner } from './planner'
 import { type Section, makeSettings } from './settings'
+import { brains } from '../state/mind'
 import { makeShelf } from './shelf'
 import { makeShell } from './shell'
 
@@ -29,7 +30,7 @@ const glows: Partial<Record<Doing, string>> = { recall: 'memory', remember: 'mem
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
     <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
-    <div class="plate" id="welcome" hidden><h2>Welcome to your town</h2><p>Create your first agent. It moves into its own house, and you can talk with it.</p>${button('Create New Agent', 'main', 'data-shape=""', 'group')}</div>
+    <div class="plate" id="welcome" hidden></div>
     <div class="dock">${[[['agents', 'group', 'Agents'], ['channels', 'chat', 'Channels'], ['library', 'book', 'Library'], ['layout', 'layout', 'Layout']], [['me', 'player', 'Find me'], ['whole', 'tree', 'Whole town']]].map((set) => `<div class="tiles">${set.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
     <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
@@ -104,6 +105,7 @@ export const startUi = (game: Game) => {
     }
     if (what === 'buildings') return house.buildings()
     if (what === 'choices') return settings.show()
+    if (what === 'connect') return settings.welcome()
     if (what === 'agents') return agents.list()
     if (what === 'channels') return team.list()
     if (what === 'library') return library.list()
@@ -195,7 +197,7 @@ export const startUi = (game: Game) => {
     const exits = /^(agent|channel) /.test(state.showing) ? ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'] : state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
     if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset)) return
-    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories, settings: section, choice, brain } = hit.dataset
+    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, settings: section, choice, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
     if ((born && (paint ?? hat)) ?? (draft && (paint ?? member ?? lead))) touch()
@@ -212,7 +214,10 @@ export const startUi = (game: Game) => {
       const extra = panel.querySelector<HTMLElement>('#extra')!
       extra.hidden = !extra.hidden
       hit.setAttribute('aria-expanded', String(!extra.hidden))
-    } else if (unkey) settings.setKey(unkey, null)
+    } else if (join) settings.connect(join, 'account')
+    else if (part) settings.disconnect(part)
+    else if (unkey) settings.removeKey(unkey)
+    else if (hit.dataset.rekey) settings.connect(hit.dataset.rekey, 'key')
     else if (section) settings.show(section as Section)
     else if (choice) settings.pick(choice, hit.value)
     else if (brain) mind.pick(brain)
@@ -331,7 +336,7 @@ export const startUi = (game: Game) => {
     if (form.dataset.form === 'chat') return chat.post(form)
     if (shelf.submit(form)) return
     const input = form.querySelector('input')!
-    if (form.dataset.form === 'key') return input.value.trim() ? settings.setKey(form.dataset.provider!, input.value.trim()) : input.focus()
+    if (form.dataset.form === 'key') return input.value.trim() ? settings.connect(form.dataset.provider!, 'key', input.value.trim()) : input.focus()
     const text = input.value.trim()
     if (form.dataset.form === 'task') return house.addTask(text)
     if (form.dataset.form === 'folder') return library.label(Number(form.dataset.id), text)
@@ -400,6 +405,8 @@ export const startUi = (game: Game) => {
     },
     files: library.heard
   }
-  void settings.refresh()
+  void settings.refresh().then(() => {
+    if (brains.providers.length && brains.providers.every((p) => !p.way) && !state.showing && !game.designing) settings.welcome()
+  })
   return { ...shell, ears }
 }

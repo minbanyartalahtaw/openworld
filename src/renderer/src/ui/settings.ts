@@ -1,7 +1,7 @@
-import { type ProviderInfo, type Settings, type UsageReport, atOnceLimits, budgetLimits, pictures, textNames } from '../../../shared/agent-events'
+import { type ProviderInfo, type Settings, type UsageReport, type Way, type WayInfo, atOnceLimits, budgetLimits, pictures, textNames } from '../../../shared/agent-events'
 import type { AppInfo } from '../../../shared/ipc'
 import { limits, times } from '../../../shared/town'
-import { brains, loadProviders, modelOf, saveSettings, townWith } from '../state/mind'
+import { brains, linked, loadProviders, modelOf, saveSettings, townWith } from '../state/mind'
 import { readUsage } from '../state/records'
 import { api } from '../state/store'
 import { button, find, pic, safe } from './html'
@@ -17,25 +17,39 @@ const names: Record<Settings['opens' | 'text' | 'picture'], string> = {
   auto: 'Automatic', low: 'Low', high: 'High'
 }
 
-export const makeSettings = ({ panel, state, open, tell, attempt, touch, scroller }: Shell, mind: ReturnType<typeof makeMind>) => {
+const privacyNote = 'Only one is used at a time. What you write to an agent, and the files it reads for you, go to the one you connect. Everything else stays on this computer.'
+
+export const makeSettings = ({ panel, state, open, tell, attempt, touch, scroller, tally }: Shell, mind: ReturnType<typeof makeMind>) => {
   let section: Section = 'ai'
   let report: UsageReport | null = null
   let info: AppInfo | null = null
 
-  const keyBox = (p: ProviderInfo) => p.key === 'none'
-    ? `<form class="send" data-form="key" data-provider="${p.id}"><input class="field" type="password" autocomplete="off" spellcheck="false" maxlength="${limits.key}" aria-label="API key for ${safe(p.name)}" placeholder="API key, if you want to use one">${button('Save key', 'go')}</form>`
-    : `<p>${p.key === 'saved' ? 'Your API key is saved and locked by this computer.' : 'This computer has no safe place for keys, so your API key is only kept until you close the app.'}</p><div class="ask">${button('Remove the key', 'stop', `data-unkey="${p.id}"`)}</div>`
-  const services = () => brains.providers.map((p) => `<h3>${safe(p.name)} <b class="chip ${p.ready ? 'ready' : 'make'}">${p.ready ? 'Ready' : 'Not signed in'}</b></h3><p>${safe(p.account)}</p>${keyBox(p)}`).join('') || '<p>Looking for AI providers…</p>'
+  let joining = ''
+  let trouble = { at: '', text: '' }
+
+  const wayBox = (p: ProviderInfo, { id, name, about }: WayInfo) => {
+    const at = `${p.id} ${id}`
+    const [on, busy, kept] = [p.way === id, joining === at, id === 'key' && p.key !== 'none']
+    const [tone, chip] = busy ? ['make', 'Connecting…'] : !on ? ['later', 'Not connected'] : p.ready ? ['ready', 'Connected'] : ['bad', 'Not working']
+    const keeps = !kept ? '' : p.key === 'saved' ? 'Your API key is saved and locked by this computer.' : 'This computer has no safe place for keys, so your API key is only kept until you close the app.'
+    const form = `<form class="send" data-form="key" data-provider="${p.id}"><input class="field" type="password" autocomplete="off" spellcheck="false" maxlength="${limits.key}" aria-label="API key for ${safe(name)}" placeholder="Paste your API key">${button('Connect', 'go')}</form>`
+    const acts = [
+      on ? button('Disconnect', 'plain', `data-part="${p.id}"`) : kept ? button('Remove the key', 'plain', `data-unkey="${p.id}"`) : '',
+      on && p.ready || id === 'key' && !kept ? '' : button(on ? 'Try again' : 'Connect', 'go', `${id === 'key' ? 'data-rekey' : 'data-join'}="${p.id}" aria-label="${on ? 'Try again' : 'Connect'}: ${safe(name)}"`)
+    ].join('')
+    return `<section class="way ${on ? 'on' : ''}" ${joining ? 'inert' : ''}><h3>${safe(name)} <b class="chip ${tone}">${chip}</b></h3><p>${safe(on ? p.account : about)}</p>${keeps ? `<p>${keeps}</p>` : ''}${trouble.at === at ? `<p class="wrong" role="alert">${safe(trouble.text)}</p>` : ''}${id === 'key' && !kept ? form : ''}${acts ? `<div class="ask">${acts}</div>` : ''}</section>`
+  }
+  const services = () => brains.providers.map((p) => p.ways.map((way) => wayBox(p, way)).join('')).join('') || '<p>Looking for AI providers…</p>'
   const choices = (what: 'opens' | 'text' | 'picture', title: string, all: readonly Settings[typeof what][], about: string) =>
     `<h3>${title}</h3><div class="seg" role="group" aria-label="${title}">${all.map((one) => `<button id="pick-${what}-${one}" data-choice="${what}" value="${one}" aria-pressed="${brains.settings[what] === one}">${names[one]}</button>`).join('')}</div><p class="note">${about}</p>`
 
-  const pages: Record<Section, () => [body: string, note?: string]> = {
-    ai: () => [`<div id="services">${services()}</div>`, 'What you write to an agent, and the files it reads for you, go to the AI provider you choose here. Everything else stays on this computer.'],
+  const pages: Record<Section, () => [body: string, note?: string | undefined]> = {
+    ai: () => [`<div id="services">${services()}</div>`, privacyNote],
     agents: () => {
       const { model, thinking, atOnce } = brains.settings
       const { least, most } = atOnceLimits
       const crowd = Array.from({ length: most - least + 1 }, (_, i) => option(String(i + least), String(i + least), String(atOnce))).join('')
-      return [`<p>For all agents. To choose something else for one agent, open its Settings.</p><div class="mind gap" data-of="town">${lists(model, thinking, model)}${select('atOnce', 'Agents working at once', crowd)}</div>`, 'More thinking helps with hard questions, but is slower and uses more.']
+      return [`<p>For all agents. To choose something else for one agent, open its Settings.</p>${linked() === 'no' ? `<h3>Model</h3><p>No AI is connected. Connect one first, and then you can choose a model.</p><div class="ask">${button('Connect an AI', 'go', 'data-settings="ai"')}</div>` : ''}<div class="mind gap" data-of="town">${linked() === 'no' ? '' : lists(model, thinking, model)}${select('atOnce', 'Agents working at once', crowd)}</div>`, linked() === 'no' ? undefined : 'More thinking helps with hard questions, but is slower and uses more.']
     },
     usage: () => {
       const { budget } = brains.settings
@@ -56,6 +70,12 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   }
   const redraw = (where: Section) => { if (state.showing === 'choices' && section === where) draw() }
 
+  const welcome = () => {
+    const { model, thinking } = brains.settings
+    const on = linked() === 'yes'
+    open('connect', on ? 'Your AI is connected' : 'Connect an AI', pic('gear'), `<p class="top">${on ? 'Your agents can answer now. You can change this later in Settings.' : 'Your agents need an AI to think and answer. Choose which one they may use. Nothing is connected until you press Connect.'}</p><div id="services">${services()}</div>${on ? `<h3>Choose a model</h3><div class="mind" data-of="town">${lists(model, thinking, model)}</div>` : ''}<div class="ask foot">${on ? button('Continue', 'main', 'data-close') : button('Not now', 'plain', 'data-close')}</div>`, privacyNote)
+  }
+
   const typed = () => touch([...panel.querySelectorAll<HTMLInputElement>('#services input')].some((input) => input.value))
   const drawServices = () => {
     const box = panel.querySelector('#services')
@@ -69,11 +89,12 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   }
 
   const refresh = () => loadProviders().then(() => {
-    const off = brains.providers.length > 0 && !brains.providers.some((p) => p.ready)
+    const off = linked() === 'no'
     const gear = find('#gear')
     gear.classList.toggle('off', off)
     gear.title = off ? 'Settings. No AI provider is connected.' : 'Settings'
     gear.setAttribute('aria-label', gear.title)
+    tally()
     drawServices()
     redraw('agents')
     mind.redraw()
@@ -99,16 +120,48 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     const { settings } = brains
     const model = what === 'model' && modelOf(value)
     const next = model ? townWith(settings, model) : { ...settings, [what]: what === 'atOnce' || what === 'budget' ? Number(value) : value }
-    attempt(() => saveSettings(next).finally(() => redraw(section)), () => {})
+    attempt(() => saveSettings(next).finally(() => {
+      if (state.showing === 'connect') welcome()
+      else redraw(section)
+    }), () => {})
   }
 
-  const setKey = (provider: string, key: string | null) => attempt(() => api().providers.key({ provider, key }), () => {
-    const input = panel.querySelector<HTMLInputElement>(`[data-provider="${provider}"] input`)
-    if (input) input.value = ''
-    if (state.showing === 'choices') typed()
-    void refresh()
-    tell(key ? 'The key is in use from now on.' : 'The key was removed.')
+  /** Shows what is connected after a change. A key that is only half typed stays, unless `clear` is set. */
+  const settle = async (clear: boolean) => {
+    if (clear) {
+      panel.querySelectorAll<HTMLInputElement>('#services input').forEach((input) => { input.value = '' })
+      typed()
+    }
+    await refresh()
+  }
+  const connect = (provider: string, way: Way, key: string | null = null) => attempt(async () => {
+    joining = `${provider} ${way}`
+    trouble = { at: '', text: '' }
+    drawServices()
+    try {
+      const result = await api().providers.connect({ provider, way, key })
+      if (result.ok) await settle(true)
+      else trouble = { at: joining, text: result.text }
+      return result
+    } finally {
+      joining = ''
+      drawServices()
+    }
+  }, ({ ok, text }) => {
+    if (!ok) return
+    if (state.showing === 'connect') welcome()
+    tell(text)
   })
+  const drop = (work: () => Promise<void>, text: string) => attempt(async () => {
+    trouble = { at: '', text: '' }
+    await work()
+    await settle(false)
+  }, () => {
+    if (state.showing === 'connect') welcome()
+    tell(text)
+  })
+  const disconnect = (provider: string) => drop(() => api().providers.disconnect({ provider }), 'Disconnected. Your agents cannot answer until you connect an AI again.')
+  const removeKey = (provider: string) => drop(() => api().providers.removeKey({ provider }), 'The key was removed.')
 
-  return { show, pick, setKey, typed, refresh }
+  return { show, welcome, pick, connect, disconnect, removeKey, typed, refresh }
 }

@@ -43,7 +43,7 @@ const start = (plays: Record<string, Play>) => {
   })
   ;[events, cards, allow] = [[], [], true]
   store.settings.save({ ...newSettings(), model: { provider: 'fake', id: 'small' }, thinking: 'low', atOnce: 3, budget: 1 })
-  runner = new Runner(store, new Providers([fake], store.keys), <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => {
+  runner = new Runner(store, new Providers([fake], store.keys, store.links), <E extends IpcEvent>(event: E, payload: IpcEvents[E]) => {
     events.push({ event, payload })
     const inner = event === 'agent:event' ? (payload as IpcEvents['agent:event']).event : null
     if (inner?.type !== 'permission_request') return
@@ -55,6 +55,7 @@ const start = (plays: Record<string, Play>) => {
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'openworld-tools-'))
   store = openStore(root)
+  store.links.set('fake', 'account')
 })
 afterEach(() => {
   store.close()
