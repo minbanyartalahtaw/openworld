@@ -1,18 +1,15 @@
 import { limits, pairOf } from '../../../shared/town'
 import { activityLine, clockOf, readActivity } from '../state/records'
-import { type Resident, addNote, channels, channelsOf, dropNote, mine, profileOf, residents, save, tones } from '../state/town'
+import { type Resident, channels, channelsOf, mine, profileOf, residents, save, tones } from '../state/town'
 import { statusText } from '../world/game'
-import { style } from '../world/style'
 import { mindFields } from './mind'
 import { button, pic, safe, tick, toneButtons } from './html'
 import type { Shell } from './shell'
 
-const { signals } = style
 const row = (text: string, on: boolean, attrs: string) => `<li><span>${text}</span><button class="switch" role="switch" aria-checked="${on}" aria-label="${text}" ${attrs}></button></li>`
-const bars = (skills: [string, number][]) => skills.map(([t, v], i) => `<div class="bar" style="--v:${v}%;--c:${[signals.go, signals.info, signals.main][i % 3]}"><b>${safe(t)} ${v}%</b></div>`).join('')
 
-/** What the things in a house open: notes, skills, tasks and settings. Also the list of buildings. */
-export const makeHouse = ({ game, panel, state, open, badge, tell, attempt }: Shell) => {
+/** What the things in a house open: tasks and settings. Also the list of buildings. */
+export const makeHouse = ({ game, panel, state, open, badge, tell }: Shell) => {
   let word = ''
 
   const rows = () => {
@@ -26,41 +23,25 @@ export const makeHouse = ({ game, panel, state, open, badge, tell, attempt }: Sh
     panel.querySelector('.places')!.innerHTML = rows()
   }
 
-  const shelves = {
-    notes: { title: 'Study', icon: 'page', about: 'Your own private notes. Files your agents make are in the Library.', empty: 'No notes yet. Write your first note.', hint: 'Something to keep' },
-    skills: { title: 'My skills', icon: 'star', about: 'Things your agents should learn to do. Agents cannot use them yet.', empty: 'No skills yet.', hint: 'Write a short summary' },
-    tasks: { title: 'My tasks', icon: 'check', about: 'Your own list of things to do.', empty: 'No tasks yet.', hint: 'Something to do' }
+  /** Your own list of things to do. */
+  const tasks = () => {
+    const remove = (i: number, text: string) => `<button class="btn stop x" aria-label="Remove ${safe(text)}" data-remove="${i}">✕</button>`
+    open('tasks', 'My tasks', pic('check'), `<p>Your own list of things to do.</p><ul class="notes gap">${mine.tasks.map(([t, done], i) => tick(safe(t), done, `data-mine="${i}"`).replace('</li>', () => `${remove(i, t)}</li>`)).join('') || '<li>No tasks yet.</li>'}</ul>
+      <form class="send" data-form="task"><input class="field" id="task" maxlength="${limits.line}" aria-label="Add a task" placeholder="Something to do">${button('Add', 'go')}</form>`)
   }
-  const shelfPanel = (name: Shelf) => {
-    const { title, icon, about, empty, hint } = shelves[name]
-    const remove = (i: number, text: string) => `<button class="btn stop x" aria-label="Remove ${safe(text)}" data-remove="${name}:${i}">✕</button>`
-    const items = name === 'tasks' ? mine.tasks.map(([t, done], i) => tick(safe(t), done, `data-mine="${i}"`).replace('</li>', () => `${remove(i, t)}</li>`)) : (name === 'notes' ? mine.notes.map((n) => n.text) : mine[name]).map((t, i) => `<li><span>${safe(t)}</span>${remove(i, t)}</li>`)
-    open(name, title, pic(icon), `<p>${about}</p><ul class="notes gap">${items.join('') || `<li>${empty}</li>`}</ul>
-      <form class="${name === 'notes' ? 'stack' : 'send'}" data-form="shelf" data-shelf="${name}">${name === 'notes' ? `<label for="shelf">New note</label><textarea class="field" id="shelf" maxlength="${limits.note}" rows="4" placeholder="${hint}"></textarea><div class="ask">${button('Open the Library', 'info', 'type="button" data-open="library"')}${button('Save note', 'go')}</div>` : `<input class="field" id="shelf" maxlength="${limits.line}" aria-label="${title}: add" placeholder="${hint}">${button('Add', 'go')}`}</form>`)
+  const addTask = (text: string) => {
+    if (text) {
+      mine.tasks.push([text, false])
+      save()
+      tasks()
+    }
+    panel.querySelector<HTMLElement>('#task')?.focus()
   }
-  const addTo = (name: Shelf, text: string) => {
-    const field = () => panel.querySelector<HTMLElement>('#shelf')
-    if (!text) return field()?.focus()
-    if (name === 'notes') return attempt(() => addNote('me', text), () => {
-      shelfPanel(name)
-      field()?.focus()
-    })
-    if (name === 'tasks') mine.tasks.push([text, false])
-    else mine.skills.push(text)
+  const removeTask = (at: number) => {
+    const [gone] = mine.tasks.splice(at, 1)
     save()
-    shelfPanel(name)
-    field()?.focus()
-  }
-  const removeFrom = (name: Shelf, at: number) => {
-    if (name === 'notes') return attempt(() => dropNote('me', mine.notes[at].id), (undo) => {
-      shelfPanel(name)
-      tell('Removed.', undo)
-    })
-    const list = mine[name] as unknown[]
-    const [gone] = list.splice(at, 1)
-    save()
-    shelfPanel(name)
-    tell('Removed.', () => Promise.resolve(list.splice(at, 0, gone).length + 1))
+    tasks()
+    tell('Removed.', () => Promise.resolve(mine.tasks.splice(at, 0, gone).length + 1))
   }
 
   /** The last things an agent did with others, in its board room. */
@@ -79,8 +60,6 @@ export const makeHouse = ({ game, panel, state, open, badge, tell, attempt }: Sh
   const agentThing = (agent: Resident, what: string) => {
     const who = safe(agent.name)
     const own = profileOf(agent)
-    if (what === 'memory') return open('memory', `${who}: memory`, pic('book'), `<ul class="notes">${own.memory.map((m, i) => `<li><span>${safe(m.text)}</span><button class="btn stop x" aria-label="Forget this" data-forget="${i}">✕</button></li>`).join('') || '<li>Nothing saved yet.</li>'}</ul><form class="send" data-form="memory"><input class="field" aria-label="New memory" maxlength="${limits.note}" placeholder="Something to remember"><button class="btn go"><span>Save</span></button></form>`)
-    if (what === 'skills') return open('skills', `${who}: skills`, pic('star'), bars(own.skills) || '<p>No skills yet.</p>')
     if (what === 'tasks') {
       open('tasks', `${who}: tasks`, pic('check'), `<ul class="notes">${own.tasks.map(([t, done], i) => tick(safe(t), done, `data-task="${agent.id}:${i}"`)).join('') || '<li>No tasks yet.</li>'}</ul><h3>Last activity</h3><ul class="notes" id="activity"><li>Looking…</li></ul>`)
       return void activity(agent)
@@ -98,6 +77,5 @@ export const makeHouse = ({ game, panel, state, open, badge, tell, attempt }: Sh
   const settings = () => {
     open('settings', 'My house', pic('gear'), `<h3>Color of my house</h3>${toneButtons([...tones, '#3f6fe0'], mine.color, 'tone')}<h3>AI</h3><p>Which model your agents use, how much they think, how many work at once, and how you are signed in.</p><div class="ask">${button('Open AI settings', 'info', 'data-open="ai"', 'star')}</div><h3>My town</h3><p>Move houses, draw streets, plant trees, or clear the map and start clean.</p><div class="ask">${button('Open Layout', 'info', 'data-open="layout"', 'layout')}</div>`)
   }
-  return { buildings, search, shelfPanel, addTo, removeFrom, agentThing, settings }
+  return { buildings, search, tasks, addTask, removeTask, agentThing, settings }
 }
-export type Shelf = 'notes' | 'skills' | 'tasks'

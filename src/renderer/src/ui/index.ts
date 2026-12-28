@@ -1,8 +1,8 @@
-import { type AgentKind, times } from '../../../shared/town'
-import type { AgentStatus } from '../../../shared/agent-events'
+import { type AgentKind, type FileKind, times } from '../../../shared/town'
+import type { AgentStatus, Doing } from '../../../shared/agent-events'
 import { type Ears, liveOf, waitsFor } from '../state/live'
 import { api } from '../state/store'
-import { type Resident, addNote, channels, clock, dropNote, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
+import { type Resident, channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
 import { type Game, type Job, statusText, twice } from '../world/game'
 import { trayOf } from '../world/homes'
 import { now } from '../world/plan'
@@ -10,16 +10,20 @@ import { timeNames } from '../world/time'
 import { makeAgents } from './agents'
 import { makeChannels } from './channels'
 import { makeChat } from './chat'
-import { type Shelf, makeHouse } from './house'
+import { makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
 import { icons } from './icons'
 import { makeLibrary } from './library'
 import { makeMind } from './mind'
 import { startPlanner } from './planner'
+import { makeShelf } from './shelf'
 import { makeShell } from './shell'
 
 /** How the town shows what an agent does. */
 const jobs: Partial<Record<AgentStatus, Job>> = { queued: 'wait', thinking: 'work', tool: 'work', needs_user: 'alert', error: 'stuck' }
+
+/** What an agent does with its memories and skills shows for a moment at the thing in its house. */
+const glows: Partial<Record<Doing, string>> = { recall: 'memory', remember: 'memory', change: 'memory', forget: 'memory', skill: 'skills', learn: 'skills' }
 
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
@@ -53,6 +57,7 @@ export const startUi = (game: Game) => {
   const library = makeLibrary(shell)
   const chat = makeChat(shell)
   const house = makeHouse(shell)
+  const shelf = makeShelf(shell)
   const mind = makeMind(shell)
   const agents = makeAgents(shell)
   const planner = startPlanner(game, hud, () => {
@@ -94,8 +99,10 @@ export const startUi = (game: Game) => {
     if (what === 'channels') return team.list()
     if (what === 'library') return library.list()
     if (what.startsWith('files-')) return library.shelf(what.slice(6))
-    if (place && !agent && (what === 'skills' || what === 'tasks')) return house.shelfPanel(what)
-    if (place && !agent && what === 'memory') return house.shelfPanel('notes')
+    if (agent && what === 'memory') return shelf.memory(agent)
+    if (what === 'skills') return shelf.skillPage(agent?.id ?? 'me')
+    if (place && !agent && what === 'tasks') return house.tasks()
+    if (place && !agent && what === 'memory') return shelf.study()
     const spot = game.places.find((p) => p.id === picked?.id)
     if (what === 'delete') {
       const target = agent ?? spot?.owner
@@ -126,7 +133,11 @@ export const startUi = (game: Game) => {
     if (page === 'agent') agents.show(id)
     else if (page === 'chat' && agent) chat.chat(agent)
     else if (page === 'chat') (id.includes('.') ? chat.peek : team.show)(id)
-    else if (page === 'file') library.show(id)
+    else if (page === 'memory' && agent) shelf.memory(agent)
+    else if (page === 'file') library.show(Number(id))
+    // It shows the page once it has read the skills.
+    else if (page === 'skills' || page === 'inside') return openThing('skills')
+    else if (page === 'usage') return mind.usage(id ?? '')
     else if (page === 'files') library.list()
     else openThing(page === 'notes' ? 'memory' : page)
     // What was open is gone.
@@ -180,8 +191,8 @@ export const startUi = (game: Game) => {
     const hit = (e.target as HTMLElement).closest<HTMLElement>('button')
     if (e.target === panel) return state.born ? undefined : close()
     if (!hit) return
-    if (chat.press(hit.dataset)) return
-    const { find: seekId, enter: into, tone, forget, task, rule, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, file, kind, by, unkey, pair } = hit.dataset
+    if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset)) return
+    const { find: seekId, enter: into, tone, task, rule, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories } = hit.dataset
     const own = game.room?.place.owner && profileOf(game.room.place.owner)
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
@@ -197,11 +208,12 @@ export const startUi = (game: Game) => {
       extra.hidden = !extra.hidden
       hit.setAttribute('aria-expanded', String(!extra.hidden))
     } else if (unkey) mind.setKey(unkey, null)
-    else if (file) library.show(file)
-    else if (by) library.reset({ by })
+    else if (usage !== undefined) mind.usage(usage)
+    else if (memories) shelf.memory(residents.find((r) => r.id === memories)!)
+    else if (by) library.reset({ who: by })
     else if (kind !== undefined) {
       hit.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === hit)))
-      library.sift({ type: kind })
+      library.sift({ kind: kind as FileKind | '' })
     } else if (hit.id === 'needs') game.nextAlert()
     else if ('yes' in hit.dataset) {
       const act = state.yes
@@ -210,10 +222,16 @@ export const startUi = (game: Game) => {
     } else if ('hush' in hit.dataset) hush()
     else if ('undo' in hit.dataset) {
       const undo = state.back
+      const [page, id] = state.showing.split(' ')
+      const stays = ['memory', 'skills', 'notes'].includes(page)
       hush()
-      close()
+      if (!stays) close()
       if (undo) attempt(undo, (back) => {
         apply()
+        // The page is still open and shows what came back.
+        const agent = residents.find((r) => r.id === id)
+        if (page === 'memory' && agent) shelf.memory(agent)
+        else if (stays) openThing(page === 'skills' ? 'skills' : 'memory')
         tell(back ? 'Everything is back.' : 'There is no free place for that now.')
       })
     } else if ('folder' in hit.dataset) {
@@ -250,10 +268,8 @@ export const startUi = (game: Game) => {
       mine.color = tone
       apply()
       openThing('settings')
-    } else if (remove) {
-      const [name, at] = remove.split(':')
-      house.removeFrom(name as Shelf, Number(at))
-    } else if (done) {
+    } else if (remove) house.removeTask(Number(remove))
+    else if (done) {
       const item = mine.tasks[Number(done)]
       item[1] = !item[1]
       hit.setAttribute('aria-checked', String(item[1]))
@@ -263,8 +279,6 @@ export const startUi = (game: Game) => {
       const typed = fields().map((f) => f.value)
       change((look) => { look.color = tone })
       fields().forEach((f, i) => (f.value = typed[i]))
-    } else if (forget && own) {
-      attempt(() => dropNote(game.room!.place.owner!.id, own.memory[Number(forget)].id), () => openThing('memory'))
     } else if (task) {
       const [id, i] = task.split(':')
       const item = profileOf(residents.find((a) => a.id === id)!).tasks[Number(i)]
@@ -283,10 +297,12 @@ export const startUi = (game: Game) => {
     const writing = field.closest<HTMLElement>('.write')
     if (writing) return chat.typed(writing, field.value)
     if (state.draft && field.id === 'seek') return team.search(field.value)
-    if (field.id === 'maker') return library.sift({ by: field.value })
+    if (field.id === 'maker') return library.sift({ who: field.value })
+    if (field.id === 'folder') return library.sift({ folder: field.value })
     if (field.id !== 'search') return
     if (state.showing === 'files') library.sift({ word: field.value })
     else if (state.showing === 'agents') agents.search(field.value)
+    else if (state.showing.startsWith('memory ')) shelf.searchMemory(field.value)
     else house.search(field.value)
   })
 
@@ -304,10 +320,12 @@ export const startUi = (game: Game) => {
     e.preventDefault()
     const form = e.target as HTMLElement
     if (form.dataset.form === 'chat') return chat.post(form)
-    if (form.dataset.form === 'shelf') return house.addTo(form.dataset.shelf as Shelf, form.querySelector<HTMLInputElement>('#shelf')!.value.trim())
+    if (shelf.submit(form)) return
     const input = form.querySelector('input')!
     if (form.dataset.form === 'key') return input.value.trim() ? mind.setKey(form.dataset.provider!, input.value.trim()) : input.focus()
     const text = input.value.trim()
+    if (form.dataset.form === 'task') return house.addTask(text)
+    if (form.dataset.form === 'folder') return library.label(Number(form.dataset.id), text)
     if (form.dataset.form === 'name' || form.dataset.form === 'agent') {
       const area = form.querySelector('textarea')!
       const self = state.born?.id ?? game.room?.place.owner?.id
@@ -322,13 +340,7 @@ export const startUi = (game: Game) => {
       return tell('Saved.')
     }
     if (!text) return
-    if (form.dataset.form === 'draft' && state.draft) return team.settle(text)
-    if (form.dataset.form === 'memory') {
-      attempt(() => addNote(game.room!.place.owner!.id, text), () => {
-        openThing('memory')
-        panel.querySelector('input')?.focus()
-      })
-    }
+    if (form.dataset.form === 'draft' && state.draft) team.settle(text)
   })
 
   addEventListener('keydown', (e) => {
@@ -353,6 +365,8 @@ export const startUi = (game: Game) => {
       const live = liveOf(id)
       const where = live?.task?.where
       game.setJob(id, jobs[live?.status ?? 'idle'] ?? null, where?.kind === 'channel' ? where.id : null)
+      const thing = event?.type === 'tool_use' && glows[event.name]
+      if (thing) game.glow(id, thing)
       chat.hear(event)
     },
     message: (thread) => {
@@ -364,7 +378,19 @@ export const startUi = (game: Game) => {
       chat.hear()
     },
     fill: () => chat.hear(),
-    walk: (walk) => game.errand(walk)
+    walk: (walk) => game.errand(walk),
+    rule: (id, before, now) => {
+      // Instructions you are editing right now get the new rule too, so saving them does not lose it.
+      const field = panel.querySelector<HTMLTextAreaElement>(state.born ? '#aguide' : '#guide')
+      const open = state.born?.id ?? game.room?.place.owner?.id
+      if (field && open === id && now.startsWith(before.trimEnd())) field.value = field.value.trimEnd() + now.slice(before.trimEnd().length)
+      if (state.showing === `agent ${id}`) agents.show(id)
+    },
+    shelf: (id) => {
+      shelf.heard(id)
+      if (state.showing === `agent ${id}`) agents.show(id)
+    },
+    files: library.heard
   }
   void mind.refresh()
   return { ...shell, ears }

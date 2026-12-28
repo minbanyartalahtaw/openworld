@@ -7,7 +7,7 @@ import type { Place } from '../world/village'
 import { button, face, find, pic, safe } from './html'
 
 /** Pages where something is made, changed or asked. */
-const forms = new Set(['shape', 'edit', 'ask'])
+const forms = new Set(['shape', 'edit', 'ask', 'write'])
 
 /** The parts every panel shares: the window, messages, going in and out, and what is being edited. */
 export const makeShell = (game: Game) => {

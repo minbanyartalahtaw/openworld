@@ -3,7 +3,6 @@ import { type Message, type Thread, limits } from '../../../shared/town'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
 import { emptied, isBusy, leftOf, nowIn, readFill, statusOf } from '../state/live'
 import { describe } from '../state/mind'
-import { useLine } from '../state/records'
 import { api } from '../state/store'
 import { type Resident, channels, nameOf, residents } from '../state/town'
 import { button, face, pic, safe } from './html'
@@ -11,7 +10,15 @@ import type { Shell } from './shell'
 
 const doing: Record<Doing, (label: string) => string> = {
   read: (f) => `Reading ${f}`, write: (f) => `Writing ${f}`, edit: (f) => `Changing ${f}`,
-  search: (f) => (f ? `Searching in ${f}` : 'Searching its files'), list: (f) => (f ? `Looking into ${f}` : 'Looking at its files'), message: (f) => `Writing to ${f}`
+  search: (f) => (f ? `Searching in ${f}` : 'Searching its files'), list: (f) => (f ? `Looking into ${f}` : 'Looking at its files'), message: (f) => `Writing to ${f}`,
+  recall: () => 'Looking through its memories', remember: () => 'Remembering', change: () => 'Changing a memory', forget: () => 'Forgetting something',
+  rule: () => 'Changing its instructions', skill: (f) => `Using the skill ${f}`, learn: (f) => `Writing the skill ${f}`, file: (f) => (f ? `Filing it in ${f}` : 'Tidying up the Library')
+}
+/** What an agent asks for, after its name. The text it wants to write stands below. */
+const wishes: Record<Exclude<Doing, 'read' | 'search' | 'list' | 'recall' | 'skill' | 'file'>, (label: string) => string> = {
+  write: (f) => `wants to replace ${f}.`, edit: (f) => `wants to change ${f}.`, message: (f) => `wants to write to ${f}:`,
+  remember: () => 'wants to remember this:', change: () => 'wants to change a memory to this:', forget: () => 'wants to forget this:',
+  rule: () => 'wants to add this to its instructions:', learn: (f) => `wants to save the skill ${f}:`
 }
 /** Several names in a sentence. */
 const all = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
@@ -41,14 +48,15 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
     const more = lines[i - 1]?.who === t.who && lines[i - 1].name === t.name && lines[i - 1].to === t.to
     const to = t.to ? ` to ${safe(nameOf(t.to) ?? 'an agent')}` : ''
     const cut = t.stopped ? `<em>${t.text ? 'Stopped here' : 'Stopped before it answered'}</em>` : ''
-    const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}${t.use ? `<small>${safe(useLine(t.use))}</small>` : ''}`
+    const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}`
     if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}">${text}</li>`
     return `<li class="msg${more ? ' more' : ''}" style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('group')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
   }
 
   const askCards = (agent: Resident, live: Live) => {
     const who = safe(agent.name)
-    return live.asks.map((a) => `<div class="card"><p>${a.name === 'message' ? `<b>${who} wants to write to ${safe(a.label)}:</b> ${safe(a.text ?? '')}` : `<b>${who} wants to ${a.name === 'write' ? 'replace' : 'change'} ${safe(a.label)}.</b> ${who} did not make this file.`}</p><div class="ask">${button('Deny', 'stop', `data-deny="${a.request}"`)}${button('Allow once', 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
+    const wish = (name: Doing, label: string) => (name in wishes ? wishes[name as keyof typeof wishes](label) : 'asks you for something.')
+    return live.asks.map((a) => `<div class="card"><p><b>${who} ${safe(wish(a.name, a.label))}</b>${a.name === 'write' || a.name === 'edit' ? ` ${who} did not make this file.` : ''}</p>${a.text === undefined ? '' : `<div class="wanted" tabindex="0">${safe(a.text)}</div>`}${a.why ? `<p class="why">${safe(a.why)}</p>` : ''}<div class="ask">${button('Deny', 'stop', `data-deny="${a.request}"`)}${button('Allow once', 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
   }
   const act = (live: Live) => (live.status === 'tool' && live.tool ? safe(doing[live.tool.name](live.tool.label)) : '')
   const doingLine = (text: string) => `<span class="doing"><i></i>${text}</span>`

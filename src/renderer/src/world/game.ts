@@ -123,6 +123,8 @@ export class Game {
   private tap = { id: '', at: 0, x: 0, y: 0 }
   private last = performance.now()
   private counted = ''
+  /** What glows, and until when. */
+  private glowing = new Map<string, number>()
   private seen = ''
   private rect = { w: 1, h: 1 }
   private pace = new Pace()
@@ -501,6 +503,15 @@ export class Game {
 
   statusOf(id: string): Mood | Job {
     return this.jobs.get(id) ?? this.mover(id)?.person.mood ?? 'idle'
+  }
+
+  /** An agent uses its bookshelf or its star board: the thing glows for a moment, or the house when you are outside. */
+  glow(agent: string, thing: string) {
+    const inHere = this.room?.place.owner?.id === agent
+    this.glowing.set(inHere ? `thing ${thing}` : `place home-${agent}`, performance.now() + 2600)
+    this.wake()
+    // One more picture without the glow, when nothing else moves by then.
+    setTimeout(() => this.wake(), 2700)
   }
 
   /**
@@ -1193,8 +1204,11 @@ export class Game {
     this.layer.classList.toggle('far', where === 'village' && this.zoom > 2.4)
     const boxes: { l: number; r: number; t: number; b: number }[] = []
     const same = (a: Pick | null, b: Pick) => a?.id === b.id && a.kind === b.kind
-    const lit = (tag: Tag) => Boolean(tag.pick && (same(this.hover, tag.pick) || same(this.picked, tag.pick)))
+    const time = performance.now()
+    const glows = ({ pick }: Tag) => Boolean(pick && (this.glowing.get(`${pick.kind} ${pick.id}`) ?? 0) > time)
+    const lit = (tag: Tag) => Boolean(tag.pick && (same(this.hover, tag.pick) || same(this.picked, tag.pick))) || glows(tag)
     const shown = this.tags.map((tag) => {
+      tag.el.classList.toggle('glow', glows(tag))
       tag.el.classList.toggle('picked', Boolean(!this.designing && tag.pick?.kind === 'place' && same(this.picked, tag.pick)))
       let wanted = tag.where === where && !(this.designing && tag.pick?.kind === 'person')
       if (wanted && where === 'village' && !lit(tag)) {
