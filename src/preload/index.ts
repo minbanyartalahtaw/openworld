@@ -7,7 +7,7 @@ const send = <C extends IpcChannel>(channel: C) => (request: IpcRequest<C>): Pro
   ipcRenderer.invoke(channel, request) as Promise<IpcResponse<C>>
 
 /** The only events the page may listen to. */
-const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk']
+const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk', 'agent:instructions', 'memory:changed', 'skills:changed', 'library:changed']
 
 const api: OpenWorldApi = {
   app: { info: ask('app:info'), problems: ask('app:problems'), readyToClose: ask('app:readyToClose') },
@@ -21,7 +21,32 @@ const api: OpenWorldApi = {
     openFolder: send('agents:openFolder')
   },
   me: { load: ask('me:load'), save: send('me:save') },
-  notes: { add: send('notes:add'), remove: send('notes:remove'), restore: send('notes:restore') },
+  notes: { add: send('notes:add'), update: send('notes:update'), remove: send('notes:remove'), restore: send('notes:restore') },
+  memory: {
+    list: send('memory:list'),
+    save: send('memory:save'),
+    update: send('memory:update'),
+    forget: send('memory:forget'),
+    restore: send('memory:restore')
+  },
+  skills: {
+    list: send('skills:list'),
+    read: send('skills:read'),
+    save: send('skills:save'),
+    toggle: send('skills:toggle'),
+    remove: send('skills:remove'),
+    restore: send('skills:restore'),
+    copy: send('skills:copy'),
+    inspect: send('skills:inspect')
+  },
+  library: {
+    list: ask('library:list'),
+    open: send('library:open'),
+    reveal: send('library:reveal'),
+    read: send('library:read'),
+    setFolder: send('library:setFolder'),
+    openShared: ask('library:openShared')
+  },
   channels: {
     list: ask('channels:list'),
     create: send('channels:create'),

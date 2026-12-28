@@ -45,7 +45,10 @@ async function start(): Promise<void> {
     store.close()
   })
   registerIpc(store, runner, providers)
+  store.library.onChange = () => announce('library:changed', undefined)
   createMainWindow()
+  // Reading every folder takes a moment, so the window does not wait for it.
+  setImmediate(() => store.library.start())
 }
 
 if (app.requestSingleInstanceLock()) {

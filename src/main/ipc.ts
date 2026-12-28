@@ -1,11 +1,13 @@
-import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { IpcChannel, IpcRequest, IpcResponse, Platform } from '../shared/ipc'
 import { isSamePage } from './app-url'
 import { dataRoot } from './paths'
 import type { Providers } from './agents/providers'
 import type { Runner } from './agents/runner'
+import { secret } from './agents/private'
+import { BadSkill } from './store/skills'
 import type { Store } from './store'
-import { aChatId, agentChanges, agentIds, anAgentId, aChannelId, apiKey, changedChannel, type Check, filled, flag, listOf, match, maybe, newAgent, newChannel, providerId, settings, shape, shelves, slot, text, thread, town, whole } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, folderName, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole } from './store/checks'
 import { appUrl, finishClosing } from './window'
 import { limits } from '../shared/town'
 
@@ -37,11 +39,18 @@ function platform(): Platform {
   return name === 'linux' || name === 'win32' || name === 'darwin' ? name : 'other'
 }
 
-const owner: Check<string> = (value, at) => (value === 'me' ? value : anAgentId(value, at))
 const oneAgent = shape<{ id: string }>({ id: anAgentId })
 const oneChannel = shape<{ id: string }>({ id: aChannelId })
 const oneChat = shape<{ id: string }>({ id: aChatId })
-const oneNote = shape<{ owner: string; id: string }>({ owner, id: text(255) })
+
+/** Keys belong in the system's keychain, so not even the user puts one on a bookshelf, where agents read. */
+const noSecrets = { problem: 'This looks like a password or a key. Agents would send it to the AI service, so it is not saved.' }
+
+/** Opens a file or folder with the program of this computer. */
+async function openPath(path: string): Promise<void> {
+  const problem = await shell.openPath(path)
+  if (problem) throw new Error(problem)
+}
 
 export function registerIpc(store: Store, runner: Runner, providers: Providers): void {
   handle('app:info', noPayload, () => ({
@@ -70,16 +79,67 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
     return store.deleteAgents(ids)
   })
   handle('agents:restore', shape({ agents: listOf(shape({ id: anAgentId, slot }), limits.agents) }), ({ agents }) => store.restoreAgents(agents))
-  handle('agents:openFolder', oneAgent, async ({ id }) => {
-    const problem = await shell.openPath(store.agents.folder(id))
-    if (problem) throw new Error(problem)
-  })
+  handle('agents:openFolder', oneAgent, ({ id }) => openPath(store.agents.folder(id)))
 
   handle('me:load', noPayload, () => store.me.load())
-  handle('me:save', shelves, (mine) => store.me.save(mine))
-  handle('notes:add', shape({ owner, text: filled(limits.note) }), (note) => store.notes(note.owner).add(note.text))
-  handle('notes:remove', oneNote, (note) => store.notes(note.owner).remove(note.id))
-  handle('notes:restore', oneNote, (note) => store.notes(note.owner).restore(note.id))
+  handle('me:save', ownTasks, ({ tasks }) => store.me.save(tasks))
+  handle('notes:add', newNote, ({ text }) => store.me.notes.add(text))
+  handle('notes:update', changedNote, ({ id, text }) => store.me.notes.update(id, text))
+  handle('notes:remove', oneNote, ({ id }) => store.me.notes.remove(id))
+  handle('notes:restore', oneNote, ({ id }) => store.me.notes.restore(id))
+
+  const shelf = (agent: string) => store.agents.memory(agent)
+  const textOf = (agent: string, id: string): string => {
+    const memory = shelf(agent).get(id)
+    if (!memory) throw new Error('No such memory')
+    return memory.text
+  }
+  handle('memory:list', shape({ agent: anAgentId }), ({ agent }) => shelf(agent).list())
+  handle('memory:save', newMemory, ({ agent, text, essential }) => (secret(text) ? noSecrets : shelf(agent).add(text, essential)))
+  handle('memory:update', changedMemory, ({ agent, id, text, essential }) => {
+    const old = textOf(agent, id)
+    if (old !== text && secret(text)) return noSecrets
+    const memory = shelf(agent).update(id, text, essential)
+    if (old !== text) store.unlearn(agent, old)
+    return memory
+  })
+  handle('memory:forget', oneMemory, ({ agent, id }) => {
+    const text = textOf(agent, id)
+    shelf(agent).forget(id)
+    store.unlearn(agent, text)
+  })
+  handle('memory:restore', oneMemory, ({ agent, id }) => {
+    const memory = shelf(agent).restore(id)
+    store.unlearn(agent, memory.text, true)
+    return memory
+  })
+
+  handle('skills:list', shape({ owner: anOwner }), ({ owner }) => store.listSkills(owner))
+  handle('skills:read', oneSkill, ({ place, id }) => store.skills(place).read(id))
+  handle('skills:save', changedSkill, ({ place, id, ...skill }) => ({ place, id: store.skills(place).save(id, skill) }))
+  handle('skills:toggle', skillSwitch, ({ owner, place, id, on }) => store.toggleSkill(owner, place, id, on))
+  handle('skills:remove', oneSkill, ({ place, id }) => store.skills(place).remove(id))
+  handle('skills:restore', oneSkill, ({ place, id }) => store.skills(place).restore(id))
+  handle('skills:copy', shape({ place: anOwner }), async ({ place }) => {
+    store.skills(place) // Throws when there is no such agent.
+    const window = BrowserWindow.getAllWindows()[0]
+    const { filePaths: [source] } = await dialog.showOpenDialog(window, { title: 'Choose the folder of a skill', buttonLabel: 'Copy this skill', properties: ['openDirectory'] })
+    if (!source) return null
+    try {
+      return { place, id: store.copySkill(place, source) }
+    } catch (error) {
+      if (error instanceof BadSkill) return { problem: error.message }
+      throw error
+    }
+  })
+  handle('skills:inspect', oneSkill, ({ place, id }) => store.skills(place).inspect(id))
+
+  handle('library:list', noPayload, () => store.library.list())
+  handle('library:open', oneFile, ({ id }) => openPath(store.library.file(id, true)))
+  handle('library:reveal', oneFile, ({ id }) => shell.showItemInFolder(store.library.file(id)))
+  handle('library:read', oneFile, ({ id }) => store.library.read(id))
+  handle('library:setFolder', shape({ id: whole(0, Number.MAX_SAFE_INTEGER), folder: folderName }), ({ id, folder }) => store.library.setFolder(id, folder))
+  handle('library:openShared', noPayload, () => openPath(store.shared))
 
   handle('channels:list', noPayload, () => store.channels.list())
   handle('channels:create', newChannel, (channel) => store.channels.create(channel))
