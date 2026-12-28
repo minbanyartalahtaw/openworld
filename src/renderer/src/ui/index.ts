@@ -57,7 +57,7 @@ const drawHud = (hud: HTMLElement) => {
 export const startUi = (game: Game) => {
   drawHud(find('#hud'))
   const shell = makeShell(game)
-  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt, touch, leaveOpen, status, stir, hold } = shell
+  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt, touch, leaveOpen, status, stir, hold, over } = shell
   const [actions, prompt, hour] = ['.actions', '#prompt', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let calm = 0
 
@@ -96,10 +96,10 @@ export const startUi = (game: Game) => {
     return { icon: face(owner), name: safe(owner.name) }
   })
   const team = makeChannels(shell, chat, planner)
-  const messages = makeMessages(shell, (on) => game.rest(on), (id) => {
+  const messages = makeMessages(shell, (on) => game.rest(on), (id, calm) => {
     const agent = residents.find((r) => r.id === id)
-    if (agent) chat.chat(agent)
-    else team.show(id)
+    if (agent) chat.chat(agent, calm)
+    else team.show(id, calm)
   })
 
   const keys = (rows: [string, ...string[]][]) => `<ul class="facts keys">${rows.map(([what, ...how]) => `<li><b>${what}</b><span>${how.map((one) => (one.length > 5 ? one : `<kbd>${one}</kbd>`)).join('')}</span></li>`).join('')}</ul>`
@@ -212,12 +212,19 @@ export const startUi = (game: Game) => {
   document.addEventListener('click', (e) => {
     const hit = (e.target as HTMLElement).closest<HTMLButtonElement>('button')
     if (e.target === panel) return state.touched || state.view === 'messages' ? undefined : close()
+    const beside = state.view === 'messages' && !panel.hidden
+    if (beside && over.matches && (e.target as HTMLElement).closest('#talk')) {
+      if (!leaveOpen()) close()
+      return
+    }
     if (!hit) return
+    state.outside = Boolean(hit.closest('#desk, #talk'))
     if (e.detail && (hit === hour || hit.dataset.view || hit.dataset.knob)) hit.blur()
     if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
     const exits = /^(agent|channel) /.test(state.showing) ? ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'] : state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
-    if (hit.closest('#desk') && leaveOpen()) return
+    if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter]') && leaveOpen()) return
+    if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
     if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
     const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, settings: section, choice, brain } = hit.dataset
@@ -234,7 +241,7 @@ export const startUi = (game: Game) => {
     }
     else if ('back' in hit.dataset) back()
     else if ('extra' in hit.dataset) {
-      const extra = panel.querySelector<HTMLElement>('#extra')!
+      const extra = find('#extra')
       extra.hidden = !extra.hidden
       hit.setAttribute('aria-expanded', String(!extra.hidden))
     } else if (join) settings.connect(join, 'account')
@@ -273,7 +280,16 @@ export const startUi = (game: Game) => {
         tell(back ? 'Everything is back.' : 'There is no free place for that now.')
       })
     } else if (folder) attempt(() => api().agents.openFolder({ id: folder }), () => {})
-    else if (group) {
+    else if (hit.closest('.inbox') && (talk ?? group)) {
+      const id = (talk ?? group)!
+      state.follow = beside && !over.matches && id !== state.chat && /^(agent|channel) /.test(state.showing)
+      messages.show(id)
+      if (state.follow) {
+        state.follow = false
+        if (talk) agents.show(id)
+        else team.edit(id)
+      }
+    } else if (group) {
       state.draft = null
       team.show(group)
     } else if (edit !== undefined) team.edit(edit)
@@ -380,7 +396,7 @@ export const startUi = (game: Game) => {
 
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.isComposing || document.querySelector('select:open, :popover-open')) return
-    if (!panel.hidden) {
+    if (!panel.hidden || state.chat) {
       if (!messages.resting() && !leaveOpen()) close()
     }
     else if (state.view === 'messages') return

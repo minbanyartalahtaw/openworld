@@ -13,20 +13,28 @@ const forms = new Set(['shape', 'edit', 'ask', 'write', 'group'])
 
 /** The parts every panel shares: the window, messages, going in and out, and what is being edited. */
 export const makeShell = (game: Game) => {
-  const [panel, hud, veil, toast] = ['#panel', '#hud', '#veil', '#toast'].map((q) => find(q))
+  const [panel, talk, hud, veil, toast] = ['#panel', '#talk', '#hud', '#veil', '#toast'].map((q) => find(q))
   const [town, inside, hour] = ['.town', '.inside', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let timer = 0
   let working = false
   /** What the Messages view does when a page closes, opens or changes. */
-  const desk: { home: () => void; turned: () => void; show: (id: string) => void; leave: () => void } = { home: () => {}, turned: () => {}, show: () => {}, leave: () => {} }
+  const desk: { home: () => void; turned: () => void; renew: () => void; show: (id: string) => void; leave: () => void } = { home: () => {}, turned: () => {}, renew: () => {}, show: () => {}, leave: () => {} }
   const views = find('#views')
+  /** In the Messages view: whether a page has to cover a part of the chat, because both do not fit. */
+  const over = matchMedia('(max-width: 1240px)')
   const state = {
     view: 'world' as View,
     /** The agent or channel you talked with last. */
     last: '',
     picked: null as Pick | null,
+    /** Which chat is on the screen. In the Messages view a page can be open beside it. */
+    chat: '',
     /** Which panel is open. */
     showing: '',
+    /** The last click was outside the open page, so the next page has nothing to go back to. */
+    outside: false,
+    /** The open page changes together with the chat, so it stays where it is. */
+    follow: false,
     /** The pages you came through to get here, with how far each was scrolled. */
     trail: [] as { page: string; top: number }[],
     /** What to do when the open question is answered with yes, and when Undo is pressed. */
@@ -55,14 +63,39 @@ export const makeShell = (game: Game) => {
     if (cross) cross.before(toast)
     else if (toast.parentElement !== document.body) document.body.append(toast)
   }
-  const close = () => {
-    panel.hidden = true
+  const texting = () => state.view === 'messages'
+  /** Where the chat is drawn. In town it is a page like the others. */
+  const stage = () => (texting() ? talk : panel)
+  /** Makes room for the page beside the chat, and shows on the chat's own button that its settings are open. */
+  const mark = () => {
+    const open = texting() && !panel.hidden
+    document.body.classList.toggle('paged', open)
+    if (open) document.body.classList.toggle('broad', Boolean(panel.querySelector('.sides')))
+    talk.querySelector('header :is([data-agent], [data-edit])')?.setAttribute('aria-expanded', String(open && /^(agent|channel) /.test(state.showing)))
+  }
+  const shut = () => {
+    panel.hidden = !state.follow
     berth()
-    hud.inert = views.inert = false
     if (state.warned) hush()
     panel.classList.remove('touched')
     Object.assign(state, { showing: '', trail: [], yes: null, draft: null, born: null, touched: false, warned: false })
-    if (state.view === 'messages') desk.home()
+    mark()
+  }
+  const hangUp = () => {
+    state.chat = ''
+    talk.hidden = true
+    talk.innerHTML = ''
+  }
+  /** Closes the open page. In the Messages view the chat beside it stays; without a page the chat closes. */
+  const close = () => {
+    const page = !panel.hidden
+    shut()
+    hud.inert = views.inert = false
+    if (!texting() || !page) hangUp()
+    if (!texting()) return
+    if (!state.chat) return desk.home()
+    desk.turned()
+    ;(talk.querySelector<HTMLElement>('textarea') ?? talk.querySelector<HTMLElement>('.window'))?.focus()
   }
   const touch = (on = true) => {
     Object.assign(state, { touched: on, warned: false })
@@ -92,35 +125,43 @@ export const makeShell = (game: Game) => {
    * the trail once. Forms have their own Cancel, and are never a place to go back to.
    */
   const turnTo = (key: string) => {
-    if (state.showing && !forms.has(state.showing)) state.trail.push({ page: state.showing, top: scroller()?.scrollTop ?? 0 })
+    const [beside, talking] = [texting(), /^chat (.+)$/.exec(key)?.[1] ?? '']
+    if (talking && !talking.includes('.')) state.last = talking
+    if (talking || !beside) state.chat = talking
+    if (talking && beside) {
+      shut()
+      desk.turned()
+      return '<button class="btn plain back list" data-close><span>Back</span></button>'
+    }
+    if (state.outside && key !== state.showing) state.trail = []
+    else if (state.showing && !forms.has(state.showing)) state.trail.push({ page: state.showing, top: scroller()?.scrollTop ?? 0 })
     state.trail = state.trail.filter((step) => step.page !== key)
     if (state.warned) hush()
     panel.classList.remove('touched')
     Object.assign(state, { showing: key, touched: false, warned: false })
-    const [texting, talk] = [state.view === 'messages', /^chat ([^.]+)$/.exec(key)]
     hud.inert = true
-    views.inert = !texting
+    views.inert = !beside
     document.body.append(toast)
-    if (talk) state.last = talk[1]
-    if (talk && texting) state.trail = []
     desk.turned()
-    if (talk && texting) return '<button class="btn plain back list" data-close><span>Back</span></button>'
     return state.trail.length && !forms.has(key) ? '<button class="btn plain back" data-back><span>Back</span></button>' : ''
   }
   /** In the Messages view a page stands beside the list instead of over everything. */
   const modal = () => (state.view === 'messages' ? '' : 'aria-modal="true"')
   const open = (key: string, title: string, icon: string, body: string, note = '') => {
     const [again, top] = [state.showing === key, scroller()?.scrollTop ?? 0]
+    const [was, away] = [!panel.hidden, texting() && again && !panel.contains(document.activeElement)]
     const typing = again && panel.contains(document.activeElement) ? document.activeElement!.id : ''
     const back = turnTo(key)
-    panel.innerHTML = `<div class="window" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}</div></div>`
+    panel.innerHTML = `<div class="window${was && !again ? ' turn' : ''}" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}</div></div>`
     const notes = [note, saver.ok ? '' : 'Saving does not work right now, so changes last until you close the app.'].filter(Boolean).map((text) => `<p class="note">${text}</p>`).join('')
     const foot = panel.querySelector('.body .foot')
     if (foot) foot.insertAdjacentHTML('beforebegin', notes)
     else (panel.querySelector('.pane') ?? panel.querySelector('.body')!).insertAdjacentHTML('beforeend', notes)
     panel.hidden = false
+    mark()
     berth()
     if (again) scroller()!.scrollTop = top
+    if (away) return
     ;((typing && panel.querySelector<HTMLElement>(`#${typing}`)) || panel.querySelector<HTMLElement>('.window')!).focus()
   }
 
@@ -161,6 +202,7 @@ export const makeShell = (game: Game) => {
     save()
     frame()
     tally()
+    desk.renew()
     desk.turned()
   }
   const tell = (text: string, undo: Undo | null = null) => {
@@ -193,6 +235,6 @@ export const makeShell = (game: Game) => {
   /** Shows which files could not be read at the start. */
   const warn = (problems: string[]) => open('problems', 'Some files could not be read', pic('alert'), `<p>Everything else in your town is still here.</p><ul class="notes gap">${problems.map((p) => `<li><span>${safe(p)}</span></li>`).join('')}</ul>`, '')
 
-  return { game, panel, hud, state, desk, modal, tally, badge, close, touch, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
+  return { game, panel, talk, stage, mark, over, hud, state, desk, modal, hangUp, tally, badge, close, touch, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
 }
 export type Shell = ReturnType<typeof makeShell>

@@ -59,9 +59,9 @@ export const costNote = 'Tokens are the pieces of text the AI reads and writes. 
 export const sums = (sum: Sum | undefined) => (sum?.answers ? `<dl class="sums">${sumParts(sum).map(([value, name]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : '<p>Nothing yet.</p>')
 
 /** What agents think with, in their settings and while they are made. */
-export const makeMind = ({ panel, state, open, attempt, tell }: Shell) => {
+export const makeMind = ({ panel, stage, state, open, attempt, tell }: Shell) => {
   const brain = () => {
-    const box = panel.querySelector<HTMLElement>('#brain')
+    const box = stage().querySelector<HTMLElement>('#brain')
     const agent = residents.find((r) => r.id === box?.dataset.id)
     return box && agent ? { box, agent } : null
   }
@@ -72,13 +72,26 @@ export const makeMind = ({ panel, state, open, attempt, tell }: Shell) => {
     const at = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement : null
     box.innerHTML = brainBody(agent.mind)
     if (at) (box.querySelector<HTMLElement>(at.id ? `#${at.id}` : '[data-brain][aria-pressed=true]') ?? box.querySelector<HTMLElement>('button'))?.focus()
-    const opener = panel.querySelector<HTMLElement>('.brain')!
+    const opener = stage().querySelector<HTMLElement>('.brain')!
     const name = brainName(agent.mind)
     opener.ariaLabel = brainLabel(name)
     opener.firstElementChild!.textContent = name
   }
+  const drawFields = () => {
+    const own = panel.querySelector('[data-of=agent]')
+    if (!own || !state.born) return
+    const [model, thinking] = [...own.querySelectorAll('select')]
+    const at = [model, thinking].find((field) => field && field === document.activeElement)?.dataset.mind
+    own.innerHTML = mindLists(state.born.mind)
+    if (at) own.querySelector<HTMLElement>(`[data-mind=${at}]`)!.focus()
+  }
   const keepBrain = (agent: Resident, mind: Mind) => {
     agent.mind = mind
+    // Its settings can be open beside the chat.
+    if (state.born?.id === agent.id) {
+      state.born.mind = mind
+      drawFields()
+    }
     save()
     void saver.flush().then(() => { if (!saver.ok) tell('This could not be saved. It lasts until you close the app.') })
   }
@@ -97,17 +110,12 @@ export const makeMind = ({ panel, state, open, attempt, tell }: Shell) => {
     if (!now || !level) return
     field.parentElement!.style.setProperty('--at', String(Number(field.value) / (levels.length - 1)))
     field.setAttribute('aria-valuetext', level.name)
-    panel.querySelector('#level-name')!.textContent = level.name
+    stage().querySelector('#level-name')!.textContent = level.name
     if (done) keepBrain(now.agent, { ...now.agent.mind, thinking: level.id })
   }
   const redraw = () => {
     drawBrain()
-    const own = panel.querySelector('[data-of=agent]')
-    if (!own || !state.born) return
-    const [model, thinking] = [...own.querySelectorAll('select')]
-    const at = [model, thinking].find((field) => field && field === document.activeElement)?.dataset.mind
-    own.innerHTML = mindLists(state.born.mind)
-    if (at) own.querySelector<HTMLElement>(`[data-mind=${at}]`)!.focus()
+    drawFields()
   }
   /** What one agent used so far. */
   const usage = (id: string) => attempt(readUsage, ({ agents }) => {

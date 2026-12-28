@@ -31,7 +31,7 @@ const starters = { agent: ['What can you help me with?', 'What do you need from 
 type Around = Omit<Shell, 'game'>
 
 /** The chat window. Agents and channels use the same one. */
-export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, ask, desk }: Around) => {
+export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth, tell, attempt, ask, desk }: Around) => {
   /** Text that was typed but not sent, by chat. */
   const unsent = new Map<string, string>()
   /** True while the key that opened the chat is still down, so it types nothing. */
@@ -99,15 +99,15 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
     return known(here).map(([agent, live]) => present(key, agent, live)).join('') + known(away).map(([agent, live]) => elsewhere(key, agent, live)).join('')
       + idle.map(({ who, on }) => `<li class="aside"><span>${safe(nameOf(who) ?? 'An agent')} is waiting for ${safe(all(on.map((id) => nameOf(id) ?? 'an agent')))}</span></li>`).join('')
   }
-  const showing = (key: string) => state.showing === `chat ${key}`
+  const showing = (key: string) => state.chat === key
   /** Draws the messages again, if this chat is still open. */
   const redraw = (key: string) => {
-    const lines = showing(key) && panel.querySelector('.said')
+    const lines = showing(key) && stage().querySelector('.said')
     if (lines) lines.innerHTML = bubbles(key)
   }
   /** Draws what the agent is doing. The text grows in place, so a part of it can stay selected. */
   const pulse = (key: string) => {
-    const box = showing(key) && panel.querySelector<HTMLElement>('.now')
+    const box = showing(key) && stage().querySelector<HTMLElement>('.now')
     if (!box) return
     const html = current(key)
     if (html !== drawn || !box.childElementCount !== !html) box.innerHTML = drawn = html
@@ -119,7 +119,7 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
       else node.nodeValue = text
     }
     const used = usedOf(key)
-    const fill = panel.querySelector<HTMLElement>('[data-fill]')
+    const fill = stage().querySelector<HTMLElement>('[data-fill]')
     if (fill) {
       fill.hidden = used === null
       const text = `Current context window is ${used}%. It will auto compact for you.`
@@ -129,10 +129,10 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
         fill.dataset.fill = used >= 90 ? 'full' : used >= 70 ? 'high' : ''
       }
     }
-    const hint = panel.querySelector('#hint')
+    const hint = stage().querySelector('#hint')
     if (!hint) return
     const busy = isBusy(key)
-    panel.querySelector<HTMLElement>('[data-halt]')!.hidden = !busy
+    stage().querySelector<HTMLElement>('[data-halt]')!.hidden = !busy
     const text = busy ? 'What you write now is answered next. Stop ends everything that was started here.' : hintOf(key)
     if (hint.textContent !== text) hint.textContent = text
   }
@@ -141,7 +141,7 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
     if (channel && !channel.members.length) return 'Nobody is in this channel yet. Add agents in Settings, and they can answer.'
     return `Enter sends. Shift + Enter starts a new line.${channel ? ` ${nameOf(channel.lead) ?? 'The lead'} answers, and asks the others when that helps.` : ''}`
   }
-  const shown = () => (state.showing.startsWith('chat ') ? state.showing.slice(5) : null)
+  const shown = () => state.chat || null
   /** An agent did something. It can matter for any chat, so the open one is drawn again. */
   const hear = (event?: AgentEvent) => {
     const key = shown()
@@ -163,22 +163,28 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
     turning = true
     readOlder(key).then(() => redraw(key)).catch(failed('Older messages could not be read.')).finally(() => { turning = false })
   }
-  /** `closed` shows a chat that you can only read. */
-  const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false) => {
+  /** `closed` shows a chat that you can only read. `calm` draws the open chat again and leaves the rest as it is. */
+  const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false, calm = false) => {
     const text = unsent.get(key) ?? ''
-    const back = turnTo(`chat ${key}`)
-    panel.innerHTML = `<div class="window talkbox" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2>${title}</h2>${under}</div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
+    const was = state.chat
+    const back = calm ? stage().querySelector('.back')?.outerHTML ?? '' : turnTo(`chat ${key}`)
+    const root = stage()
+    const [top, writing] = [root.querySelector('.lines')?.scrollTop ?? 0, root.contains(document.activeElement)]
+    root.innerHTML = `<div class="window talkbox${was && was !== key ? ' turn' : ''}" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2>${title}</h2>${under}</div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
       ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
-    panel.hidden = false
+    root.hidden = false
+    mark()
     berth()
-    held = true
+    held = !calm
     drawn = ''
     pulse(key)
-    const area = panel.querySelector('textarea')
+    if (calm) root.querySelector('.lines')!.scrollTop = top
+    if (calm && !writing) return
+    const area = root.querySelector('textarea')
     area?.focus()
     area?.setSelectionRange(text.length, text.length)
-    if (closed) panel.querySelector<HTMLElement>('.window')!.focus()
+    if (closed) root.querySelector<HTMLElement>('.window')!.focus()
     if (!chatOf(key)) readChat(key).then(() => redraw(key)).catch(failed('This chat could not be read.'))
   }
   const sendButton = (form: HTMLElement) => form.querySelector<HTMLButtonElement>('[type=submit]')!
@@ -195,21 +201,21 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
     say(key, text).then(() => {
       desk.turned()
       redraw(key)
-      if (showing(key)) panel.querySelector('.lines')!.scrollTop = 0
+      if (showing(key)) stage().querySelector('.lines')!.scrollTop = 0
     }).catch((error: unknown) => {
       failed('Your message could not be saved. It is back in the box.')(error)
       // Nothing that was typed may get lost, not even what came after it.
-      const field = showing(key) ? panel.querySelector<HTMLTextAreaElement>('.write textarea') : null
+      const field = showing(key) ? stage().querySelector<HTMLTextAreaElement>('.write textarea') : null
       const both = [text, field?.value ?? unsent.get(key)].filter(Boolean).join('\n')
       unsent.set(key, both)
       if (!field) return
       field.value = both
-      sendButton(panel).disabled = false
+      sendButton(field.form!).disabled = false
     })
   }
-  const chat = (agent: Resident) => {
-    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '')
-    panel.querySelector('.window')!.insertAdjacentHTML('beforeend', brainBox(agent))
+  const chat = (agent: Resident, calm = false) => {
+    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
+    stage().querySelector('.window')!.insertAdjacentHTML('beforeend', brainBox(agent))
     readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
   }
   /** What two agents wrote to each other. */
@@ -230,7 +236,7 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
   /** The buttons of a chat. */
   const press = ({ halt, allow, deny, again, fresh: clean, starter }: DOMStringMap) => {
     if (starter) {
-      const area = panel.querySelector<HTMLTextAreaElement>('.write textarea')!
+      const area = stage().querySelector<HTMLTextAreaElement>('.write textarea')!
       const old = area.value.trim()
       area.value = !old || [...starters.agent, ...starters.channel].includes(old) ? starter : `${old}\n${starter}`
       typed(area.form!, area.value)
@@ -246,20 +252,22 @@ export const makeChat = ({ panel, state, modal, turnTo, berth, tell, attempt, as
     return true
   }
 
-  panel.addEventListener('keydown', (e) => {
-    if (!(e.target instanceof HTMLTextAreaElement) || !e.target.closest('.write')) return
-    if (!e.repeat) held = false
-    if (held) return e.preventDefault()
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
-    e.preventDefault()
-    if (!e.repeat) e.target.form!.requestSubmit()
-  })
-  panel.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-older]')) older() })
-  // Newest is at the bottom and scrollTop counts up from there in negative numbers, so this is the space left above.
-  panel.addEventListener('scroll', (e) => {
-    const lines = e.target as HTMLElement
-    if (lines.matches('.lines') && lines.scrollHeight - lines.clientHeight + lines.scrollTop < 300) older()
-  }, true)
+  for (const root of [panel, talk]) {
+    root.addEventListener('keydown', (e) => {
+      if (!(e.target instanceof HTMLTextAreaElement) || !e.target.closest('.write')) return
+      if (!e.repeat) held = false
+      if (held) return e.preventDefault()
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
+      e.preventDefault()
+      if (!e.repeat) e.target.form!.requestSubmit()
+    })
+    root.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-older]')) older() })
+    // Newest is at the bottom and scrollTop counts up from there in negative numbers, so this is the space left above.
+    root.addEventListener('scroll', (e) => {
+      const lines = e.target as HTMLElement
+      if (lines.matches('.lines') && lines.scrollHeight - lines.clientHeight + lines.scrollTop < 300) older()
+    }, true)
+  }
   return { talkbox, post, chat, peek, typed, hear, added, press }
 }
 export type Chat = ReturnType<typeof makeChat>

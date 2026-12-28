@@ -26,13 +26,13 @@ export const makeChannels = ({ game, panel, state, desk, open, close, frame, app
     word = text
     panel.querySelector('.places')!.innerHTML = rows()
   }
-  const show = (id: string) => {
+  const show = (id: string, calm = false) => {
     const c = channels.find((o) => o.id === id)
     if (!c) return
     const people = c.members.map((m) => residents.find((r) => r.id === m)!)
     const here = people.length && now.plan.spots.has(id)
     talkbox(id, safe(c.name), pic('channel'), `<span>${safe(c.about) || headcount(c)}</span>`, button(headcount(c), 'plain', 'data-extra aria-expanded="false" aria-controls="extra"') + button('Settings', 'plain', `data-edit="${id}"`), `<ul class="crew">${people.map((r) => `<li style="--team:${r.color}">${face(r)}<span>${safe(r.name)}</span>${r.id === c.lead ? '<b class="chip make">★ Lead</b>' : ''}</li>`).join('') || none('Nobody is in this channel yet.')}</ul>
-      <div class="ask">${button('Call everyone', 'main', `data-call="${id}" ${here ? '' : 'disabled'}`)}</div>`)
+      <div class="ask">${button('Call everyone', 'main', `data-call="${id}" ${here ? '' : 'disabled'}`)}</div>`, false, calm)
   }
   const crewRows = () => order.filter((r) => r.name.toLowerCase().includes(seek.trim().toLowerCase())).map((r) => {
     const on = state.draft!.members.includes(r.id)

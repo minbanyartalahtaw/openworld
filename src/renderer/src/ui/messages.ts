@@ -21,8 +21,8 @@ const timeOf = (at: number) => {
 const folder = (shut: boolean) => `<svg viewBox="0 0 28 24" aria-hidden="true"><path d="M3 19V6q0-2.5 2.5-2.5h5l3 3.5h8.5q2.5 0 2.5 2.5V19q0 2-2 2H5q-2 0-2-2z" fill="var(--main)" stroke="var(--fine)" stroke-width="2.6" stroke-linejoin="round"/>${shut ? '' : '<path d="M3.5 20.5l3.5-9h19l-3.5 9z" fill="#ffd873" stroke="var(--fine)" stroke-width="2.6" stroke-linejoin="round"/>'}</svg>`
 
 /** The view with all chats in a list, and the switch between it and the town. */
-export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (id: string) => void) => {
-  const { panel, state, desk, close, leaveOpen } = shell
+export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (id: string, calm?: boolean) => void) => {
+  const { panel, state, desk, close, leaveOpen, hangUp, over } = shell
   const [views, box] = [find('#views'), find('#desk')]
   const narrow = matchMedia('(max-width: 820px)')
   let word = ''
@@ -41,7 +41,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
   /** Whether there is only room for the list or the chat. The list of pictures always fits beside the chat. */
   const tight = () => narrow.matches && !folded()
 
-  const looking = (id: string) => state.showing === `chat ${id}` && !document.hidden
+  const looking = (id: string) => state.chat === id && !document.hidden && !(over.matches && !panel.hidden)
   const line = ({ agent, last }: Chat) => {
     const live = agent && liveOf(agent.id)
     if (live && live.status !== 'idle' && live.status !== 'done') return `<span data-live="${live.status}">${statusWords[live.status]}</span>`
@@ -51,7 +51,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
   }
   const row = (chat: Chat) => {
     const { id, name, color, agent, last, news } = chat
-    const open = state.last === id && !panel.hidden
+    const open = state.chat === id
     return `<li class="agent" draggable="true" data-chat="${id}" style="--team:${color}"><button class="about" ${agent ? 'data-talk' : 'data-channel'}="${id}" ${open ? 'aria-current="true"' : ''} ${folded() ? `title="${safe(name)}" aria-label="${safe(name)}${news ? `, ${news} new` : ''}"` : ''}>${agent ? face(agent) : pic('channel')}<div><p><b>${safe(name)}</b>${last ? `<time>${timeOf(last.at)}</time>` : ''}</p><p>${line(chat)}${news ? `<b class="news" aria-label="${news} new">${news > 99 ? '99+' : news}</b>` : ''}</p></div></button></li>`
   }
 
@@ -66,7 +66,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
       const name = safe(group.name)
       const news = own.reduce((sum, chat) => sum + chat.news, 0)
       const asks = own.some(({ agent }) => agent && liveOf(agent.id)?.status === 'needs_user')
-      const here = !panel.hidden && own.some(({ id }) => id === state.last)
+      const here = own.some(({ id }) => id === state.chat)
       return `<li class="pack${shut ? ' shut' : ''}" data-pack="${at}"><div class="lid${shut && here ? ' here' : ''}" draggable="true"><button class="fold" data-knob="fold" data-at="${at}" aria-expanded="${!shut}" title="${name}"><b>${name}</b><span>(${own.length})</span>${shut && asks ? `<em data-live="needs_user">${statusWords.needs_user}</em>` : ''}${shut && news ? `<b class="news" aria-label="${news} new">${news > 99 ? '99+' : news}</b>` : ''}${folder(shut)}</button><button class="tune" data-group="${at}" title="Change this group" aria-label="Change the group ${name}">${pic('gear')}</button></div>${shut ? '' : `<ul>${rows || '<li class="blank">Drag a chat here.</li>'}</ul>`}</li>`
     }
     return part(null, -1) + groups().map(part).join('')
@@ -110,8 +110,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
     else draw()
   }
   const seen = () => {
-    const id = /^chat ([^.]+)$/.exec(state.showing)?.[1]
-    if (id && looking(id)) markSeen(id)
+    if (state.chat && !state.chat.includes('.') && looking(state.chat)) markSeen(state.chat)
   }
 
   const turn = (view: View) => {
@@ -148,13 +147,15 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
     }
     if (what === 'shade') brains.settings.shade = brains.settings.shade === 'dark' ? 'light' : 'dark'
     else if (what === 'list') {
-      const covered = narrow.matches && folded() && !panel.hidden
+      const covered = narrow.matches && folded() && Boolean(state.chat || state.showing)
       if (covered && leaveOpen()) return
       brains.settings.list = folded() ? 'full' : 'icons'
       // The pictures have no search box, so nothing may stay hidden by an old search.
       word = box.querySelector<HTMLInputElement>('#look')!.value = ''
-      if (covered) close()
-      else if (panel.hidden) home()
+      if (covered) {
+        close()
+        if (state.chat) close()
+      } else if (!state.chat && panel.hidden) home()
     } else return
     dress()
     draw()
@@ -210,19 +211,24 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
   Object.assign(desk, {
     home,
     show,
+    renew: () => { if (state.view === 'messages' && inbox().some((chat) => chat.id === state.chat)) show(state.chat, true) },
     leave: () => turn('world'),
     turned: () => {
       seen()
       // The page that opens is not in its place yet.
       queueMicrotask(() => {
-        const gone = /^chat ([^.]+)$/.exec(state.showing)?.[1]
-        if (gone && !inbox().some((chat) => chat.id === gone)) return close()
+        const { chat } = state
+        if (chat && !chat.includes('.') && !inbox().some(({ id }) => id === chat)) {
+          if (state.view !== 'messages') return close()
+          hangUp()
+          return home()
+        }
         draw()
         if (state.view === 'messages') list.querySelector('[aria-current]')?.closest('li')?.scrollIntoView({ block: 'nearest' })
       })
     }
   })
-  narrow.addEventListener('change', () => { if (state.view === 'messages' && panel.hidden) home() })
+  narrow.addEventListener('change', () => { if (state.view === 'messages' && !state.chat && panel.hidden) home() })
   document.addEventListener('visibilitychange', () => {
     seen()
     draw()
@@ -233,6 +239,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
 
   return {
     draw,
+    show,
     groups: pages,
     press,
     turn,
@@ -245,6 +252,6 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
       draw()
     },
     /** Whether only the chat is open, so there is nothing to close. */
-    resting: () => state.view === 'messages' && !tight() && state.showing === `chat ${state.last}`
+    resting: () => state.view === 'messages' && !tight() && !state.showing
   }
 }
