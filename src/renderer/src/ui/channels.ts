@@ -16,7 +16,7 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
     apply()
     tell(`${c.name} was deleted.`, undo)
   }))
-  const rows = () => channels.filter((c) => c.name.toLowerCase().includes(word.trim().toLowerCase())).map((c) => `<li class="agent" style="--team:${c.color}">${pic('group')}<div><b>${safe(c.name)}</b><span>${headcount(c)}${c.lead ? `. Lead: ${safe(nameOf(c.lead)!)}` : ''}</span>${now.plan.spots.has(c.id) ? '' : '<span class="no">No free place on the map. Make room in Layout.</span>'}</div>${button('Open', 'go', `data-channel="${c.id}"`)}</li>`).join('') || none('No channel with that name.')
+  const rows = () => channels.filter((c) => c.name.toLowerCase().includes(word.trim().toLowerCase())).map((c) => `<li class="agent" style="--team:${c.color}"><button class="about" data-channel="${c.id}" aria-label="Open the chat of ${safe(c.name)}">${pic('group')}<div><b>${safe(c.name)}</b><span>${headcount(c)}${c.lead ? `. Lead: ${safe(nameOf(c.lead)!)}` : ''}</span>${now.plan.spots.has(c.id) ? '' : '<span class="no">No free place on the map. Make room in Layout.</span>'}</div></button><span class="pair">${button('Settings', 'plain', `data-edit="${c.id}" aria-label="Settings of ${safe(c.name)}"`)}</span></li>`).join('') || none('No channel with that name.')
   const list = () => {
     word = ''
     return channels.length ? open('channels', 'Channels', pic('chat'), `<input class="field" id="search" aria-label="Search channels" placeholder="Search channels"><ul class="places tall">${rows()}</ul><div class="ask foot">${button(channels.length < most ? 'New channel' : `Full: ${most} channels`, 'main', `data-edit="" ${channels.length < most ? '' : 'disabled'}`, 'chat')}</div>`)

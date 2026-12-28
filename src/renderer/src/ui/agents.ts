@@ -23,7 +23,7 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     const loss = (n: number, one: string, many: string) => (n ? `<li>${count(n, one, many)}</li>` : '')
     ask(`Delete ${who}?`, `<p>The house and the agent go together. You lose:</p><ul class="losses"><li>The house of ${who}</li>${loss(memory.length, 'saved memory', 'saved memories')}${loss(tasks.length, 'task', 'tasks')}${mine.length ? `<li>The seat in ${mine.join(', ')}</li>` : ''}</ul><p>Only grass stays there. Other houses do not move.</p>`, 'Delete', () => drop([agent.id], `${agent.name} was deleted.`))
   }
-  const rows = () => residents.filter((r) => r.name.toLowerCase().includes(word.trim().toLowerCase())).sort((a, b) => a.slot - b.slot).map((r) => `<li class="agent" style="--team:${r.color}"><button class="about" data-agent="${r.id}" aria-label="Settings of ${safe(r.name)}">${face(r)}<div><b>${safe(r.name)}</b><span>House ${r.slot + 1}. ${status(r.id)}</span></div></button><span class="pair">${button('Talk', 'go', `data-talk="${r.id}"`)}</span></li>`).join('') || none('No agent with that name.')
+  const rows = () => residents.filter((r) => r.name.toLowerCase().includes(word.trim().toLowerCase())).sort((a, b) => a.slot - b.slot).map((r) => `<li class="agent" style="--team:${r.color}"><button class="about" data-talk="${r.id}" aria-label="Talk to ${safe(r.name)}">${face(r)}<div><b>${safe(r.name)}</b><span>House ${r.slot + 1}. ${status(r.id)}</span></div></button><span class="pair">${button('Settings', 'plain', `data-agent="${r.id}" aria-label="Settings of ${safe(r.name)}"`)}</span></li>`).join('') || none('No agent with that name.')
   const list = () => {
     const full = residents.length >= limit
     word = ''

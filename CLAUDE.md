@@ -298,8 +298,8 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — ui polish — everything about an agent is on one page, Settings: name, instructions, AI, look, color, rules, memories, usage, files, folder and Delete. The page and every button to it are called Settings, not Details or Edit. There is no Go in button. The Agents list, the chat, the town card and the settings desk in its house all open this page. This replaces the earlier lines about an Edit page.
 - 2026-12-28 — ui polish — the bottom of Settings shows Delete and Talk. After a change it shows Undo changes and Save, and leaving asks once first. Switches under Rules work at once.
 - 2026-12-28 — ui polish — a channel has the same kind of Settings page, with Delete and Open chat at the bottom.
-- 2026-12-28 — ui polish — the Agents list always has a search box, and each row has only Talk. There is no Show button; a click on the row opens Settings.
-- 2026-12-28 — ui polish — the Channels list always has a search box too. Each row has only Open. There is no Show button.
+- 2026-12-28 — ui polish — the Agents list always has a search box, and a click anywhere on a row opens the chat. The only button in a row is Settings.
+- 2026-12-28 — ui polish — the Channels list always has a search box too. Its rows work the same: a click opens the chat, the button opens Settings.
 - 2026-12-28 — ui polish — app settings are one window, opened with the gear top right in the town and in houses (not in Layout mode): AI service, Agents, Usage and limits, General, Data and about. It replaces the AI settings page. Settings in My house keeps only the color and Layout.
 - 2026-12-28 — ui polish — the gear has a still red dot only when the list of AI services is loaded and none is ready.
 - 2026-12-28 — ui polish — text size (Normal, Large 1.15, Larger 1.3) is the page zoom, set by main, so every px size, label and click scales together.
