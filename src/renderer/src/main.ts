@@ -2,8 +2,8 @@ import '@fontsource/lilita-one'
 import '@fontsource-variable/rubik'
 import { api, loadTown } from './state/store'
 import { startLive } from './state/live'
-import { loadSettings } from './state/mind'
-import { restore, save, saver } from './state/town'
+import { brains, loadSettings } from './state/mind'
+import { clock, restore, save, saver } from './state/town'
 import { startUi } from './ui'
 import { makeIcons } from './ui/icons'
 import './ui/style.css'
@@ -18,6 +18,11 @@ const start = async () => {
   await loadSettings()
   if (!restore(saved)) {
     if (saved.town) await api().town.setAside()
+    save()
+  }
+  const { opens } = brains.settings
+  if (opens !== 'last' && opens !== clock.time) {
+    clock.time = opens
     save()
   }
   problems.push(...await api().app.problems())
