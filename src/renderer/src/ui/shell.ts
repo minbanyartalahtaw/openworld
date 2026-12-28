@@ -1,6 +1,7 @@
 import { type Channel as ChannelData } from '../../../shared/town'
-import { type Resident, type Undo, channels, residents, save, saver, seatAll } from '../state/town'
+import { type Resident, type Undo, channels, residents, save, saver } from '../state/town'
 import type { Game, Pick } from '../world/game'
+import { seatAll } from '../world/homes'
 import { now, room } from '../world/plan'
 import type { Place } from '../world/village'
 import { button, face, find, pic, safe } from './html'
@@ -26,7 +27,7 @@ export const makeShell = (game: Game) => {
   const tally = () => {
     find('#total').textContent = `${residents.length + 1} ${residents.length ? 'houses' : 'house'}`
     find('#counts').hidden = !residents.length
-    find('#demo').textContent = residents.length ? 'Agents walk around, but they cannot work or answer yet.' : 'Only you live here. Open Agents to create your first one.'
+    find('#demo').textContent = residents.length ? 'Click an agent and press Talk to give it something to do.' : 'Only you live here. Open Agents to create your first one.'
     find('#kinds').textContent = `${residents.length} of ${room} agents, ${channels.length} ${channels.length === 1 ? 'channel' : 'channels'}`
   }
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'chat' : p.id === 'library' ? 'library' : 'house'))

@@ -1,7 +1,10 @@
-import { type Kind, times } from '../../../shared/town'
+import { type AgentKind, times } from '../../../shared/town'
+import type { AgentEvent, AgentStatus } from '../../../shared/agent-events'
+import { liveOf } from '../state/live'
 import { api } from '../state/store'
-import { type Resident, addNote, channels, clock, dropNote, mine, nameTaken, ownerAt, profileOf, residents, save, trayOf } from '../state/town'
-import { type Game, statusText, twice } from '../world/game'
+import { type Resident, addNote, channels, clock, dropNote, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
+import { type Game, type Job, statusText, twice } from '../world/game'
+import { trayOf } from '../world/homes'
 import { now } from '../world/plan'
 import { timeNames } from '../world/time'
 import { makeAgents } from './agents'
@@ -11,8 +14,12 @@ import { type Shelf, makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
 import { icons } from './icons'
 import { makeLibrary } from './library'
+import { makeMind } from './mind'
 import { startPlanner } from './planner'
 import { makeShell } from './shell'
+
+/** How the town shows what an agent does. */
+const jobs: Partial<Record<AgentStatus, Job>> = { queued: 'wait', thinking: 'work', tool: 'work', needs_user: 'alert', error: 'stuck' }
 
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
@@ -44,8 +51,9 @@ export const startUi = (game: Game) => {
   }
 
   const library = makeLibrary(shell)
-  const chat = makeChat(shell)
+  const chat = makeChat({ ...shell, gather: (id) => game.gather(id) })
   const house = makeHouse(shell)
+  const mind = makeMind(shell)
   const agents = makeAgents(shell)
   const planner = startPlanner(game, hud, () => {
     frame()
@@ -81,6 +89,7 @@ export const startUi = (game: Game) => {
       return
     }
     if (what === 'buildings') return house.buildings()
+    if (what === 'ai') return mind.show()
     if (what === 'agents') return agents.list()
     if (what === 'channels') return team.list()
     if (what === 'library') return library.list()
@@ -137,8 +146,6 @@ export const startUi = (game: Game) => {
   setInterval(() => {
     if (document.hidden) return
     if (state.picked?.kind === 'person') setText(document.querySelector('#now'), statusText[game.statusOf(state.picked.id)])
-    const live = panel.querySelector<HTMLElement>('[data-live]')
-    if (live) setText(live, statusText[game.statusOf(live.dataset.live!)])
   }, 300)
 
   /** Changes the agent whose house you are in. */
@@ -154,7 +161,8 @@ export const startUi = (game: Game) => {
     const hit = (e.target as HTMLElement).closest<HTMLElement>('button')
     if (e.target === panel) return state.born ? undefined : close()
     if (!hit) return
-    const { find: seekId, enter: into, tone, forget, task, rule, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, file, kind, by } = hit.dataset
+    if (chat.press(hit.dataset)) return
+    const { find: seekId, enter: into, tone, forget, task, rule, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, file, kind, by, unkey } = hit.dataset
     const own = game.room?.place.owner && profileOf(game.room.place.owner)
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
@@ -168,7 +176,7 @@ export const startUi = (game: Game) => {
       const extra = panel.querySelector<HTMLElement>('#extra')!
       extra.hidden = !extra.hidden
       hit.setAttribute('aria-expanded', String(!extra.hidden))
-    } else if ('samples' in hit.dataset) library.toggleSamples()
+    } else if (unkey) mind.setKey(unkey, null)
     else if (file) library.show(file)
     else if (by) library.reset({ by })
     else if (kind !== undefined) {
@@ -203,7 +211,7 @@ export const startUi = (game: Game) => {
     } else if (shape !== undefined) agents.edit(shape)
     else if (fire) agents.remove(residents.find((r) => r.id === fire)!)
     else if (talk) chat.chat(residents.find((r) => r.id === talk)!)
-    else if (born && hat) agents.wear(hat as Kind)
+    else if (born && hat) agents.wear(hat as AgentKind)
     else if (draft && member) team.toggleMember(member)
     else if (draft && lead) team.setLead(lead)
     else if ((draft ?? born) && paint) {
@@ -261,12 +269,23 @@ export const startUi = (game: Game) => {
     else house.search(field.value)
   })
 
+  document.addEventListener('change', (e) => {
+    const field = e.target as HTMLSelectElement
+    if (!field.dataset.mind) return
+    const agent = state.born ?? residents.find((r) => r.id === game.room?.place.owner?.id)
+    mind.change(field, agent?.mind ?? null, (next) => {
+      agent!.mind = next
+      if (!state.born) save()
+    })
+  })
+
   document.addEventListener('submit', (e) => {
     e.preventDefault()
     const form = e.target as HTMLElement
     if (form.dataset.form === 'chat') return chat.post(form)
     if (form.dataset.form === 'shelf') return house.addTo(form.dataset.shelf as Shelf, form.querySelector<HTMLInputElement>('#shelf')!.value.trim())
     const input = form.querySelector('input')!
+    if (form.dataset.form === 'key') return input.value.trim() ? mind.setKey(form.dataset.provider!, input.value.trim()) : input.focus()
     const text = input.value.trim()
     if (form.dataset.form === 'name' || form.dataset.form === 'agent') {
       const area = form.querySelector('textarea')!
@@ -307,5 +326,11 @@ export const startUi = (game: Game) => {
   game.show('village')
   frame()
   if (trayOf(now.plan).length) planner(true)
-  return shell
+  /** An agent did something, or was already busy when the page opened. */
+  const hear = (id: string, event?: AgentEvent) => {
+    game.setJob(id, jobs[liveOf(id)?.status ?? 'idle'] ?? null)
+    chat.hear(id, event)
+  }
+  void mind.refresh()
+  return { ...shell, hear }
 }

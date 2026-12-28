@@ -2,6 +2,7 @@ import { limits } from '../../../shared/town'
 import { type Resident, addNote, channelsOf, dropNote, mine, profileOf, residents, save, tones } from '../state/town'
 import { statusText } from '../world/game'
 import { style } from '../world/style'
+import { mindFields } from './mind'
 import { button, pic, safe, tick, toneButtons } from './html'
 import type { Shell } from './shell'
 
@@ -70,6 +71,7 @@ export const makeHouse = ({ game, panel, open, badge, tell, attempt }: Shell) =>
     if (what === 'tasks') return open('tasks', `${who}: tasks`, pic('check'), `<ul class="notes">${own.tasks.map(([t, done], i) => tick(safe(t), done, `data-task="${agent.id}:${i}"`)).join('') || '<li>No tasks yet.</li>'}</ul>`)
     if (what === 'routines') return open('routines', `${who}: routines`, pic('alert'), `<ul class="notes">${own.routines.map(([when, t]) => `<li><span><b>${safe(when)}</b><br>${safe(t)}</span></li>`).join('') || '<li>No routines yet.</li>'}</ul>`)
     return open('settings', `${who}: settings`, pic('gear'), `<form class="stack" data-form="name"><label for="name">Name</label><input class="field" id="name" maxlength="${limits.name}" required value="${who}"><label for="guide">Instructions</label><textarea class="field" id="guide" maxlength="${limits.instructions}" rows="5" required>${safe(agent.instructions)}</textarea><div class="ask">${button('Save', 'go')}</div></form>
+      <h3>AI</h3>${mindFields(agent.mind)}
       <h3>Color of the house and clothes</h3>${toneButtons(tones, agent.color, 'tone')}
       <h3>Rules</h3><ul class="set">${own.switches.map(([t, on], i) => row(t, on, `data-rule="${i}"`)).join('')}</ul>
       <h3>Channels</h3><div class="wrap">${channelsOf(agent.id).map((c) => button(safe(c.name), 'info', `data-channel="${c.id}"`)).join('') || '<p>Not in a channel yet.</p>'}</div>
@@ -77,7 +79,7 @@ export const makeHouse = ({ game, panel, open, badge, tell, attempt }: Shell) =>
       <h3>Delete</h3>${button('Delete this agent', 'stop', 'data-open="delete"', 'bin')}`)
   }
   const settings = () => {
-    open('settings', 'My house', pic('gear'), `<h3>Color of my house</h3>${toneButtons([...tones, '#3f6fe0'], mine.color, 'tone')}<h3>My town</h3><p>Move houses, draw streets, plant trees, or clear the map and start clean.</p><div class="ask">${button('Open Layout', 'info', 'data-open="layout"', 'layout')}</div>`)
+    open('settings', 'My house', pic('gear'), `<h3>Color of my house</h3>${toneButtons([...tones, '#3f6fe0'], mine.color, 'tone')}<h3>AI</h3><p>Which model your agents use, how much they think, how many work at once, and how you are signed in.</p><div class="ask">${button('Open AI settings', 'info', 'data-open="ai"', 'star')}</div><h3>My town</h3><p>Move houses, draw streets, plant trees, or clear the map and start clean.</p><div class="ask">${button('Open Layout', 'info', 'data-open="layout"', 'layout')}</div>`)
   }
   return { buildings, search, shelfPanel, addTo, removeFrom, agentThing, settings }
 }

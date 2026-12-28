@@ -1,17 +1,21 @@
 import '@fontsource/lilita-one'
 import '@fontsource-variable/rubik'
 import { api, loadTown } from './state/store'
+import { startLive } from './state/live'
+import { loadSettings } from './state/mind'
 import { restore, save, saver } from './state/town'
 import { startUi } from './ui'
 import { makeIcons } from './ui/icons'
 import './ui/style.css'
 import { Game } from './world/game'
+import './world/homes'
 
 // Main waits for this answer before it closes the window, so a change from a moment ago is not lost.
 api().on('app:closing', () => { void saver.flush().then(() => api().app.readyToClose()) })
 
 const start = async () => {
   const { saved, problems } = await loadTown()
+  await loadSettings()
   if (!restore(saved)) {
     if (saved.town) await api().town.setAside()
     save()
@@ -22,6 +26,7 @@ const start = async () => {
   makeIcons()
   const game = new Game(document.querySelector<HTMLCanvasElement>('#world')!, document.querySelector<HTMLElement>('#labels')!)
   const shell = startUi(game)
+  await startLive(shell.hear)
   addEventListener('pagehide', () => void saver.flush())
   document.addEventListener('visibilitychange', () => { if (document.hidden) void saver.flush() })
   document.querySelector('#opening')!.classList.add('done')

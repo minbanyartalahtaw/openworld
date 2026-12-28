@@ -1,12 +1,13 @@
-import { type Kind, limits } from '../../../shared/town'
+import { type AgentKind, type Look, limits } from '../../../shared/town'
 import { files } from '../state/files'
-import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, profileOf, residents, reshape, saveAgent, tones } from '../state/town'
-import { statusText } from '../world/game'
-import type { Look } from '../world/style'
+import { statusOf } from '../state/live'
+import { blankAgent, channelsOf, dropAgents, freeSlot, limit, profileOf, residents, saveAgent, tones } from '../state/town'
+import { describe } from '../state/mind'
 import { button, count, face, pic, safe, toneButtons } from './html'
+import { mindFields } from './mind'
 import type { Shell } from './shell'
 
-const hats: [Kind, string][] = [['coordinator', 'Crown'], ['frontend', 'Beret'], ['logo', 'Pointed hat'], ['build', 'Helmet'], ['research', 'Explorer hat']]
+const hats: [AgentKind, string][] = [['coordinator', 'Crown'], ['frontend', 'Beret'], ['logo', 'Pointed hat'], ['build', 'Helmet'], ['research', 'Explorer hat']]
 
 /** The agent list, one agent's page, and creating, editing and deleting agents. */
 export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell, ask, attempt }: Shell) => {
@@ -25,7 +26,7 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     const loss = (n: number, one: string, many: string) => (n ? `<li>${count(n, one, many)}</li>` : '')
     ask(`Delete ${who}?`, `<p>The house and the agent go together. You lose:</p><ul class="losses"><li>The house of ${who}</li>${loss(memory.length, 'saved memory', 'saved memories')}${loss(tasks.length, 'task', 'tasks')}${mine.length ? `<li>The seat in ${mine.join(', ')}</li>` : ''}</ul><p>Only grass stays there. Other houses do not move.</p>`, 'Delete', () => drop([agent.id], `${agent.name} was deleted.`))
   }
-  const rows = () => residents.filter((r) => r.name.toLowerCase().includes(word.trim().toLowerCase())).sort((a, b) => a.slot - b.slot).map((r) => `<li class="agent" style="--team:${r.color}">${face(r)}<div><b>${safe(r.name)}</b><span>House ${r.slot + 1}. ${statusText[game.statusOf(r.id)]}</span></div><span class="pair">${button('Show', 'info', `data-find="home-${r.id}"`)}${button('Open', 'go', `data-agent="${r.id}"`)}</span></li>`).join('') || `<li>${residents.length ? 'No agent with that name.' : 'No agents yet. Create the first one below.'}</li>`
+  const rows = () => residents.filter((r) => r.name.toLowerCase().includes(word.trim().toLowerCase())).sort((a, b) => a.slot - b.slot).map((r) => `<li class="agent" style="--team:${r.color}">${face(r)}<div><b>${safe(r.name)}</b><span>House ${r.slot + 1}. ${statusOf(r.id)}</span></div><span class="pair">${button('Show', 'info', `data-find="home-${r.id}"`)}${button('Open', 'go', `data-agent="${r.id}"`)}</span></li>`).join('') || `<li>${residents.length ? 'No agent with that name.' : 'No agents yet. Create the first one below.'}</li>`
   const list = () => {
     const full = residents.length >= limit
     word = ''
@@ -34,18 +35,19 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
   const show = (id: string) => {
     const r = residents.find((o) => o.id === id)
     if (!r) return
-    open(`agent ${id}`, safe(r.name), face(r), `<p>House ${r.slot + 1}. ${safe(r.trait)}.</p><h3>Instructions</h3><div class="brief" tabindex="0">${safe(r.instructions) || 'No instructions yet.'}</div>
+    open(`agent ${id}`, safe(r.name), face(r), `<p>House ${r.slot + 1}. ${safe(r.trait)}. Uses ${safe(describe(r.mind))}.</p><h3>Instructions</h3><div class="brief" tabindex="0">${safe(r.instructions) || 'No instructions yet.'}</div>
       <h3>Channels</h3><div class="wrap">${channelsOf(id).map((c) => button(safe(c.name), 'info', `data-channel="${c.id}"`)).join('') || '<p>Not in a channel yet.</p>'}</div>
-      <h3>Files</h3>${files().some((f) => f.who === id) ? button('See files in the Library', 'info', `data-by="${id}"`) : '<p>No files yet.</p>'}
+      <h3>Files</h3>${files().some((f) => f.who === id) ? button('See files in the Library', 'info', `data-by="${id}"`) : '<p>Open the agent’s folder from Settings in its house.</p>'}
       <div class="ask">${button('Talk', 'go', `data-talk="${id}"`)}${button('Go in', 'main', `data-enter="home-${id}"`)}${button('Edit', 'info', `data-shape="${id}"`)}${button('Delete', 'stop', `data-fire="${id}"`)}</div>`)
   }
   const edit = (id: string, slot = freeSlot()) => {
     const old = residents.find((r) => r.id === id)
-    if (!old && slot === undefined) return list()
-    const next: Resident = old ? { ...old } : blankAgent(slot)
+    const next = old ? { ...old } : slot === undefined ? null : blankAgent(slot)
+    if (!next) return list()
     open('shape', old ? `Edit ${safe(old.name)}` : 'Create New Agent', `<span id="face">${face(next)}</span>`, `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="${limits.name}" required value="${safe(next.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="${limits.instructions}" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(next.instructions)}</textarea></form>
       <h3>Look</h3><div class="hats">${hats.map(([kind, text]) => `<button aria-label="${text}" aria-pressed="${kind === next.kind}" data-hat="${kind}">${face({ ...next, kind })}</button>`).join('')}</div>
       <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
+      <h3>AI</h3>${mindFields(next.mind)}
       <div class="ask">${button('Cancel', 'plain', old ? `data-agent="${id}"` : game.designing ? 'data-close' : 'data-open="agents"')}${button(old ? 'Save' : 'Create New Agent', 'go', 'form="agent"')}</div>`, old ? '' : 'The agent gets a house in town.')
     state.born = next
     if (!old) panel.querySelector<HTMLElement>('#aname')!.focus()
@@ -54,7 +56,7 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     panel.querySelector('#face')!.innerHTML = face(state.born!)
     panel.querySelectorAll<HTMLElement>('[data-hat]').forEach((b) => {
       const look = { ...state.born! }
-      reshape(look, b.dataset.hat as Kind)
+      look.kind = b.dataset.hat as AgentKind
       b.innerHTML = face(look)
       b.setAttribute('aria-pressed', String(b.dataset.hat === state.born!.kind))
     })
@@ -79,8 +81,8 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     word = text
     panel.querySelector('.places')!.innerHTML = rows()
   }
-  const wear = (hat: Kind) => {
-    reshape(state.born!, hat)
+  const wear = (hat: AgentKind) => {
+    state.born!.kind = hat
     restyle()
   }
   return { list, show, edit, remove, settle, restyle, wear, search }

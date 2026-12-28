@@ -1,4 +1,4 @@
-import type { Look } from '../world/style'
+import type { Look } from '../../../shared/town'
 import { faceOf, icons } from './icons'
 
 export type Tone = 'go' | 'main' | 'info' | 'stop' | 'plain'
