@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Settings } from '../../shared/agent-events'
 import { type MapSnapshot, type NewAgent, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
@@ -242,7 +243,7 @@ test('a model, a conversation and settings are still there after a restart', () 
   const { id } = store.agents.create(draft('Ann', 0))
   const mind = { model: { provider: 'claude', id: 'opus' }, thinking: 'high' }
   const talk = { session: { provider: 'claude', id: 's1' }, heard: 7, since: 2, cost: 0.25, fill: { used: 900, size: 100_000 }, forgot: ['Likes tea'], version: 2 }
-  const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5, budget: 2, opens: 'midnight', text: 'larger', picture: 'high' } as const
+  const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5, budget: 2, opens: 'midnight', text: 'larger', picture: 'high', view: 'messages', list: 'icons', shade: 'dark', groups: [{ name: 'Work', chats: [id], shut: true }] } satisfies Settings
   store.agents.update(id, { mind })
   store.agents.keepTalk(id, talk)
   store.settings.save(next)
@@ -256,7 +257,7 @@ test('settings from before a choice existed keep what was chosen', () => {
   const old = { model: { provider: 'claude', id: 'opus' }, thinking: 'high', atOnce: 7, budget: 5 }
   writeFileSync(join(root, 'settings.json'), JSON.stringify({ version: 1, ...old }))
   reopen()
-  expect(store.settings.load()).toEqual({ ...old, opens: 'last', text: 'normal', picture: 'auto' })
+  expect(store.settings.load()).toEqual({ ...old, opens: 'last', text: 'normal', picture: 'auto', view: 'world', list: 'full', shade: 'light', groups: [] })
   expect(store.problems()).toEqual([])
 })
 
