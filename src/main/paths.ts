@@ -7,6 +7,7 @@ const ensured = (dir: string): string => {
   return dir
 }
 
-export const dataRoot = (): string => ensured(app.getPath('userData'))
+/** The data folder. `npm run dev` has its own inside it, so testing never changes the real town. */
+export const dataRoot = (): string => ensured(app.isPackaged ? app.getPath('userData') : join(app.getPath('userData'), 'dev'))
 export const logsDir = (): string => ensured(join(dataRoot(), 'logs'))
 export const windowStateFile = (): string => join(dataRoot(), 'window-state.json')

@@ -1,9 +1,11 @@
 import { BrowserWindow, screen } from 'electron'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import type { IpcEvent, IpcEvents } from '../shared/ipc'
 import { devServerUrl } from './dev'
 import { windowStateFile } from './paths'
+import { writeJson } from './store/files'
 import { minSize, readWindowState, type WindowState } from './window-state'
 
 const pageFile = join(import.meta.dirname, '../renderer/index.html')
@@ -26,10 +28,39 @@ function loadState(): WindowState | null {
 function saveState(window: BrowserWindow): void {
   const state: WindowState = { ...window.getNormalBounds(), maximized: window.isMaximized() }
   try {
-    writeFileSync(windowStateFile(), JSON.stringify(state))
+    writeJson(windowStateFile(), state)
   } catch (error) {
     console.error('Could not save the window state', error)
   }
+}
+
+/** How long a closing window waits for the page to save. */
+const patience = 3000
+let finish: (() => void) | null = null
+
+/** The page has saved everything, so its window can go now. */
+export const finishClosing = (): void => finish?.()
+
+/** Closing takes two steps: the page saves its last changes first, and then the window goes. */
+function closeAfterSaving(window: BrowserWindow): void {
+  window.on('close', (event) => {
+    saveState(window)
+    if (window.webContents.isCrashed()) return
+    event.preventDefault()
+    if (finish) return
+    const timer = setTimeout(() => finish?.(), patience)
+    finish = () => {
+      clearTimeout(timer)
+      finish = null
+      window.destroy()
+    }
+    tell(window, 'app:closing', undefined)
+  })
+}
+
+/** Sends an event to the page. */
+function tell<E extends IpcEvent>(window: BrowserWindow, event: E, payload: IpcEvents[E]): void {
+  window.webContents.send(event, payload)
 }
 
 export function createMainWindow(): BrowserWindow {
@@ -58,7 +89,7 @@ export function createMainWindow(): BrowserWindow {
     if (state?.maximized) window.maximize()
     window.show()
   })
-  window.on('close', () => saveState(window))
+  closeAfterSaving(window)
 
   const loading = devServerUrl ? window.loadURL(devServerUrl) : window.loadFile(pageFile)
   loading.catch((error: unknown) => console.error('Could not load the app page', error))

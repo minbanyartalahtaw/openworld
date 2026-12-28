@@ -1,8 +1,11 @@
-import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { app, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import type { IpcChannel, IpcRequest, IpcResponse, Platform } from '../shared/ipc'
 import { isSamePage } from './app-url'
 import { dataRoot } from './paths'
-import { appUrl } from './window'
+import type { Store } from './store'
+import { agentChanges, agentIds, anAgentId, aChannelId, changedChannel, type Check, filled, listOf, maybe, newAgent, newChannel, shape, shelves, slot, text, thread, town, whole } from './store/checks'
+import { appUrl, finishClosing } from './window'
+import { limits } from '../shared/town'
 
 function fromOurPage({ senderFrame }: IpcMainInvokeEvent): boolean {
   return senderFrame !== null && senderFrame.parent === null && isSamePage(senderFrame.url, appUrl)
@@ -32,7 +35,12 @@ function platform(): Platform {
   return name === 'linux' || name === 'win32' || name === 'darwin' ? name : 'other'
 }
 
-export function registerIpc(): void {
+const owner: Check<string> = (value, at) => (value === 'me' ? value : anAgentId(value, at))
+const oneAgent = shape<{ id: string }>({ id: anAgentId })
+const oneChannel = shape<{ id: string }>({ id: aChannelId })
+const oneNote = shape<{ owner: string; id: string }>({ owner, id: text(255) })
+
+export function registerIpc(store: Store): void {
   handle('app:info', noPayload, () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -41,4 +49,37 @@ export function registerIpc(): void {
     chrome: process.versions.chrome,
     dataRoot: dataRoot()
   }))
+  handle('app:problems', noPayload, () => store.problems())
+  handle('app:readyToClose', noPayload, finishClosing)
+
+  handle('town:load', noPayload, () => store.town.load())
+  handle('town:save', town, (next) => store.town.save(next))
+  handle('town:setAside', noPayload, () => store.town.setAside())
+  // The import checks the payload itself, because a damaged old town is an answer and not an error.
+  handle('town:import', (payload) => payload, (old) => store.importOld(old))
+
+  handle('agents:list', noPayload, () => store.agents.list())
+  handle('agents:create', newAgent, (agent) => store.agents.create(agent))
+  handle('agents:update', shape({ id: anAgentId, changes: agentChanges }), ({ id, changes }) => store.agents.update(id, changes))
+  handle('agents:delete', shape({ ids: agentIds }), ({ ids }) => store.deleteAgents(ids))
+  handle('agents:restore', shape({ agents: listOf(shape({ id: anAgentId, slot }), limits.agents) }), ({ agents }) => store.restoreAgents(agents))
+  handle('agents:openFolder', oneAgent, async ({ id }) => {
+    const problem = await shell.openPath(store.agents.folder(id))
+    if (problem) throw new Error(problem)
+  })
+
+  handle('me:load', noPayload, () => store.me.load())
+  handle('me:save', shelves, (mine) => store.me.save(mine))
+  handle('notes:add', shape({ owner, text: filled(limits.note) }), (note) => store.notes(note.owner).add(note.text))
+  handle('notes:remove', oneNote, (note) => store.notes(note.owner).remove(note.id))
+  handle('notes:restore', oneNote, (note) => store.notes(note.owner).restore(note.id))
+
+  handle('channels:list', noPayload, () => store.channels.list())
+  handle('channels:create', newChannel, (channel) => store.channels.create(channel))
+  handle('channels:update', changedChannel, (channel) => store.channels.update(channel))
+  handle('channels:delete', oneChannel, ({ id }) => store.channels.delete(id))
+  handle('channels:restore', oneChannel, ({ id }) => store.channels.restore(id))
+
+  handle('messages:list', shape({ thread, before: maybe(whole(1, Number.MAX_SAFE_INTEGER)) }), (page) => store.readMessages(page.thread, page.before))
+  handle('messages:add', shape({ thread, text: filled(limits.message) }), (message) => store.addMessage(message.thread, { who: 'player', name: 'You', text: message.text }))
 }
