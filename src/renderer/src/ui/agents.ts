@@ -1,4 +1,4 @@
-import type { Kind } from '../../../shared/town'
+import { type Kind, limits } from '../../../shared/town'
 import { files } from '../state/files'
 import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, profileOf, residents, reshape, saveAgent, tones } from '../state/town'
 import { statusText } from '../world/game'
@@ -9,16 +9,15 @@ import type { Shell } from './shell'
 const hats: [Kind, string][] = [['coordinator', 'Crown'], ['frontend', 'Beret'], ['logo', 'Pointed hat'], ['build', 'Helmet'], ['research', 'Explorer hat']]
 
 /** The agent list, one agent's page, and creating, editing and deleting agents. */
-export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell, ask }: Shell) => {
+export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell, ask, attempt }: Shell) => {
   let word = ''
 
-  const drop = (ids: string[], text: string) => {
-    const undo = dropAgents(ids)
+  const drop = (ids: string[], text: string) => attempt(() => dropAgents(ids), (undo) => {
     const owner = game.room?.place.owner
     if (owner && ids.includes(owner.id)) game.leave()
     apply()
     tell(text, undo)
-  }
+  })
   const remove = (agent: Look) => {
     const { memory, tasks } = profileOf(agent)
     const mine = channelsOf(agent.id).map((c) => safe(c.name))
@@ -44,7 +43,7 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     const old = residents.find((r) => r.id === id)
     if (!old && slot === undefined) return list()
     const next: Resident = old ? { ...old } : blankAgent(slot)
-    open('shape', old ? `Edit ${safe(old.name)}` : 'Create New Agent', `<span id="face">${face(next)}</span>`, `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="24" required value="${safe(next.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="4000" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(next.instructions)}</textarea></form>
+    open('shape', old ? `Edit ${safe(old.name)}` : 'Create New Agent', `<span id="face">${face(next)}</span>`, `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="${limits.name}" required value="${safe(next.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="${limits.instructions}" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(next.instructions)}</textarea></form>
       <h3>Look</h3><div class="hats">${hats.map(([kind, text]) => `<button aria-label="${text}" aria-pressed="${kind === next.kind}" data-hat="${kind}">${face({ ...next, kind })}</button>`).join('')}</div>
       <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
       <div class="ask">${button('Cancel', 'plain', old ? `data-agent="${id}"` : game.designing ? 'data-close' : 'data-open="agents"')}${button(old ? 'Save' : 'Create New Agent', 'go', 'form="agent"')}</div>`, old ? '' : 'The agent gets a house in town.')
@@ -61,19 +60,20 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     })
   }
   const settle = (name: string, instructions: string) => {
-    const look = Object.assign(state.born!, { name, instructions })
-    const fresh = !residents.some((r) => r.id === look.id)
-    if (!saveAgent(look)) return tell('The map has no free place for a new house. Make room in Layout.')
-    close()
-    apply()
-    if (!fresh) return show(look.id)
-    if (!game.designing) {
-      if (game.room) game.leave()
-      frame()
-      game.look(`home-${look.id}`)
-      game.select({ kind: 'place', id: `home-${look.id}` })
-    }
-    tell(`${name} moved in at house ${look.slot + 1}.`)
+    const draft = Object.assign(state.born!, { name, instructions })
+    attempt(() => saveAgent(draft), (look) => {
+      if (!look) return tell('The map has no free place for a new house. Make room in Layout.')
+      close()
+      apply()
+      if (draft.id) return show(look.id)
+      if (!game.designing) {
+        if (game.room) game.leave()
+        frame()
+        game.look(`home-${look.id}`)
+        game.select({ kind: 'place', id: `home-${look.id}` })
+      }
+      tell(`${name} moved in at house ${look.slot + 1}.`)
+    })
   }
   const search = (text: string) => {
     word = text

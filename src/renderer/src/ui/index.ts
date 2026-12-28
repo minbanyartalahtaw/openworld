@@ -1,5 +1,6 @@
 import { type Kind, times } from '../../../shared/town'
-import { type Resident, channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save, trayOf } from '../state/town'
+import { api } from '../state/store'
+import { type Resident, addNote, channels, clock, dropNote, mine, nameTaken, ownerAt, profileOf, residents, save, trayOf } from '../state/town'
 import { type Game, statusText, twice } from '../world/game'
 import { now } from '../world/plan'
 import { timeNames } from '../world/time'
@@ -28,7 +29,7 @@ const drawHud = (hud: HTMLElement) => {
 export const startUi = (game: Game) => {
   drawHud(find('#hud'))
   const shell = makeShell(game)
-  const { panel, hud, state, tally, badge, close, enter, leave, frame, apply, tell, hush } = shell
+  const { panel, hud, state, tally, badge, close, enter, leave, frame, apply, tell, hush, attempt } = shell
   const [actions, prompt, hour] = ['.actions', '#prompt', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let calm = 0
 
@@ -183,9 +184,13 @@ export const startUi = (game: Game) => {
       const undo = state.back
       hush()
       close()
-      const back = undo?.()
-      apply()
-      tell(back ? 'Everything is back.' : 'There is no free place for that now.')
+      if (undo) attempt(undo, (back) => {
+        apply()
+        tell(back ? 'Everything is back.' : 'There is no free place for that now.')
+      })
+    } else if ('folder' in hit.dataset) {
+      const id = game.room?.place.owner?.id
+      if (id) attempt(() => api().agents.openFolder({ id }), () => {})
     } else if (group) {
       state.draft = null
       team.show(group)
@@ -230,9 +235,7 @@ export const startUi = (game: Game) => {
       change((look) => { look.color = tone })
       fields().forEach((f, i) => (f.value = typed[i]))
     } else if (forget && own) {
-      own.memory.splice(Number(forget), 1)
-      save()
-      openThing('memory')
+      attempt(() => dropNote(game.room!.place.owner!.id, own.memory[Number(forget)].id), () => openThing('memory'))
     } else if (task) {
       const [id, i] = task.split(':')
       const item = profileOf(residents.find((a) => a.id === id)!).tasks[Number(i)]
@@ -281,10 +284,10 @@ export const startUi = (game: Game) => {
     if (!text) return
     if (form.dataset.form === 'draft' && state.draft) return team.settle(text)
     if (form.dataset.form === 'memory') {
-      profileOf(game.room!.place.owner!).memory.push(text)
-      save()
-      openThing('memory')
-      panel.querySelector('input')!.focus()
+      attempt(() => addNote(game.room!.place.owner!.id, text), () => {
+        openThing('memory')
+        panel.querySelector('input')?.focus()
+      })
     }
   })
 

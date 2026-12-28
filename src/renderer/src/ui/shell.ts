@@ -1,5 +1,5 @@
 import { type Channel as ChannelData } from '../../../shared/town'
-import { type Resident, channels, residents, save, saver, seatAll } from '../state/town'
+import { type Resident, type Undo, channels, residents, save, saver, seatAll } from '../state/town'
 import type { Game, Pick } from '../world/game'
 import { now, room } from '../world/plan'
 import type { Place } from '../world/village'
@@ -10,13 +10,14 @@ export const makeShell = (game: Game) => {
   const [panel, hud, veil, toast] = ['#panel', '#hud', '#veil', '#toast'].map((q) => find(q))
   const [town, inside, hour] = ['.town', '.inside', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let timer = 0
+  let working = false
   const state = {
     picked: null as Pick | null,
     /** Which panel is open. */
     showing: '',
     /** What to do when the open question is answered with yes, and when Undo is pressed. */
     yes: null as (() => void) | null,
-    back: null as (() => number) | null,
+    back: null as Undo | null,
     /** The channel or agent that is being made or edited. */
     draft: null as ChannelData | null,
     born: null as Resident | null
@@ -80,7 +81,7 @@ export const makeShell = (game: Game) => {
     frame()
     tally()
   }
-  const tell = (text: string, undo: (() => number) | null = null) => {
+  const tell = (text: string, undo: Undo | null = null) => {
     clearTimeout(timer)
     state.back = undo
     toast.innerHTML = `<p>${safe(text)}</p>${undo ? button('Undo', 'main', 'data-undo') : ''}<button class="btn plain x" aria-label="Close message" data-hush>✕</button>`
@@ -96,6 +97,18 @@ export const makeShell = (game: Game) => {
     state.yes = then
   }
 
-  return { game, panel, hud, state, tally, badge, close, open, enter, leave, frame, apply, tell, hush, ask }
+  /** Waits for something main does, one thing at a time, so a second click does nothing twice. */
+  const attempt = <T>(work: () => Promise<T>, then: (result: T) => void) => {
+    if (working) return
+    working = true
+    work().finally(() => { working = false }).then(then).catch((error: unknown) => {
+      console.error(error)
+      tell('That did not work, and nothing was changed. Please try again.')
+    })
+  }
+  /** Shows which files could not be read at the start. */
+  const warn = (problems: string[]) => open('problems', 'Some files could not be read', pic('alert'), `<p>Everything else in your town is still here.</p><ul class="notes gap">${problems.map((p) => `<li><span>${safe(p)}</span></li>`).join('')}</ul>`, '')
+
+  return { game, panel, hud, state, tally, badge, close, open, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
 }
 export type Shell = ReturnType<typeof makeShell>
