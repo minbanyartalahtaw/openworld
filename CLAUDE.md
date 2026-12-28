@@ -40,7 +40,7 @@ Agents physically walk to each other when they talk.
 | Phase | File | State |
 |---|---|---|
 | 1 | `docs/phases/phase-1-skeleton.md` — Electron skeleton, window, packaging | done |
-| 2 | `docs/phases/phase-2-town.md` — move the prototype town into the app | not started |
+| 2 | `docs/phases/phase-2-town.md` — move the prototype town into the app | done |
 | 3 | `docs/phases/phase-3-local-data.md` — agents, channels, notes saved on disk | not started |
 | 4 | `docs/phases/phase-4-chat.md` — real answers from Claude | not started |
 | 5 | `docs/phases/phase-5-agents-together.md` — agent-to-agent messages, channels, walking | not started |
@@ -104,7 +104,7 @@ mouse click-to-walk polish, macOS signing.
 - **three.js** (0.188.x, same as the prototype) for the town.
 - **better-sqlite3** for chats, messages and the event log (Phase 3+). Plain files for
   agent folders.
-- **Vitest** for unit tests. **ESLint 9** (flat config) + typescript-eslint.
+- **Vitest** for unit tests. **ESLint 10** (flat config) + typescript-eslint.
 - Node and npm as installed on the dev machine (Node 26, npm 11). Package manager: **npm**.
 
 ## Architecture rules
@@ -199,3 +199,13 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — phase 1 — three.js and fonts are devDependencies: Vite bundles them, so the installer does not ship a second copy. Only packages main needs at run time go in `dependencies`.
 - 2026-12-28 — phase 1 — `@types/node` follows Electron's Node (24), not the dev machine's (26).
 - 2026-12-28 — phase 1 — one strict CSP for dev and production; `frame-ancestors` only in the header, because browsers reject it in a meta tag.
+- 2026-12-28 — phase 2 — prototype code is moved nearly as it is into `world/`, `ui/` and `state/`; cleanup comes later.
+- 2026-12-28 — phase 2 — all saving goes through one `TownStore`; it uses localStorage until Phase 3.
+- 2026-12-28 — phase 2 — Library samples and sample agent lines stay, marked "Sample", until Phase 4.
+- 2026-12-28 — phase 2 — the prototype is frozen; UI changes happen only in `src/renderer`.
+- 2026-12-28 — phase 2 — one thin `StylePack` ("Village"); world code never imports a pack directly.
+- 2026-12-28 — phase 2 — frame pace: up to 60 fps while you or agents move, about 20 fps when only smoke, clouds and the like move, nothing while hidden. This replaces the "near-zero GPU" goal with "low, measured and written down".
+- 2026-12-28 — phase 2 — the prototype's style guide pages (Characters, Buildings, Colors, …) are left out of the app.
+- 2026-12-28 — phase 2 — ESLint 10 (replaces the Phase 1 choice of 9, which is no longer supported).
+- 2026-12-28 — phase 2 — plain town data types live in `src/shared/town.ts`; `Saver` waits 500 ms after the last change and also saves when the window hides or closes.
+- 2026-12-28 — phase 2 — `world/style/shapes.ts` is a neutral geometry toolkit any pack can use; packs live in `world/style/<name>/`.
