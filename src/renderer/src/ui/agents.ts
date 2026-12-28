@@ -1,15 +1,13 @@
 import { type AgentKind, type Look, limits } from '../../../shared/town'
-import { statusOf } from '../state/live'
-import { blankAgent, channelsOf, dropAgents, freeSlot, limit, profileOf, residents, saveAgent, tones } from '../state/town'
-import { describe } from '../state/mind'
-import { button, count, face, pic, safe, toneButtons } from './html'
+import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, profileOf, residents, saveAgent, tones } from '../state/town'
+import { bare, button, count, face, none, pageFoot, pic, safe, switchRow, toneButtons } from './html'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
 
 const hats: [AgentKind, string][] = [['coordinator', 'Crown'], ['frontend', 'Beret'], ['logo', 'Pointed hat'], ['build', 'Helmet'], ['research', 'Explorer hat']]
 
-/** The agent list, one agent's page, and creating, editing and deleting agents. */
-export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell, ask, attempt }: Shell) => {
+/** The agent list, the page with everything about one agent, and creating and deleting agents. */
+export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell, ask, attempt, status }: Shell) => {
   let word = ''
 
   const drop = (ids: string[], text: string) => attempt(() => dropAgents(ids), (undo) => {
@@ -25,31 +23,47 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     const loss = (n: number, one: string, many: string) => (n ? `<li>${count(n, one, many)}</li>` : '')
     ask(`Delete ${who}?`, `<p>The house and the agent go together. You lose:</p><ul class="losses"><li>The house of ${who}</li>${loss(memory.length, 'saved memory', 'saved memories')}${loss(tasks.length, 'task', 'tasks')}${mine.length ? `<li>The seat in ${mine.join(', ')}</li>` : ''}</ul><p>Only grass stays there. Other houses do not move.</p>`, 'Delete', () => drop([agent.id], `${agent.name} was deleted.`))
   }
-  const rows = () => residents.filter((r) => r.name.toLowerCase().includes(word.trim().toLowerCase())).sort((a, b) => a.slot - b.slot).map((r) => `<li class="agent" style="--team:${r.color}"><button class="about" data-agent="${r.id}" aria-label="Details of ${safe(r.name)}">${face(r)}<div><b>${safe(r.name)}</b><span>House ${r.slot + 1}. ${statusOf(r.id)}</span></div></button><span class="pair">${button('Show', 'info', `data-find="home-${r.id}"`)}${button('Talk', 'go', `data-talk="${r.id}"`)}</span></li>`).join('') || `<li>${residents.length ? 'No agent with that name.' : 'No agents yet. Create the first one below.'}</li>`
+  const rows = () => residents.filter((r) => r.name.toLowerCase().includes(word.trim().toLowerCase())).sort((a, b) => a.slot - b.slot).map((r) => `<li class="agent" style="--team:${r.color}"><button class="about" data-agent="${r.id}" aria-label="Settings of ${safe(r.name)}">${face(r)}<div><b>${safe(r.name)}</b><span>House ${r.slot + 1}. ${status(r.id)}</span></div></button><span class="pair">${button('Talk', 'go', `data-talk="${r.id}"`)}</span></li>`).join('') || none('No agent with that name.')
   const list = () => {
     const full = residents.length >= limit
     word = ''
-    open('agents', 'Agents', pic('group'), `<p>${residents.length ? 'Click an agent to see its details.' : 'Every agent has a name, instructions and a house in town.'}</p>${residents.length ? '<input class="field gap" id="search" aria-label="Search agents" placeholder="Search agents">' : ''}<ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask">${button('Create New Agent', 'main', `data-shape="" ${full ? 'disabled' : ''}`, 'group')}</div>`)
+    const create = button('Create New Agent', 'main', `data-shape="" ${full ? 'disabled' : ''}`, 'group')
+    if (!residents.length) return open('agents', 'Agents', pic('group'), bare(pic('group'), 'No agents yet', 'An agent is a helper with a name, instructions and its own house in your town.', create))
+    open('agents', 'Agents', pic('group'), `<input class="field" id="search" aria-label="Search agents" placeholder="Search agents"><ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask foot">${create}</div>`)
   }
+  const looks = (r: Look) => `<h3>Look</h3><div class="hats">${hats.map(([kind, text]) => `<button aria-label="${text}" aria-pressed="${kind === r.kind}" data-hat="${kind}">${face({ ...r, kind })}</button>`).join('')}</div>
+      <h3>Color</h3>${toneButtons(tones, r.color, 'paint')}`
+  const fields = (r: Resident) => `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="${limits.name}" required value="${safe(r.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="${limits.instructions}" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(r.instructions)}</textarea></form>`
+  const memories = (r: Look) => `${profileOf(r).memory.length || ''}<i></i>`
   const show = (id: string) => {
     const r = residents.find((o) => o.id === id)
     if (!r) return
-    open(`agent ${id}`, safe(r.name), face(r), `<p>House ${r.slot + 1}. ${safe(r.trait)}. Uses ${safe(describe(r.mind))}.</p><h3>Instructions</h3><div class="brief" tabindex="0">${safe(r.instructions) || 'No instructions yet.'}</div>
+    open(`agent ${id}`, safe(r.name), `<span id="face">${face(r)}</span>`, `<p class="top">House ${r.slot + 1}. ${status(id)}</p>${fields(r)}
       <ul class="facts"><li><b>Channels</b><span>${channelsOf(id).map((c) => `<button class="chip" data-channel="${c.id}">${safe(c.name)}</button>`).join('') || 'None yet'}</span></li>
-      <li><button data-memories="${id}"><b>Memories</b><span>${profileOf(r).memory.length || ''}<i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
-      <div class="ask">${button('Edit', 'plain', `data-shape="${id}"`)}${button('Go in', 'plain', `data-enter="home-${id}"`)}${button('Talk', 'go', `data-talk="${id}"`)}</div>`)
+      <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
+      <h3>AI</h3>${mindFields(r.mind)}
+      ${looks(r)}
+      <h3>Rules</h3><ul class="set">${profileOf(r).switches.map(([text, on], i) => switchRow(text, on, `data-rule="${id}:${i}"`)).join('')}</ul>
+      <ul class="facts"><li><button data-folder="${id}"><b>Open its folder on this computer</b><i></i></button></li><li><button data-fresh="${id}"><b>Forget our conversation</b><i></i></button></li></ul>
+      ${pageFoot(`data-fire="${id}"`, button('Talk', 'go', `data-talk="${id}"`), `data-agent="${id}"`, 'agent')}`)
+    state.born = { ...r }
   }
-  const edit = (id: string, slot = freeSlot()) => {
-    const old = residents.find((r) => r.id === id)
-    const next = old ? { ...old } : slot === undefined ? null : blankAgent(slot)
-    if (!next) return list()
-    open('shape', old ? `Edit ${safe(old.name)}` : 'Create New Agent', `<span id="face">${face(next)}</span>`, `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="${limits.name}" required value="${safe(next.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="${limits.instructions}" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(next.instructions)}</textarea></form>
-      <h3>Look</h3><div class="hats">${hats.map(([kind, text]) => `<button aria-label="${text}" aria-pressed="${kind === next.kind}" data-hat="${kind}">${face({ ...next, kind })}</button>`).join('')}</div>
-      <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
+  const heard = (id: string) => {
+    if (state.showing !== `agent ${id}`) return
+    if (!state.touched) return show(id)
+    const r = residents.find((o) => o.id === id)
+    const box = panel.querySelector('[data-memories] span')
+    if (r && box) box.innerHTML = memories(r)
+  }
+  const create = (slot = freeSlot()) => {
+    if (slot === undefined) return list()
+    const next = blankAgent(slot)
+    open('shape', 'Create New Agent', `<span id="face">${face(next)}</span>`, `${fields(next)}
       <h3>AI</h3>${mindFields(next.mind)}
-      <div class="ask">${old ? button('Delete', 'stop', `data-fire="${id}"`) : ''}${button('Cancel', 'plain', old ? `data-agent="${id}"` : game.designing ? 'data-close' : 'data-open="agents"')}${button(old ? 'Save' : 'Create New Agent', 'go', 'form="agent"')}</div>`, old ? '' : 'The agent gets a house in town.')
+      ${looks(next)}
+      <div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Create New Agent', 'go', 'form="agent"')}</div>`)
     state.born = next
-    if (!old) panel.querySelector<HTMLElement>('#aname')!.focus()
+    panel.querySelector<HTMLElement>('#aname')!.focus()
   }
   const restyle = () => {
     panel.querySelector('#face')!.innerHTML = face(state.born!)
@@ -65,9 +79,9 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     attempt(() => saveAgent(draft), (look) => {
       if (!look) return tell('The map has no free place for a new house. Make room in Layout.')
       if (draft.id) {
-        state.born = null
         apply()
-        return show(look.id)
+        show(draft.id)
+        return tell('Saved.')
       }
       close()
       apply()
@@ -88,5 +102,5 @@ export const makeAgents = ({ game, panel, state, open, close, frame, apply, tell
     state.born!.kind = hat
     restyle()
   }
-  return { list, show, edit, remove, settle, restyle, wear, search }
+  return { list, show, heard, create, remove, settle, restyle, wear, search }
 }

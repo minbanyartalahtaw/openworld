@@ -2,8 +2,8 @@ import { type AgentKind, type FileKind, times } from '../../../shared/town'
 import type { AgentStatus, Doing } from '../../../shared/agent-events'
 import { type Ears, liveOf, waitsFor } from '../state/live'
 import { api } from '../state/store'
-import { type Resident, channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
-import { type Game, type Job, statusText, twice } from '../world/game'
+import { channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
+import { type Game, type Job, twice } from '../world/game'
 import { trayOf } from '../world/homes'
 import { now } from '../world/plan'
 import { timeNames } from '../world/time'
@@ -27,12 +27,12 @@ const glows: Partial<Record<Doing, string>> = { recall: 'memory', remember: 'mem
 
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
-    <div class="counts" id="counts"><p class="count go">${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs">${pic('alert')}<b id="waiting">0</b><span>needs you</span></button></div>
-    <p class="demo" id="demo"></p>
-    <p class="hint">Double click a house to go in. Scroll to zoom. Right click to walk. Hold left click to move the map.</p>
-    <div class="dock">${[['me', 'player', 'Find me'], ['agents', 'group', 'Agents'], ['channels', 'chat', 'Channels'], ['library', 'book', 'Library'], ['layout', 'layout', 'Layout'], ['whole', 'tree', 'Whole town']].map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div>
+    <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
+    <div class="plate" id="welcome" hidden><h2>Welcome to your town</h2><p>Create your first agent. It moves into its own house, and you can talk with it.</p>${button('Create New Agent', 'main', 'data-shape=""', 'group')}</div>
+    <div class="dock">${[[['agents', 'group', 'Agents'], ['channels', 'chat', 'Channels'], ['library', 'book', 'Library'], ['layout', 'layout', 'Layout']], [['me', 'player', 'Find me'], ['whole', 'tree', 'Whole town']]].map((set) => `<div class="tiles">${set.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
-    <div class="inside" hidden><div class="badge"></div><p class="hint">Left click a thing to open it. Right click to walk. Step on the mat to go out.</p><div class="out">${button('Leave', 'stop', 'data-open="leave"')}</div></div>
+    <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
+    <button class="btn plain x" id="help" data-open="help" aria-label="How to move around" title="How to move around"><span>?</span></button>
     <button id="time" data-time><span class="faces">${times.map((t) => `<img src="${icons[t]}" alt="" data-face="${t}" draggable="false">`).join('')}</span><span class="when"><b></b><span class="dots">${times.map(() => '<i></i>').join('')}</span></span></button>
     <button class="btn go" id="prompt" data-open="near" hidden></button>`
 }
@@ -40,7 +40,7 @@ const drawHud = (hud: HTMLElement) => {
 export const startUi = (game: Game) => {
   drawHud(find('#hud'))
   const shell = makeShell(game)
-  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt } = shell
+  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt, touch, leaveOpen, status, stir, hold } = shell
   const [actions, prompt, hour] = ['.actions', '#prompt', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let calm = 0
 
@@ -65,7 +65,7 @@ export const startUi = (game: Game) => {
     tally()
   }, (ref, fresh) => {
     const lot = Number(ref.slice(1))
-    if (fresh) return agents.edit('', lot)
+    if (fresh) return agents.create(lot)
     const c = channels.find((o) => o.id === ref)
     if (c) team.remove(c)
     else agents.remove(ownerAt(lot)!)
@@ -79,12 +79,18 @@ export const startUi = (game: Game) => {
   })
   const team = makeChannels(shell, chat, planner)
 
+  const keys = (rows: [string, ...string[]][]) => `<ul class="facts keys">${rows.map(([what, ...how]) => `<li><b>${what}</b><span>${how.map((one) => (one.length > 5 ? one : `<kbd>${one}</kbd>`)).join('')}</span></li>`).join('')}</ul>`
+  const help = () => shell.open('help', 'How to move around', pic('player'), `<h3>With the mouse</h3>${keys([['Walk', 'Right click'], ['Choose a house or an agent', 'Left click'], ['Go in', 'Double click'], ['Move the map', 'Hold left click'], ['Zoom', 'Scroll wheel']])}
+    <h3>With the keyboard</h3>${keys([['Walk', 'W', 'A', 'S', 'D'], ['Go in, open or talk', 'E'], ['Find me', 'Space'], ['Close or go out', 'Esc']])}`)
+
   /** Opens whatever a button or a thing in a room stands for. */
   const openThing = (what: string) => {
     const { picked } = state
     const place = game.room?.place
     const agent = residents.find((r) => r.id === (place ? place.owner?.id : picked?.id))
     if (what === 'near') return game.act()
+    if (what === 'help') return help()
+    if (what === 'none') return game.select(null)
     if (what === 'leave') return leave()
     if (what === 'me') return game.findMe()
     if (what === 'whole') return game.whole()
@@ -110,7 +116,7 @@ export const startUi = (game: Game) => {
       else if (spot?.channel) team.remove(spot.channel)
       return
     }
-    if (what === 'edit' && (agent || spot?.owner)) return agents.edit((agent ?? spot!.owner)!.id)
+    if (what === 'edit' && (agent || spot?.owner)) return agents.show((agent ?? spot!.owner)!.id)
     if (!place && spot?.channel) {
       if (what === 'enter') return team.show(spot.id)
       if (what === 'call') return team.call(spot.id)
@@ -119,7 +125,7 @@ export const startUi = (game: Game) => {
     if (what === 'enter') return picked ? enter(agent ? `home-${agent.id}` : picked.id) : undefined
     if (what === 'visit') return picked ? game.visit(picked) : undefined
     if (what === 'talk' && agent) return chat.chat(agent)
-    if (agent) return house.agentThing(agent, what)
+    if (agent) return ['tasks', 'routines'].includes(what) ? house.agentThing(agent, what) : agents.show(agent.id)
     house.settings()
   }
 
@@ -127,10 +133,11 @@ export const startUi = (game: Game) => {
   const back = () => {
     const from = state.trail.pop()
     if (!from) return close()
-    Object.assign(state, { showing: '', yes: null, draft: null, born: null })
+    Object.assign(state, { showing: '', yes: null, draft: null, born: null, touched: false })
     const [page, id] = from.page.split(' ')
     const agent = residents.find((r) => r.id === id)
     if (page === 'agent') agents.show(id)
+    else if (page === 'channel') return channels.some((c) => c.id === id) ? team.edit(id) : close()
     else if (page === 'chat' && agent) chat.chat(agent)
     else if (page === 'chat') (id.includes('.') ? chat.peek : team.show)(id)
     else if (page === 'memory' && agent) shelf.memory(agent)
@@ -164,44 +171,38 @@ export const startUi = (game: Game) => {
     calm = window.setTimeout(() => (actions.inert = false), twice + 250)
     const agent = residents.find((a) => a.id === pick.id)
     const place = game.places.find((p) => p.id === pick.id)
-    const tiles = place?.channel ? [['enter', 'chat', 'Open'], ['call', 'group', 'Call all'], ['visit', 'house', 'Walk there'], ['edit', 'gear', 'Edit'], ['delete', 'bin', 'Delete']] : [...(agent ? [['talk', 'chat', 'Talk']] : []), ['enter', 'house', agent ? 'See house' : 'Go in'], ...(pick.id === 'library' ? [['library', 'page', 'Files']] : []), ['visit', 'group', 'Walk there'], ...(agent || place?.owner ? [['edit', 'gear', 'Edit'], ['delete', 'bin', 'Delete']] : [])]
-    actions.innerHTML = `<div class="who">${agent ? face(agent) : badge(place!)}<div><b>${safe(agent?.name ?? place!.name)}</b><span>${agent ? `<i id="now">${statusText[game.statusOf(agent.id)]}</i>. ${safe(agent.trait)}` : safe(place!.about)}</span></div></div><div class="tiles">${tiles.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div>`
+    const owner = residents.find((a) => a.id === (agent ?? place?.owner)?.id)
+    const tiles = place?.channel ? [['enter', 'chat', 'Open'], ['call', 'group', 'Call all'], ['visit', 'house', 'Walk there'], ['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [...(agent ? [['talk', 'chat', 'Talk']] : []), ['enter', 'house', agent ? 'See house' : 'Go in'], ...(pick.id === 'library' ? [['library', 'page', 'Files']] : []), ['visit', 'group', 'Walk there'], ...(agent || place?.owner ? [['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [])]
+    actions.innerHTML = `<div class="who">${agent ? face(agent) : badge(place!)}<div><b>${safe(agent?.name ?? place!.name)}</b><span>${owner ? `House ${owner.slot + 1}. ${status(owner.id)}` : safe(place!.about)}</span></div></div><div class="tiles">${tiles.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div><button class="btn plain x" data-open="none" aria-label="Close">✕</button>`
   }
   game.onCount = (working, needs) => {
     find('#working').textContent = String(working)
     find('#waiting').textContent = String(needs)
+    find('#asks').textContent = needs === 1 ? 'needs you' : 'need you'
+    find('#busy').hidden = !working
+    find('#needs').hidden = !needs
   }
 
-  const setText = (el: Element | null, text: string) => { if (el && el.textContent !== text) el.textContent = text }
-  setInterval(() => {
-    if (document.hidden) return
-    if (state.picked?.kind === 'person') setText(document.querySelector('#now'), statusText[game.statusOf(state.picked.id)])
-  }, 300)
-
-  /** Changes the agent whose house you are in. */
-  const change = (edit: (look: Resident) => void) => {
-    const look = residents.find((r) => r.id === game.room?.place.owner?.id)
-    if (!look) return
-    edit(look)
-    apply()
-    openThing('settings')
-  }
+  setInterval(() => { if (!document.hidden) stir() }, 300)
 
   document.addEventListener('click', (e) => {
     const hit = (e.target as HTMLElement).closest<HTMLElement>('button')
-    if (e.target === panel) return state.born ? undefined : close()
+    if (e.target === panel) return state.touched ? undefined : close()
     if (!hit) return
+    if (/^(agent|channel) /.test(state.showing) && ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'].some((key) => key in hit.dataset) && leaveOpen()) return
     if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset)) return
-    const { find: seekId, enter: into, tone, task, rule, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories } = hit.dataset
-    const own = game.room?.place.owner && profileOf(game.room.place.owner)
+    const { find: seekId, enter: into, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
+    if ((born && (paint ?? hat)) ?? (draft && (paint ?? member ?? lead))) touch()
     if (hit === hour) {
       game.setTime(nextTime())
       save()
       setHour()
     } else if (hit.dataset.open) openThing(hit.dataset.open)
-    else if ('close' in hit.dataset) close()
+    else if ('close' in hit.dataset) {
+      if (!leaveOpen()) close()
+    }
     else if ('back' in hit.dataset) back()
     else if ('extra' in hit.dataset) {
       const extra = panel.querySelector<HTMLElement>('#extra')!
@@ -213,6 +214,7 @@ export const startUi = (game: Game) => {
     else if (by) library.reset({ who: by })
     else if (kind !== undefined) {
       hit.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === hit)))
+      hold()
       library.sift({ kind: kind as FileKind | '' })
     } else if (hit.id === 'needs') game.nextAlert()
     else if ('yes' in hit.dataset) {
@@ -234,19 +236,15 @@ export const startUi = (game: Game) => {
         else if (stays) openThing(page === 'skills' ? 'skills' : 'memory')
         tell(back ? 'Everything is back.' : 'There is no free place for that now.')
       })
-    } else if ('folder' in hit.dataset) {
-      const id = game.room?.place.owner?.id
-      if (id) attempt(() => api().agents.openFolder({ id }), () => {})
-    } else if (group) {
+    } else if (folder) attempt(() => api().agents.openFolder({ id: folder }), () => {})
+    else if (group) {
       state.draft = null
       team.show(group)
     } else if (edit !== undefined) team.edit(edit)
     else if (scrap) team.remove(channels.find((c) => c.id === scrap)!)
     else if (ring) team.call(ring)
-    else if (agent) {
-      state.born = null
-      agents.show(agent)
-    } else if (shape !== undefined) agents.edit(shape)
+    else if (agent) agents.show(agent)
+    else if (shape !== undefined) agents.create()
     else if (fire) agents.remove(residents.find((r) => r.id === fire)!)
     else if (pair) chat.peek(pair)
     else if (talk) chat.chat(residents.find((r) => r.id === talk)!)
@@ -264,7 +262,7 @@ export const startUi = (game: Game) => {
       game.look(seekId)
       if (!game.designing) game.select({ kind: 'place', id: seekId })
     } else if (into) enter(into)
-    else if (tone && !own) {
+    else if (tone) {
       mine.color = tone
       apply()
       openThing('settings')
@@ -274,19 +272,16 @@ export const startUi = (game: Game) => {
       item[1] = !item[1]
       hit.setAttribute('aria-checked', String(item[1]))
       save()
-    } else if (tone) {
-      const fields = () => [...panel.querySelectorAll<HTMLInputElement>('.stack .field')]
-      const typed = fields().map((f) => f.value)
-      change((look) => { look.color = tone })
-      fields().forEach((f, i) => (f.value = typed[i]))
     } else if (task) {
       const [id, i] = task.split(':')
       const item = profileOf(residents.find((a) => a.id === id)!).tasks[Number(i)]
       item[1] = !item[1]
       hit.setAttribute('aria-checked', String(item[1]))
       save()
-    } else if (rule && own) {
-      own.switches[Number(rule)][1] = !own.switches[Number(rule)][1]
+    } else if (rule) {
+      const [id, i] = rule.split(':')
+      const item = profileOf(residents.find((a) => a.id === id)!).switches[Number(i)]
+      item[1] = !item[1]
       save()
     }
   })
@@ -297,11 +292,14 @@ export const startUi = (game: Game) => {
     const writing = field.closest<HTMLElement>('.write')
     if (writing) return chat.typed(writing, field.value)
     if (state.draft && field.id === 'seek') return team.search(field.value)
+    if (['shape', 'edit', 'write', 'notes', 'agent', 'channel'].includes(state.showing.split(' ')[0])) touch()
+    if (field.closest('#panel')) hold()
     if (field.id === 'maker') return library.sift({ who: field.value })
     if (field.id === 'folder') return library.sift({ folder: field.value })
     if (field.id !== 'search') return
     if (state.showing === 'files') library.sift({ word: field.value })
     else if (state.showing === 'agents') agents.search(field.value)
+    else if (state.showing === 'channels') team.find(field.value)
     else if (state.showing.startsWith('memory ')) shelf.searchMemory(field.value)
     else house.search(field.value)
   })
@@ -309,10 +307,10 @@ export const startUi = (game: Game) => {
   document.addEventListener('change', (e) => {
     const field = e.target as HTMLSelectElement
     if (!field.dataset.mind) return
-    const agent = state.born ?? residents.find((r) => r.id === game.room?.place.owner?.id)
-    mind.change(field, agent?.mind ?? null, (next) => {
-      agent!.mind = next
-      if (!state.born) save()
+    const { born } = state
+    mind.change(field, born?.mind ?? null, (next) => {
+      born!.mind = next
+      touch()
     })
   })
 
@@ -326,18 +324,16 @@ export const startUi = (game: Game) => {
     const text = input.value.trim()
     if (form.dataset.form === 'task') return house.addTask(text)
     if (form.dataset.form === 'folder') return library.label(Number(form.dataset.id), text)
-    if (form.dataset.form === 'name' || form.dataset.form === 'agent') {
+    if (form.dataset.form === 'agent') {
       const area = form.querySelector('textarea')!
-      const self = state.born?.id ?? game.room?.place.owner?.id
+      const self = state.born?.id
       const wrong = (field: HTMLInputElement | HTMLTextAreaElement, why: string) => {
         field.setCustomValidity(why)
         field.reportValidity()
       }
       if (!text || nameTaken(text, self)) return wrong(input, text ? 'Another agent has this name.' : 'Write a name.')
       if (!area.value.trim()) return wrong(area, 'Write what this agent should do.')
-      if (state.born) return agents.settle(text, area.value.trim())
-      change((look) => Object.assign(look, { name: text, instructions: area.value.trim() }))
-      return tell('Saved.')
+      return agents.settle(text, area.value.trim())
     }
     if (!text) return
     if (form.dataset.form === 'draft' && state.draft) team.settle(text)
@@ -345,7 +341,9 @@ export const startUi = (game: Game) => {
 
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.isComposing) return
-    if (!panel.hidden) close()
+    if (!panel.hidden) {
+      if (!leaveOpen()) close()
+    }
     else if (game.design.held) game.design.use('move')
     else if (game.designing) planner(false)
     else if (game.room) leave()
@@ -381,14 +379,13 @@ export const startUi = (game: Game) => {
     walk: (walk) => game.errand(walk),
     rule: (id, before, now) => {
       // Instructions you are editing right now get the new rule too, so saving them does not lose it.
-      const field = panel.querySelector<HTMLTextAreaElement>(state.born ? '#aguide' : '#guide')
-      const open = state.born?.id ?? game.room?.place.owner?.id
-      if (field && open === id && now.startsWith(before.trimEnd())) field.value = field.value.trimEnd() + now.slice(before.trimEnd().length)
-      if (state.showing === `agent ${id}`) agents.show(id)
+      const field = panel.querySelector<HTMLTextAreaElement>('#aguide')
+      if (field && state.born?.id === id && now.startsWith(before.trimEnd())) field.value = field.value.trimEnd() + now.slice(before.trimEnd().length)
+      agents.heard(id)
     },
     shelf: (id) => {
       shelf.heard(id)
-      if (state.showing === `agent ${id}`) agents.show(id)
+      agents.heard(id)
     },
     files: library.heard
   }

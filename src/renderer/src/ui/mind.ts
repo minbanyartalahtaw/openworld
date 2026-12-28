@@ -10,23 +10,22 @@ import type { Shell } from './shell'
 const option = (value: string, text: string, now: string) => `<option value="${safe(value)}" ${value === now ? 'selected' : ''}>${safe(text)}</option>`
 const select = (what: string, title: string, options: string) => `<label><span>${title}</span><select class="field" data-mind="${what}">${options}</select></label>`
 
-/** The lists of models and thinking levels. `none` is the first choice an agent has: the same as the town. */
-const lists = (model: Model | null, thinking: string | null, real: Model, none: { model: string; thinking: string } | null) => {
+const same = (now: string) => option('', 'Same as the town', now)
+
+/** The lists of models and thinking levels. */
+const lists = (model: Model | null, thinking: string | null, real: Model, uses = '') => {
   const now = model ? keyOf(model) : ''
   const known = brains.providers.some((p) => p.models.some((m) => keyOf({ provider: p.id, id: m.id }) === now))
   const models = brains.providers.map((p) => `<optgroup label="${safe(p.name)}">${p.models.map((m) => option(keyOf({ provider: p.id, id: m.id }), m.name, now)).join('')}</optgroup>`).join('')
   const levels = levelsOf(real)
   const about = choiceOf(real)?.about
   const lost = thinking && !levels.some((l) => l.id === thinking) ? option(thinking, nameOfLevel(real, thinking), thinking) : ''
-  return select('model', 'Model', `${none ? option('', none.model, now) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`)
-    + select('thinking', 'Thinking', `${none ? option('', none.thinking, thinking ?? '') : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
-    + (about ? `<p>${safe(nameOfModel(real))}: ${safe(about)}.</p>` : '')
+  return select('model', 'Model', `${uses ? same(now) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`)
+    + select('thinking', 'Thinking', `${uses ? same(thinking ?? '') : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
+    + (about || uses ? `<p>${uses ? `Uses ${safe(uses)}.` : `${safe(nameOfModel(real))}:`} ${about ? `${safe(about)}.` : ''}</p>` : '')
 }
 
-const mindLists = (mind: Mind) => {
-  const { settings } = brains
-  return lists(mind.model, mind.thinking, effective(mind).model, { model: `Same as the town (${nameOfModel(settings.model)})`, thinking: `Same as the town (${nameOfLevel(settings.model, settings.thinking)})` })
-}
+const mindLists = (mind: Mind) => lists(mind.model, mind.thinking, effective(mind).model, describe(mind))
 /** The model and thinking level of one agent, inside its settings or while it is being made. */
 export const mindFields = (mind: Mind) => `<div class="mind" data-of="agent">${mindLists(mind)}</div>`
 
@@ -38,7 +37,7 @@ export const makeMind = ({ panel, state, open, tell, attempt }: Shell) => {
     const { model, thinking, atOnce, budget } = brains.settings
     const { least, most } = atOnceLimits
     return select('atOnce', 'Agents working at once', Array.from({ length: most - least + 1 }, (_, i) => option(String(i + least), String(i + least), String(atOnce))).join(''))
-      + select('budget', 'Most one message may cost', [...new Set([...budgets, budget])].sort((a, b) => a - b).map((n) => option(String(n), `$${n.toFixed(2)}`, String(budget))).join('')) + lists(model, thinking, model, null)
+      + select('budget', 'Most one message may cost', [...new Set([...budgets, budget])].sort((a, b) => a - b).map((n) => option(String(n), `$${n.toFixed(2)}`, String(budget))).join('')) + lists(model, thinking, model)
   }
   const keyBox = (p: ProviderInfo) => p.key === 'none'
     ? `<form class="send" data-form="key" data-provider="${p.id}"><input class="field" type="password" autocomplete="off" spellcheck="false" maxlength="${limits.key}" aria-label="API key for ${safe(p.name)}" placeholder="API key, if you want to use one">${button('Save key', 'go')}</form>`
@@ -59,7 +58,7 @@ export const makeMind = ({ panel, state, open, tell, attempt }: Shell) => {
   }
   const refresh = () => loadProviders().then(redraw).catch((error: unknown) => console.error('No list of AI services', error))
   const show = () => {
-    open('ai', 'AI settings', pic('star'), `<p>What your agents think with. Each agent can have its own choice: open its settings.</p><div class="mind gap" data-of="town">${townLists()}</div><p class="gap">More thinking gives better answers to hard questions. It is slower and uses more of your plan or money. One message can make several agents work; when that reaches the limit, they stop.</p><h3>Usage</h3>${button('See usage', 'info', 'data-usage=""')}<div id="services">${services()}</div>`, 'What you write to an agent, and the files it reads for you, go to the AI service you choose here. Everything else stays on this computer.')
+    open('ai', 'AI settings', pic('star'), `<p>For all agents. To choose something else for one agent, open its Settings.</p><div class="mind gap" data-of="town">${townLists()}</div><p class="gap">More thinking helps with hard questions, but is slower and uses more. When one message reaches the cost limit, the agents stop.</p><ul class="facts"><li><button data-usage=""><b>Usage today and this month</b><i></i></button></li></ul><div id="services">${services()}</div>`, 'What you write to an agent, and the files it reads for you, go to the AI service you choose here. Everything else stays on this computer.')
     void refresh()
   }
   const sums = (sum: Sum | undefined) => (sum?.answers ? `<dl class="sums">${sumParts(sum).map(([value, name]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : '<p>Nothing yet.</p>')

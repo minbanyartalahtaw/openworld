@@ -1,6 +1,6 @@
 import { type Channel as ChannelData } from '../../../shared/town'
 import { type Resident, type Undo, channels, residents, save, saver } from '../state/town'
-import type { Game, Pick } from '../world/game'
+import { type Game, type Pick, statusText } from '../world/game'
 import { seatAll } from '../world/homes'
 import { now, room } from '../world/plan'
 import type { Place } from '../world/village'
@@ -26,19 +26,50 @@ export const makeShell = (game: Game) => {
     back: null as Undo | null,
     /** The channel or agent that is being made or edited. */
     draft: null as ChannelData | null,
-    born: null as Resident | null
+    born: null as Resident | null,
+    touched: false,
+    warned: false
   }
 
   const tally = () => {
     find('#total').textContent = `${residents.length + 1} ${residents.length ? 'houses' : 'house'}`
-    find('#counts').hidden = !residents.length
-    find('#demo').textContent = residents.length ? 'Click an agent and press Talk to give it something to do.' : 'Only you live here. Open Agents to create your first one.'
+    find('#welcome').hidden = residents.length > 0
     find('#kinds').textContent = `${residents.length} of ${room} agents, ${channels.length} ${channels.length === 1 ? 'channel' : 'channels'}`
   }
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'chat' : p.id === 'library' ? 'library' : 'house'))
+  const berth = () => {
+    const cross = panel.hidden || toast.hidden ? null : panel.querySelector('.window > header [data-close]')
+    if (cross) cross.before(toast)
+    else if (toast.parentElement !== document.body) document.body.append(toast)
+  }
   const close = () => {
     panel.hidden = true
-    Object.assign(state, { showing: '', trail: [], yes: null, draft: null, born: null })
+    berth()
+    hud.inert = false
+    if (state.warned) hush()
+    panel.classList.remove('touched')
+    Object.assign(state, { showing: '', trail: [], yes: null, draft: null, born: null, touched: false, warned: false })
+  }
+  const touch = () => {
+    Object.assign(state, { touched: true, warned: false })
+    panel.classList.add('touched')
+  }
+  const leaveOpen = () => {
+    if (!state.touched || state.warned) return false
+    tell('Not saved yet. Press again to leave without saving.')
+    state.warned = true
+    return true
+  }
+  const status = (id: string) => `<span class="state" data-state="${id}" data-mood="${game.statusOf(id)}">${statusText[game.statusOf(id)]}</span>`
+  const stir = () => document.querySelectorAll<HTMLElement>('[data-state]').forEach((el) => {
+    const mood = game.statusOf(el.dataset.state!)
+    if (el.dataset.mood === mood) return
+    el.dataset.mood = mood
+    el.textContent = statusText[mood]
+  })
+  const hold = () => {
+    const frame = panel.querySelector<HTMLElement>('.window')
+    if (frame && !frame.style.height) frame.style.height = `${frame.offsetHeight}px`
   }
   /** The part of a page that scrolls: a long list, or else the whole page. */
   const scroller = () => panel.querySelector('.places') ?? panel.querySelector('.body')
@@ -49,16 +80,26 @@ export const makeShell = (game: Game) => {
   const turnTo = (key: string) => {
     if (state.showing && !forms.has(state.showing)) state.trail.push({ page: state.showing, top: scroller()?.scrollTop ?? 0 })
     state.trail = state.trail.filter((step) => step.page !== key)
-    state.showing = key
+    if (state.warned) hush()
+    panel.classList.remove('touched')
+    Object.assign(state, { showing: key, touched: false, warned: false })
+    hud.inert = true
+    document.body.append(toast)
     return state.trail.length && !forms.has(key) ? '<button class="btn plain back" data-back><span>Back</span></button>' : ''
   }
-  const open = (key: string, title: string, icon: string, body: string, note = saver.ok ? 'Saved on this computer.' : 'Saving does not work right now, so changes last until you close the app.') => {
-    const [again, top] = [state.showing === key, panel.querySelector('.body')?.scrollTop ?? 0]
+  const open = (key: string, title: string, icon: string, body: string, note = '') => {
+    const [again, top] = [state.showing === key, scroller()?.scrollTop ?? 0]
+    const typing = again && panel.contains(document.activeElement) ? document.activeElement!.id : ''
     const back = turnTo(key)
-    panel.innerHTML = `<div class="window" role="dialog" aria-label="${title}"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}${note && `<p class="note">${note}</p>`}</div></div>`
+    panel.innerHTML = `<div class="window" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}</div></div>`
+    const notes = [note, saver.ok ? '' : 'Saving does not work right now, so changes last until you close the app.'].filter(Boolean).map((text) => `<p class="note">${text}</p>`).join('')
+    const foot = panel.querySelector('.body .foot')
+    if (foot) foot.insertAdjacentHTML('beforebegin', notes)
+    else panel.querySelector('.body')!.insertAdjacentHTML('beforeend', notes)
     panel.hidden = false
-    if (again) panel.querySelector('.body')!.scrollTop = top
-    else panel.querySelector<HTMLElement>('[data-close]')!.focus()
+    berth()
+    if (again) scroller()!.scrollTop = top
+    ;((typing && panel.querySelector<HTMLElement>(`#${typing}`)) || panel.querySelector<HTMLElement>('.window')!).focus()
   }
 
   const travel = (move: () => void) => {
@@ -88,7 +129,7 @@ export const makeShell = (game: Game) => {
     town.hidden = Boolean(place) || game.designing
     inside.hidden = !place
     hour.hidden = game.designing
-    if (place) inside.querySelector('.badge')!.innerHTML = `${badge(place)}<div><b>${safe(place.name)}</b><span>${safe(place.about)}</span></div>`
+    if (place) inside.querySelector('.badge')!.innerHTML = `${badge(place)}<div><b>${safe(place.name)}</b><span>${place.owner ? `House ${place.number}. ${status(place.owner.id)}` : safe(place.about)}</span></div>`
   }
 
   /** Call after agents or channels changed: gives them a place, redraws the town and saves. */
@@ -101,17 +142,19 @@ export const makeShell = (game: Game) => {
   }
   const tell = (text: string, undo: Undo | null = null) => {
     clearTimeout(timer)
-    state.back = undo
+    Object.assign(state, { back: undo, warned: false })
     toast.innerHTML = `<p>${safe(text)}</p>${undo ? button('Undo', 'main', 'data-undo') : ''}<button class="btn plain x" aria-label="Close message" data-hush>✕</button>`
     toast.hidden = false
-    timer = window.setTimeout(hush, undo ? 15000 : 6000)
+    berth()
+    timer = window.setTimeout(hush, undo ? 15000 : 3000 + text.length * 60)
   }
   const hush = () => {
     toast.hidden = true
-    state.back = null
+    berth()
+    Object.assign(state, { back: null, warned: false })
   }
   const ask = (title: string, body: string, act: string, then: () => void) => {
-    open('ask', title, pic('bin'), `${body}<div class="ask">${button('Cancel', 'plain', 'data-back')}${button(act, 'stop', 'data-yes')}</div>`, '')
+    open('ask', title, pic('bin'), `${body}<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button(act, 'stop', 'data-yes')}</div>`, '')
     state.yes = then
   }
 
@@ -127,6 +170,6 @@ export const makeShell = (game: Game) => {
   /** Shows which files could not be read at the start. */
   const warn = (problems: string[]) => open('problems', 'Some files could not be read', pic('alert'), `<p>Everything else in your town is still here.</p><ul class="notes gap">${problems.map((p) => `<li><span>${safe(p)}</span></li>`).join('')}</ul>`, '')
 
-  return { game, panel, hud, state, tally, badge, close, open, turnTo, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
+  return { game, panel, hud, state, tally, badge, close, touch, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
 }
 export type Shell = ReturnType<typeof makeShell>

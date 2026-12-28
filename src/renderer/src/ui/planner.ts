@@ -9,7 +9,7 @@ import { pic } from './html'
 const tools: [Tool, string, string][] = [['move', 'house', 'Move'], ['street', 'road', 'Streets'], ['decor', 'tree', 'Decorate'], ['erase', 'broom', 'Erase']]
 const widths: [Brush, string][] = [['thin', 'Narrow'], ['wide', 'Wide'], ['area', 'Area']]
 const help: Record<Tool, string> = {
-  move: 'Drag a building or a channel to a new place. Drag the grass to move the map.',
+  move: 'Drag a building or a channel to a new place. Click one to turn it. Drag the grass to move the map.',
   street: 'Pick a material and drag to draw a street. Hold right click to move the map.',
   decor: 'Pick something and click the grass. Hold right click to move the map.',
   erase: 'Drag over streets or decorations to remove them. Buildings go to the tray. Hold right click to move the map.'
@@ -40,7 +40,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
       const { icon, name } = card(ref)
       return `<button class="pickme model" data-stock="${ref}" aria-pressed="${design.held === ref}">${icon}<span>${name}</span></button>`
     }).join('')}</div>${plain('Turn', 'turn', !design.picked && !design.held, 'info')}${away}${extra}${design.picked ? '' : plain('Place all for me', 'seat')}`
-    if (design.tool === 'move') return `<p>${design.picked ? 'Selected. Press R or the button to turn it.' : 'Click a building or a channel to select it.'}</p>${plain('Turn', 'turn', !design.picked, 'info')}${away}${extra}`
+    if (design.tool === 'move') return design.picked ? `${plain('Turn', 'turn', false, 'info')}${away}${extra}` : ''
     const brushes = `<div class="seg" role="group" aria-label="Size">${widths.map(([id, text]) => `<button data-brush="${id}" aria-pressed="${design.brush === id}">${text}</button>`).join('')}</div>`
     if (design.tool === 'erase') return brushes.replace(/<button data-brush="area".*?<\/button>/, '')
     if (design.tool === 'street') return `<div class="chips">${(Object.keys(streets) as Street[]).map((id) => `<button class="pickme" data-street="${id}" aria-pressed="${design.street === id}"><img src="${(swatches[id] ??= swatch(id))}" alt=""><span>${streets[id]}</span></button>`).join('')}</div>${brushes}${plain('Use on all streets', 'repave')}`
@@ -54,9 +54,9 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
     const strip = box.querySelector('.stock')?.scrollLeft ?? 0
     const { roads, decor } = now.plan
     const cut = game.places.filter((p) => !p.joined).length
-    const state = word || design.note || (stock ? `${stock} left to place` : cut ? `${cut} ${cut === 1 ? 'place has' : 'places have'} no street at the door` : saved ? 'Every place has a street. Map saved.' : 'Saving does not work right now. Use Save file.')
+    const state = word || design.note || (stock ? `${stock} left to place` : cut ? `${cut} ${cut === 1 ? 'place has' : 'places have'} no street at the door` : saved ? 'Every place has a street. Map saved.' : 'Saving does not work right now. Use Save to file.')
     box.innerHTML = `<div class="plate"><h2>Layout mode</h2><p>${design.tool === 'move' && stock ? placing : help[design.tool]}${design.tool === 'move' && !stock && now.plan.homes.some((_, i) => !ownerAt(i) && !now.plan.away.has(`h${i}`)) ? ' Light squares are free places for new agents.' : ''}</p><p class="state ${design.note || (!word && !stock && (cut || !saved)) ? 'warn' : ''}" role="status">${state}</p></div>
-      <div class="files">${plain('Clear all', 'wipe', !roads.size && !decor.size && !game.places.length, 'stop')}${plain('First map', 'first')}${plain('Save file', 'save')}${plain('Open file', 'load')}</div>
+      <div class="files">${plain('Starter map', 'first')}${plain('Save to file', 'save')}${plain('Open a file', 'load')}${plain('Clear all', 'wipe', !roads.size && !decor.size && !game.places.length, 'stop')}</div>
       <div class="tray"><div class="options">${options()}</div><div class="line">${tools.map(([id, icon, text]) => `<button class="tile" data-tool="${id}" aria-pressed="${design.tool === id}">${pic(icon)}<span>${text}</span>${id === 'move' && stock ? `<i class="left">${stock}</i>` : ''}</button>`).join('')}<div class="ends">${plain('Undo', 'undo', !design.canUndo)}${plain('Redo', 'redo', !design.canRedo)}${plain('Done', 'done', false, 'go')}</div></div></div>`
     if (active) for (const [name, value] of Object.entries(active)) box.querySelector<HTMLElement>(`[data-${name}="${value}"]`)?.focus()
     const line = box.querySelector('.stock')
@@ -109,7 +109,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
   const acts: Record<string, () => void> = {
     turn: () => design.turn(), repave: () => design.repave(), undo: () => design.undo(), redo: () => design.redo(),
     wipe: () => say('The map is clean. Your agents and chats are safe in the tray. Undo brings the map back.', () => design.wipe()),
-    first: () => say('Back to the first map. Undo brings yours back.', () => design.first()),
+    first: () => say('Back to the starter map. Undo brings yours back.', () => design.first()),
     seat: () => {
       const left = design.seat()
       say(left ? `No room for ${left} more. Erase some streets, then try again.` : 'Everything has a place. Press Done when you like it.', draw)

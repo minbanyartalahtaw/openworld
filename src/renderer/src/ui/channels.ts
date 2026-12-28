@@ -3,32 +3,42 @@ import { type Resident, channels, dropChannel, most, nameOf, residents, saveChan
 import { now } from '../world/plan'
 import { headcount } from '../world/village'
 import type { Chat } from './chat'
-import { button, face, pic, safe, toneButtons } from './html'
+import { bare, button, face, none, pageFoot, pic, safe, toneButtons } from './html'
 import type { Shell } from './shell'
 
 /** The channel list, a channel's chat, and creating, editing and deleting channels. */
 export const makeChannels = ({ game, panel, state, open, close, frame, apply, tell, ask, attempt }: Shell, { talkbox }: Chat, planner: (on: boolean) => boolean) => {
   let order: Resident[] = []
   let seek = ''
+  let word = ''
 
   const remove = (c: Channel) => ask(`Delete ${safe(c.name)}?`, `<p>The meeting place and ${c.count} ${c.count === 1 ? 'message' : 'messages'} go away. The ${headcount(c)} stay in town.</p>`, 'Delete', () => attempt(() => dropChannel(c.id), (undo) => {
     apply()
     tell(`${c.name} was deleted.`, undo)
   }))
-  const list = () => open('channels', 'Channels', pic('chat'), `<p>A channel is a team chat with its own meeting place in town.</p><ul class="places tall">${channels.map((c) => `<li class="agent" style="--team:${c.color}">${pic('group')}<div><b>${safe(c.name)}</b><span>${headcount(c)}${c.lead ? `. Lead: ${safe(nameOf(c.lead)!)}` : ''}</span>${now.plan.spots.has(c.id) ? '' : '<span class="no">No free place on the map. Make room in Layout.</span>'}</div><span class="pair">${button('Show', 'info', `data-find="${c.id}" ${now.plan.spots.has(c.id) ? '' : 'disabled'}`)}${button('Open', 'go', `data-channel="${c.id}"`)}</span></li>`).join('') || '<li>No channels yet. Make the first one below.</li>'}</ul><div class="ask">${button(channels.length < most ? 'New channel' : `Full: ${most} channels`, 'main', `data-edit="" ${channels.length < most ? '' : 'disabled'}`, 'chat')}</div>`)
+  const rows = () => channels.filter((c) => c.name.toLowerCase().includes(word.trim().toLowerCase())).map((c) => `<li class="agent" style="--team:${c.color}">${pic('group')}<div><b>${safe(c.name)}</b><span>${headcount(c)}${c.lead ? `. Lead: ${safe(nameOf(c.lead)!)}` : ''}</span>${now.plan.spots.has(c.id) ? '' : '<span class="no">No free place on the map. Make room in Layout.</span>'}</div><span class="pair">${button('Show', 'info', `data-find="${c.id}" ${now.plan.spots.has(c.id) ? '' : 'disabled'}`)}${button('Open', 'go', `data-channel="${c.id}"`)}</span></li>`).join('') || none('No channel with that name.')
+  const list = () => {
+    word = ''
+    return channels.length ? open('channels', 'Channels', pic('chat'), `<input class="field" id="search" aria-label="Search channels" placeholder="Search channels"><ul class="places tall">${rows()}</ul><div class="ask foot">${button(channels.length < most ? 'New channel' : `Full: ${most} channels`, 'main', `data-edit="" ${channels.length < most ? '' : 'disabled'}`, 'chat')}</div>`)
+    : open('channels', 'Channels', pic('chat'), bare(pic('chat'), 'No channels yet', 'A channel is a team chat for several agents, with its own meeting place in town.', button('New channel', 'main', 'data-edit=""', 'chat')))
+  }
+  const find = (text: string) => {
+    word = text
+    panel.querySelector('.places')!.innerHTML = rows()
+  }
   const show = (id: string) => {
     const c = channels.find((o) => o.id === id)
     if (!c) return
     const people = c.members.map((m) => residents.find((r) => r.id === m)!)
     const here = people.length && now.plan.spots.has(id)
-    talkbox(id, safe(c.name), pic('chat'), safe(c.about) || headcount(c), button(headcount(c), 'plain', 'data-extra aria-expanded="false" aria-controls="extra"'), `<ul class="crew">${people.map((r) => `<li style="--team:${r.color}">${face(r)}<span>${safe(r.name)}</span>${r.id === c.lead ? '<b class="chip make">★ Lead</b>' : ''}</li>`).join('') || '<li>Nobody is in this channel yet.</li>'}</ul>
-      <div class="ask">${button('Call everyone', 'main', `data-call="${id}" ${here ? '' : 'disabled'}`)}${button('Edit', 'info', `data-edit="${id}"`)}${button('Delete', 'stop', `data-scrap="${id}"`)}</div>`)
+    talkbox(id, safe(c.name), pic('chat'), safe(c.about) || headcount(c), button(headcount(c), 'plain', 'data-extra aria-expanded="false" aria-controls="extra"'), `<ul class="crew">${people.map((r) => `<li style="--team:${r.color}">${face(r)}<span>${safe(r.name)}</span>${r.id === c.lead ? '<b class="chip make">★ Lead</b>' : ''}</li>`).join('') || none('Nobody is in this channel yet.')}</ul>
+      <div class="ask">${button('Call everyone', 'main', `data-call="${id}" ${here ? '' : 'disabled'}`)}${button('Settings', 'plain', `data-edit="${id}"`)}</div>`)
   }
   const crewRows = () => order.filter((r) => r.name.toLowerCase().includes(seek.trim().toLowerCase())).map((r) => {
     const on = state.draft!.members.includes(r.id)
     const lead = state.draft!.lead === r.id
     return `<li><button class="tick" role="checkbox" aria-checked="${on}" data-member="${r.id}" ${!on && state.draft!.members.length >= most ? 'disabled' : ''}><i></i>${face(r)}<span>${safe(r.name)}</span></button>${on ? `<button class="btn ${lead ? 'main' : 'plain'}" data-lead="${r.id}" aria-pressed="${lead}"><span>${lead ? '★ Lead' : 'Make lead'}</span></button>` : ''}</li>`
-  }).join('') || `<li>${order.length ? 'No agent with that name.' : 'No agents yet. You can make the channel now and add agents later.'}</li>`
+  }).join('') || none(order.length ? 'No agent with that name.' : 'No agents yet. You can make the channel now and add agents later.')
   const crewDraw = () => {
     const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : {}
     const [name, id] = focus.member ? ['member', focus.member] : ['lead', focus.lead]
@@ -43,10 +53,10 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
     seek = ''
     order = [...residents].sort((a, b) => Number(next.members.includes(b.id)) - Number(next.members.includes(a.id)))
     state.draft = next
-    open('edit', old ? 'Edit Channel' : 'New channel', pic('chat'), `<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
+    open(old ? `channel ${id}` : 'edit', old ? safe(old.name) : 'New channel', pic('chat'), `${old ? `<p class="top">${headcount(old)}</p>` : ''}<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
+      <h3>Members <span id="crew">${next.members.length} of ${most}</span></h3>${order.length > 4 ? '<input class="field" id="seek" aria-label="Search agents" placeholder="Search agents">' : ''}<ul class="choose">${crewRows()}</ul>
       <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
-      <h3>Members <span id="crew">${next.members.length} of ${most}</span></h3><input class="field" id="seek" aria-label="Search agents" placeholder="Search agents"><ul class="choose">${crewRows()}</ul>
-      <div class="ask">${button('Cancel', 'plain', old ? `data-channel="${id}"` : 'data-open="channels"')}${button(old ? 'Save' : 'Make channel', 'go', 'form="draft"')}</div>`, '')
+      ${old ? pageFoot(`data-scrap="${id}"`, button('Open chat', 'go', `data-channel="${id}"`), `data-edit="${id}"`, 'draft') : `<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Make channel', 'go', 'form="draft"')}</div>`}`)
     if (!old) panel.querySelector<HTMLElement>('#cname')!.focus()
   }
   const call = (id: string) => {
@@ -78,9 +88,9 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
     const about = panel.querySelector<HTMLInputElement>('#cabout')!.value.trim()
     attempt(() => saveChannel({ ...draft, name, about }), ({ id }) => {
       if (draft.id) {
-        state.draft = null
         apply()
-        return show(id)
+        edit(draft.id)
+        return tell('Saved.')
       }
       close()
       apply()
@@ -92,5 +102,5 @@ export const makeChannels = ({ game, panel, state, open, close, frame, apply, te
       tell(`${name} is ready.`)
     })
   }
-  return { list, show, edit, remove, settle, call, search, toggleMember, setLead }
+  return { list, find, show, edit, remove, settle, call, search, toggleMember, setLead }
 }

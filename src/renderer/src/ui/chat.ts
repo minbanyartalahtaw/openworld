@@ -1,8 +1,10 @@
 import type { AgentEvent, Doing, Live } from '../../../shared/agent-events'
 import { type Message, type Thread, limits } from '../../../shared/town'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
-import { emptied, isBusy, leftOf, nowIn, readFill, statusOf } from '../state/live'
+import { dayOf } from '../state/files'
+import { emptied, isBusy, leftOf, liveOf, nowIn, readFill, statusOf } from '../state/live'
 import { describe } from '../state/mind'
+import { clockOf } from '../state/records'
 import { api } from '../state/store'
 import { type Resident, channels, nameOf, residents } from '../state/town'
 import { button, face, pic, safe } from './html'
@@ -23,11 +25,13 @@ const wishes: Record<Exclude<Doing, 'read' | 'search' | 'list' | 'recall' | 'ski
 /** Several names in a sentence. */
 const all = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
 
+const starters = { agent: ['What can you help me with?', 'What do you need from me to start?'], channel: ['Introduce yourselves, please.', 'Help me plan something together.'] }
+
 /** What the chat needs from the window around it. */
 type Around = Omit<Shell, 'game'>
 
 /** The chat window. Agents and channels use the same one. */
-export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) => {
+export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Around) => {
   /** Text that was typed but not sent, by chat. */
   const unsent = new Map<string, string>()
   /** True while the key that opened the chat is still down, so it types nothing. */
@@ -36,21 +40,33 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
   let drawn = ''
   let beat = 0
 
+  const hello = (key: string) => {
+    const [agent, channel] = [residents.find((r) => r.id === key), channels.find((c) => c.id === key)]
+    if (!agent && !channel) return '<li class="quiet">No messages yet.</li>'
+    const empty = channel && !channel.members.length
+    const text = agent?.instructions ?? (empty ? 'Nobody is in this channel yet. Add agents, and they can answer.' : channel!.about || 'Write to all of them at once.')
+    return `<li class="fresh">${agent ? face(agent) : pic('chat')}<h3>${safe((agent ?? channel)!.name)}</h3><p>${safe(text)}</p><div class="ask">${empty ? button('Add agents', 'main', `data-edit="${key}"`) : starters[agent ? 'agent' : 'channel'].map((one) => `<button class="chip" data-starter="${one}">${one}</button>`).join('')}</div></li>`
+  }
   const bubbles = (key: string) => {
     const chat = chatOf(key)
     if (!chat) return '<li class="quiet">Opening the chat…</li>'
-    if (!chat.lines.length) return '<li class="quiet">No messages yet. Write the first one.</li>'
+    if (!chat.lines.length) return hello(key)
     return `${chat.more ? `<li class="older">${button('Show older messages', 'plain', 'data-older')}</li>` : ''}${chat.lines.map(bubble).join('')}`
   }
   const bubble = (t: Message, i: number, lines: Message[]) => {
+    const fresh = !lines[i - 1] || dayOf(lines[i - 1].at) !== dayOf(t.at)
+    return `${fresh ? `<li class="day"><span>${dayOf(t.at)}</span></li>` : ''}${words(t, fresh ? undefined : lines[i - 1])}`
+  }
+  const words = (t: Message, before: Message | undefined) => {
     if (t.who === 'note') return `<li class="aside"><span>${safe(t.text)}</span></li>`
     const who = residents.find((r) => r.id === t.who)
-    const more = lines[i - 1]?.who === t.who && lines[i - 1].name === t.name && lines[i - 1].to === t.to
+    const more = before?.who === t.who && before.name === t.name && before.to === t.to
+    const when = `title="${clockOf(t.at)}"`
     const to = t.to ? ` to ${safe(nameOf(t.to) ?? 'an agent')}` : ''
     const cut = t.stopped ? `<em>${t.text ? 'Stopped here' : 'Stopped before it answered'}</em>` : ''
     const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}`
-    if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}">${text}</li>`
-    return `<li class="msg${more ? ' more' : ''}" style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('group')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
+    if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}" ${when}>${text}</li>`
+    return `<li class="msg${more ? ' more' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('group')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
   }
 
   const askCards = (agent: Resident, live: Live) => {
@@ -93,8 +109,9 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
   const pulse = (key: string) => {
     const box = showing(key) && panel.querySelector<HTMLElement>('.now')
     if (!box) return
-    const status = panel.querySelector('[data-live]')
+    const status = panel.querySelector<HTMLElement>('[data-live]')
     if (status && status.textContent !== statusOf(key)) status.textContent = statusOf(key)
+    if (status) status.dataset.live = liveOf(key)?.status ?? 'idle'
     const html = current(key)
     if (html !== drawn || !box.childElementCount !== !html) box.innerHTML = drawn = html
     for (const typing of box.querySelectorAll<HTMLElement>('.typing')) {
@@ -119,7 +136,7 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
   }
   const hintOf = (key: string) => {
     const channel = channels.find((c) => c.id === key)
-    if (channel && !channel.members.length) return 'Nobody is in this channel yet. Add agents with Edit, and they can answer.'
+    if (channel && !channel.members.length) return 'Nobody is in this channel yet. Add agents in Settings, and they can answer.'
     return `Enter sends. Shift + Enter starts a new line.${channel ? ` ${nameOf(channel.lead) ?? 'The lead'} answers, and asks the others when that helps.` : ''}`
   }
   const shown = () => (state.showing.startsWith('chat ') ? state.showing.slice(5) : null)
@@ -148,17 +165,18 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
   const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false) => {
     const text = unsent.get(key) ?? ''
     const back = turnTo(`chat ${key}`)
-    panel.innerHTML = `<div class="window talkbox" role="dialog" aria-label="${title}"><header>${back}${icon}<div><h2>${title}</h2><span>${under}</span></div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
+    panel.innerHTML = `<div class="window talkbox" role="dialog" aria-modal="true" aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2>${title}</h2><span>${under}</span></div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
       ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
     panel.hidden = false
+    berth()
     held = true
     drawn = ''
     pulse(key)
     const area = panel.querySelector('textarea')
     area?.focus()
     area?.setSelectionRange(text.length, text.length)
-    if (closed) panel.querySelector<HTMLElement>('[data-close]')!.focus()
+    if (closed) panel.querySelector<HTMLElement>('.window')!.focus()
     if (!chatOf(key)) readChat(key).then(() => redraw(key)).catch(failed('This chat could not be read.'))
   }
   const sendButton = (form: HTMLElement) => form.querySelector<HTMLButtonElement>('[type=submit]')!
@@ -168,7 +186,7 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
     const text = area.value.trim()
     area.focus()
     if (!text) return
-    if (channels.some((c) => c.id === key && !c.members.length)) return tell('Nobody is in this channel yet. Add agents with Edit first.')
+    if (channels.some((c) => c.id === key && !c.members.length)) return tell('Nobody is in this channel yet. Add agents in Settings first.')
     unsent.delete(key)
     area.value = ''
     sendButton(form).disabled = true
@@ -187,7 +205,7 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
     })
   }
   const chat = (agent: Resident) => {
-    talkbox(agent.id, safe(agent.name), face(agent), `<i data-live>${statusOf(agent.id)}</i>. ${safe(describe(agent.mind))}`, `<b class="chip later" data-fill hidden title="When it is used up, older messages are summed up and the talk goes on"></b>${button('Details', 'plain', `data-agent="${agent.id}"`)}`, '')
+    talkbox(agent.id, safe(agent.name), face(agent), `<i class="state" data-live="idle">${statusOf(agent.id)}</i>. ${safe(describe(agent.mind))}`, `<b class="chip later" data-fill hidden title="When it is used up, older messages are summed up and the talk goes on"></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '')
     readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
   }
   /** What two agents wrote to each other. */
@@ -206,7 +224,15 @@ export const makeChat = ({ panel, state, turnTo, tell, attempt, ask }: Around) =
     tell(`${agent.name} forgot your conversation.`)
   }))
   /** The buttons of a chat. */
-  const press = ({ halt, allow, deny, again, fresh: clean }: DOMStringMap) => {
+  const press = ({ halt, allow, deny, again, fresh: clean, starter }: DOMStringMap) => {
+    if (starter) {
+      const area = panel.querySelector<HTMLTextAreaElement>('.write textarea')!
+      const old = area.value.trim()
+      area.value = !old || [...starters.agent, ...starters.channel].includes(old) ? starter : `${old}\n${starter}`
+      typed(area.form!, area.value)
+      area.focus()
+      return true
+    }
     const oops = failed('That did not work. Please try again.')
     if (halt) api().chat.stop({ id: halt }).catch(oops)
     else if (allow ?? deny) api().chat.permissionAnswer({ request: (allow ?? deny)!, allow: Boolean(allow) }).catch(oops)

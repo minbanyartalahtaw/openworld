@@ -2,7 +2,7 @@ import type { FileKind, LibraryFile } from '../../../shared/town'
 import { type Sift, cells, dayOf, files, folders, kinds, makerOf, nameOfFile, openFile, openShared, peekFile, readFiles, revealFile, setFolder, shared, sifted, sizeOf } from '../state/files'
 import { limits } from '../../../shared/town'
 import { residents } from '../state/town'
-import { button, face, find, pic, safe } from './html'
+import { bare, button, face, find, none, pic, safe } from './html'
 import type { Shell } from './shell'
 
 /** So many rows are drawn at once, however many files there are. */
@@ -18,18 +18,18 @@ export const makeLibrary = ({ panel, state, open, tell, attempt }: Shell) => {
   const rows = () => {
     const some = sifted(want)
     const rest = some.length - shown
-    return some.slice(0, shown).map(row).join('') + (rest > 0 ? `<li class="older">${button(`Show more (${rest} left)`, 'plain', 'data-more')}</li>` : '') || '<li>No file like that.</li>'
+    return some.slice(0, shown).map(row).join('') + (rest > 0 ? `<li class="older">${button(`Show more (${rest} left)`, 'plain', 'data-more')}</li>` : '') || none('No file like that.')
   }
   const choice = (id: string, now: string, text: string) => `<option value="${safe(id)}" ${id === now ? 'selected' : ''}>${safe(text)}</option>`
   const draw = () => {
-    if (!files().length) return open('files', 'Library', pic('book'), `<div class="bare">${pic('library')}<h3>No files yet</h3><p>${residents.length ? 'Ask an agent to write something down for you, and the file shows up here.' : 'Create an agent first, so somebody can make some.'}</p><div class="ask">${residents.length ? button('Open the shared folder', 'info', 'data-common') : button('Create New Agent', 'main', 'data-shape=""', 'group')}</div></div>`, '')
+    if (!files().length) return open('files', 'Library', pic('book'), bare(pic('library'), 'No files yet', residents.length ? 'Ask an agent to write something down for you, and the file shows up here.' : 'Create an agent first, so somebody can make some.', residents.length ? button('Open the shared folder', 'plain', 'data-common') : button('Create New Agent', 'main', 'data-shape=""', 'group')))
     const makers = residents.filter((r) => files().some((f) => f.place === r.id || f.by === r.id))
     // What was chosen may be gone by now.
     if (want.who !== shared && !makers.some((r) => r.id === want.who)) want.who = ''
     if (!folders().includes(want.folder)) want.folder = ''
     open('files', 'Library', pic('book'), `<div class="sift"><input class="field" id="search" aria-label="Search files" placeholder="Search files" value="${safe(want.word)}"><select class="field" id="maker" aria-label="Made by">${choice('', want.who, 'All agents')}${makers.map((r) => choice(r.id, want.who, r.name)).join('')}${choice(shared, want.who, 'Shared folder')}</select></div>
       <div class="sorts"><div class="seg" role="group" aria-label="Kind of file">${[['', 'All'], ...Object.entries(kinds).map(([id, k]) => [id, k.many])].map(([id, text]) => `<button data-kind="${id}" aria-pressed="${want.kind === id}">${text}</button>`).join('')}</div>${folders().length ? `<select class="field" id="folder" aria-label="Library folder">${choice('', want.folder, 'All folders')}${folders().map((name) => choice(name, want.folder, name)).join('')}</select>` : ''}</div>
-      <ul class="places tall">${rows()}</ul><div class="ask">${button('Open the shared folder', 'info', 'data-common')}</div>`, 'Double click a file to open it.')
+      <ul class="places tall">${rows()}</ul><div class="ask foot">${button('Open the shared folder', 'plain', 'data-common')}</div>`)
   }
   const failed = (error: unknown) => {
     console.error('The Library could not be read', error)
@@ -62,7 +62,7 @@ export const makeLibrary = ({ panel, state, open, tell, attempt }: Shell) => {
     const names = folders()
     open(`file ${id}`, safe(nameOfFile(f)), pic(kinds[f.kind].icon), `<p class="made">${maker ? face(maker) : ''}<span>${kinds[f.kind].one} by <b>${safe(makerOf(f))}</b>. ${dayOf(f.at)}, ${sizeOf(f)}${f.place === shared ? '. In the shared folder' : ''}</span></p><div id="peek"></div>
       <h3>Library folder</h3><form class="send" data-form="folder" data-id="${id}"><input class="field" id="label" list="labels" aria-label="Library folder" maxlength="${limits.folder}" value="${safe(f.folder)}" placeholder="None. Write a name, such as Recipes"><datalist id="labels">${names.map((name) => `<option value="${safe(name)}">`).join('')}</datalist>${button('Save', 'go')}</form><p class="note">This only sorts it in the Library. The file stays where it is.</p>
-      <div class="ask">${maker ? button('Talk', 'plain', `data-talk="${maker.id}"`) : ''}${button('Show in folder', 'info', `data-reveal="${id}"`)}${f.opens ? button('Open', 'go', `data-launch="${id}"`) : ''}</div>`, f.opens ? '' : 'This kind of file could be a program, so it is not opened from here.')
+      <div class="ask foot">${maker ? button('Talk', 'plain', `data-talk="${maker.id}"`) : ''}${button('Show in folder', 'plain', `data-reveal="${id}"`)}${f.opens ? button('Open', 'go', `data-launch="${id}"`) : ''}</div>`, f.opens ? '' : 'This kind of file could be a program, so it is not opened from here.')
     peekFile(id).then((peek) => {
       const box = state.showing === `file ${id}` && panel.querySelector('#peek')
       if (!box || !peek) return
