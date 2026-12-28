@@ -1,0 +1,100 @@
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { expect, test, vi } from 'vitest'
+import type { Act, ProviderTrouble, Step, Verdict } from '../provider'
+import { actOf, guards, steps, title } from './index'
+import { troubleOf } from './trouble'
+
+/** Only the fields the adapter reads. */
+const from = async function* (...messages: object[]) { for (const message of messages) yield await Promise.resolve(message as SDKMessage) }
+const init = { type: 'system', subtype: 'init', session_id: 's1' }
+const start = { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_start', content_block: { type: 'text' } } }
+const delta = (text: string) => ({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text } } })
+const wrong = (error: string, text: string) => ({ type: 'assistant', error, message: { content: [{ type: 'text', text }] } })
+const result = (more: object = {}) => ({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', result: '', ...more })
+
+const run = async (...messages: object[]) => {
+  const out: Step[] = []
+  let trouble: ProviderTrouble | null = null
+  try {
+    for await (const step of steps(from(...messages))) out.push(step)
+  } catch (error) {
+    trouble = error as ProviderTrouble
+  }
+  return { text: out.map((s) => (s.type === 'text' ? s.text : '')).join(''), session: out.find((s) => s.type === 'session')?.id, trouble: trouble?.trouble, says: trouble?.message }
+}
+
+test('streamed text arrives in order, with a new paragraph after a tool', async () => {
+  expect(await run(init, start, delta('Let me '), delta('look.'), start, delta('Done.'), result())).toEqual({ text: 'Let me look.\n\nDone.', session: 's1', trouble: undefined, says: undefined })
+})
+
+test('every failure has plain words', async () => {
+  const failed = result({ is_error: true })
+  expect(await run(init, wrong('authentication_failed', 'Not logged in · Please run /login'), failed)).toMatchObject({ trouble: 'signin', says: expect.stringContaining('/login') as string })
+  expect(await run(init, wrong('authentication_failed', 'Invalid API key · Fix external API key'), failed)).toMatchObject({ trouble: 'signin', says: expect.stringContaining('API key') as string })
+  expect(await run(init, wrong('unknown', 'API Error: Connection refused — a firewall or proxy may be blocking it (ECONNREFUSED)'), failed)).toMatchObject({ trouble: 'offline', says: expect.stringContaining('No internet connection') as string })
+  expect(await run(init, wrong('rate_limit', 'x'), failed)).toMatchObject({ trouble: 'busy', says: 'Claude is busy. Try again in a minute.' })
+  expect(await run(init, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: 1_800_000_000 } }, wrong('rate_limit', 'x'), failed)).toMatchObject({ trouble: 'limit' })
+  expect(await run(init, wrong('model_not_found', 'x'), failed)).toMatchObject({ trouble: 'model' })
+  expect(await run(init, start, delta('Half'), { type: 'result', subtype: 'error_max_turns', is_error: true, errors: [] })).toMatchObject({ trouble: 'steps', text: 'Half' })
+  expect(await run(init, { type: 'result', subtype: 'error_during_execution', is_error: true, errors: ['weird internal thing'] })).toMatchObject({ trouble: 'other', says: expect.not.stringContaining('weird') as string })
+  expect(await run(init, result({ stop_reason: 'refusal' }))).toMatchObject({ trouble: 'refused' })
+})
+
+test('without a connection it gives up after a few tries instead of minutes', async () => {
+  const retry = (attempt: number) => ({ type: 'system', subtype: 'api_retry', attempt, error_status: null })
+  expect(await run(init, retry(1), retry(2), retry(3), delta('never'))).toMatchObject({ trouble: 'offline', text: '' })
+})
+
+test('text about being logged out is understood without an error code', () => {
+  expect(troubleOf('unknown', 'Not logged in · Please run /login').trouble).toBe('signin')
+})
+
+test('models have the same names however you are signed in', () => {
+  expect(title({ displayName: 'Haiku 5.5', description: 'Fastest for quick answers' })).toEqual({ name: 'Haiku 5.5', about: 'Fastest for quick answers' })
+  expect(title({ displayName: 'Haiku', description: 'Haiku 5.5 · Fastest for quick answers · $1/$5' })).toEqual({ name: 'Haiku 5.5', about: 'Fastest for quick answers. $1/$5' })
+})
+
+test('tool calls become acts, and unknown tools do not', () => {
+  expect(actOf('Read', { file_path: '/x' })).toEqual({ kind: 'read', path: '/x' })
+  expect(actOf('Glob', { pattern: '**/*' })).toEqual({ kind: 'list', path: '.', pattern: '**/*' })
+  expect(actOf('Grep', { pattern: '../', path: 'a', glob: '*.md' })).toEqual({ kind: 'search', path: 'a', pattern: '*.md' })
+  for (const [tool, input] of [['Bash', { command: 'ls' }], ['WebFetch', { url: 'x' }], ['Read', {}], ['Write', { file_path: 7 }], ['constructor', {}], ['mcp__x__y', {}]] as const) expect(actOf(tool, input), tool).toBeNull()
+})
+
+const guarded = (verdict: Verdict, yes = false) => {
+  const host = { check: vi.fn<(act: Act) => Verdict>(() => verdict), ask: vi.fn(() => Promise.resolve(yes)), started: vi.fn(), done: vi.fn() }
+  const { hooks, canUseTool } = guards(host)
+  const matcher = hooks!.PreToolUse![0]
+  const before = async (tool_name: string, tool_input: unknown) => {
+    const out = await matcher.hooks[0]({ hook_event_name: 'PreToolUse', tool_name, tool_input } as never, undefined, { signal: new AbortController().signal })
+    return (out as { hookSpecificOutput: { permissionDecision: string; updatedInput?: object } }).hookSpecificOutput
+  }
+  const ask = (tool: string, input: Record<string, unknown>) => canUseTool!(tool, input, {} as never)
+  return { host, matcher, before, ask }
+}
+
+test('every call is checked first, and runs on the checked path', async () => {
+  const { before, matcher, host } = guarded({ go: 'yes', file: '/real/notes.txt' })
+  expect(matcher.onFailure).toBe('block')
+  expect(matcher.matcher).toBeUndefined()
+  expect(await before('Read', { file_path: 'link', limit: 5 })).toMatchObject({ permissionDecision: 'allow', updatedInput: { file_path: '/real/notes.txt', limit: 5 } })
+  expect(host.started).toHaveBeenCalledOnce()
+  expect(await before('Bash', { command: 'ls' })).toMatchObject({ permissionDecision: 'deny' })
+})
+
+test('a no stays a no in both places', async () => {
+  const { before, ask, host } = guarded({ go: 'no', why: 'Outside' })
+  expect(await before('Write', { file_path: '/etc/passwd' })).toMatchObject({ permissionDecision: 'deny' })
+  expect(await ask('Write', { file_path: '/etc/passwd' })).toEqual({ behavior: 'deny', message: 'Outside' })
+  expect(await ask('Bash', {})).toMatchObject({ behavior: 'deny' })
+  expect([host.ask.mock.calls.length, host.started.mock.calls.length]).toEqual([0, 0])
+})
+
+test('a question goes to the user, and only a yes lets the call through', async () => {
+  const no = guarded({ go: 'ask', file: '/real/a.txt' })
+  expect(await no.before('Edit', { file_path: 'a.txt' })).toMatchObject({ permissionDecision: 'ask' })
+  expect(no.host.started).not.toHaveBeenCalled()
+  expect(await no.ask('Edit', { file_path: 'a.txt' })).toMatchObject({ behavior: 'deny' })
+  const yes = guarded({ go: 'ask', file: '/real/a.txt' }, true)
+  expect(await yes.ask('Edit', { file_path: 'a.txt', old_string: 'x' })).toEqual({ behavior: 'allow', updatedInput: { file_path: '/real/a.txt', old_string: 'x' } })
+})
