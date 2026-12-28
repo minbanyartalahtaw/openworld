@@ -10,7 +10,7 @@ export const makeHouse = ({ game, panel, state, open, badge, tell, status }: She
 
   const rows = () => {
     const list = game.places.filter((p) => !p.channel && p.name.toLowerCase().includes(word.trim().toLowerCase()))
-    return list.map((p) => `<li class="agent" style="--team:${p.owner?.color ?? '#ffd45c'}">${badge(p)}<div><b>${safe(p.name)}</b><span>${p.owner ? `House ${p.number}. ${status(p.owner.id)}` : p.about}</span></div><span class="pair">${button('Show', 'info', `data-find="${p.id}"`)}${button('Go in', 'go', `data-enter="${p.id}"`)}</span></li>`).join('') || none('No building with that name.')
+    return list.map((p) => `<li class="agent" style="--team:${p.owner?.color ?? '#ffd45c'}">${badge(p)}<div><b>${safe(p.name)}</b><span>${p.owner ? `House ${p.number}. ${status(p.owner.id)}` : p.about}</span></div><span class="pair">${button('Show', 'info', `data-find="${p.id}"`)}</span></li>`).join('') || none('No building with that name.')
   }
   const buildings = () => {
     word = ''

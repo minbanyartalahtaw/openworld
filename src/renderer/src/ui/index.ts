@@ -195,7 +195,7 @@ export const startUi = (game: Game) => {
     const exits = /^(agent|channel) /.test(state.showing) ? ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'] : state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
     if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset)) return
-    const { find: seekId, enter: into, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories, settings: section, choice } = hit.dataset
+    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, unkey, pair, usage, memories, settings: section, choice } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
     if ((born && (paint ?? hat)) ?? (draft && (paint ?? member ?? lead))) touch()
@@ -268,8 +268,7 @@ export const startUi = (game: Game) => {
       frame()
       game.look(seekId)
       if (!game.designing) game.select({ kind: 'place', id: seekId })
-    } else if (into) enter(into)
-    else if (tone) {
+    } else if (tone) {
       mine.color = tone
       apply()
       openThing('settings')
