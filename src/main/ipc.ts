@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { basename, join } from 'node:path'
 import type { IpcChannel, IpcRequest, IpcResponse, Platform } from '../shared/ipc'
 import { isSamePage } from './app-url'
 import { dataRoot } from './paths'
@@ -7,7 +8,7 @@ import type { Runner } from './agents/runner'
 import { secret } from './agents/private'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, folderName, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { limits } from '../shared/town'
@@ -137,10 +138,14 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   handle('skills:inspect', oneSkill, ({ place, id }) => store.skills(place).inspect(id))
 
   handle('library:list', noPayload, () => store.library.list())
-  handle('library:open', oneFile, ({ id }) => openPath(store.library.file(id, true)))
-  handle('library:reveal', oneFile, ({ id }) => shell.showItemInFolder(store.library.file(id)))
   handle('library:read', oneFile, ({ id }) => store.library.read(id))
-  handle('library:setFolder', shape({ id: whole(0, Number.MAX_SAFE_INTEGER), folder: folderName }), ({ id, folder }) => store.library.setFolder(id, folder))
+  handle('library:download', oneFile, async ({ id }) => {
+    const window = BrowserWindow.getAllWindows()[0]
+    const { filePath } = await dialog.showSaveDialog(window, { title: 'Save a copy', buttonLabel: 'Save', defaultPath: join(app.getPath('downloads'), basename(store.library.file(id))), properties: ['showOverwriteConfirmation'] })
+    if (!filePath) return null
+    store.library.copy(id, filePath)
+    return basename(filePath)
+  })
   handle('library:openShared', noPayload, () => openPath(store.shared))
 
   handle('channels:list', noPayload, () => store.channels.list())

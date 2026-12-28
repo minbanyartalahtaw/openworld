@@ -41,10 +41,8 @@ const api: OpenWorldApi = {
   },
   library: {
     list: ask('library:list'),
-    open: send('library:open'),
-    reveal: send('library:reveal'),
     read: send('library:read'),
-    setFolder: send('library:setFolder'),
+    download: send('library:download'),
     openShared: ask('library:openShared')
   },
   channels: {

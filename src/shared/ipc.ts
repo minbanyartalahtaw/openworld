@@ -1,5 +1,5 @@
 import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
-import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Skill, SkillInside, SkillText, Thread, Town } from './town'
+import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
 
@@ -69,13 +69,10 @@ export interface IpcContract {
   'skills:inspect': { req: SkillRef; res: SkillInside }
 
   'library:list': { req: void; res: LibraryFile[] }
-  /** Opens a file with the program this computer uses for it. Only files that are not programs. */
-  'library:open': { req: { id: number }; res: void }
-  'library:reveal': { req: { id: number }; res: void }
-  /** The beginning of a file that is plain text. Null for any other file. */
-  'library:read': { req: { id: number }; res: { text: string; cut: boolean } | null }
-  /** Puts a file in one of the Library's folders, or in none. The file itself stays where it is. */
-  'library:setFolder': { req: { id: number; folder: string }; res: void }
+  /** What a file looks like. Null when the app cannot show this kind of file. */
+  'library:read': { req: { id: number }; res: Peek | null }
+  /** Lets you pick a place and saves a copy there. The name of the copy, or null when you picked none. */
+  'library:download': { req: { id: number }; res: string | null }
   /** Opens the folder that all agents share. */
   'library:openShared': { req: void; res: void }
 
@@ -181,10 +178,8 @@ export interface OpenWorldApi {
   }
   library: {
     list: Call<'library:list'>
-    open: Call<'library:open'>
-    reveal: Call<'library:reveal'>
     read: Call<'library:read'>
-    setFolder: Call<'library:setFolder'>
+    download: Call<'library:download'>
     openShared: Call<'library:openShared'>
   }
   channels: {

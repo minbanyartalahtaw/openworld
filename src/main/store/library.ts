@@ -1,7 +1,7 @@
-import { closeSync, existsSync, type FSWatcher, lstatSync, openSync, readdirSync, readSync, watch } from 'node:fs'
+import { chmodSync, closeSync, copyFileSync, existsSync, type FSWatcher, lstatSync, openSync, readdirSync, readFileSync, readSync, watch } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import type { FileKind, LibraryFile } from '../../shared/town'
+import type { FileKind, LibraryFile, Peek } from '../../shared/town'
 import { inside } from '../inside'
 import { transaction } from './db'
 import { isMissing } from './files'
@@ -10,7 +10,7 @@ import type { StorePaths } from './paths'
 /** The folder all agents share, as a place in the Library. */
 export const shared = 'shared'
 
-/** Files that only show something. Everything else could be a program, so it is never opened from here. */
+/** Files that only show something. Everything else could be a program. */
 const types: Record<Exclude<FileKind, 'other'>, readonly string[]> = {
   text: ['.txt', '.md', '.markdown', '.log', '.json', '.yaml', '.yml', '.pdf', '.docx', '.odt', '.rtf'],
   table: ['.csv', '.tsv', '.xlsx', '.ods'],
@@ -26,6 +26,7 @@ const biggest = 200 * 1024 * 1024
 /** So a folder full of thousands of files cannot fill the Library. */
 export const mostPerPlace = 2000
 const beginning = 100_000
+const biggestPicture = 25 * 1024 * 1024
 /** Files often change several times in a row, so the Library looks once, this many milliseconds later. */
 const calm = 300
 /** How often it looks by itself when the system has no room for another watcher. */
@@ -62,29 +63,31 @@ export class Library {
     // Without a watcher the Library is only right when it looks now.
     if (this.watchers.length < 2) for (const place of this.everywhere()) this.scan(place)
     const known = new Set(this.everywhere())
-    const rows = this.db.prepare(`SELECT id, place, l.path, l.size, l.changed_at, folder, coalesce(made_by, agent_id) AS made
+    const rows = this.db.prepare(`SELECT id, place, l.path, l.size, l.changed_at, coalesce(made_by, agent_id) AS made
       FROM library_files l LEFT JOIN agent_files f ON f.agent_id = place AND f.path = l.path ORDER BY l.changed_at DESC, id DESC`).all()
     return rows.filter((row) => known.has(row['place'] as string)).map((row) => {
       const path = row['path'] as string
-      const kind = kindOf(path)
-      return { id: row['id'] as number, place: row['place'] as string, path, by: row['made'] as string | null, kind, opens: kind !== 'other', size: row['size'] as number, at: row['changed_at'] as number, folder: row['folder'] as string }
+      return { id: row['id'] as number, place: row['place'] as string, path, by: row['made'] as string | null, kind: kindOf(path), size: row['size'] as number, at: row['changed_at'] as number }
     })
   }
 
   /** Where a file really is, checked again. Throws when it is gone or leads somewhere else. */
-  file(id: number, toOpen = false): string {
+  file(id: number): string {
     const row = this.db.prepare('SELECT place, path FROM library_files WHERE id = ?').get(id) as { place: string; path: string } | undefined
     if (!row || !this.everywhere().includes(row.place)) throw new Error('No such file')
     const root = this.rootOf(row.place)
     const file = inside(root, row.path)
     if (!file || !lstatSync(join(root, row.path)).isFile()) throw new Error('No such file')
-    if (toOpen && (kindOf(row.path) === 'other' || kindOf(file) === 'other')) throw new Error('This kind of file is not opened from here')
     return file
   }
 
-  /** The beginning of a file, when it is plain text. */
-  read(id: number): { text: string; cut: boolean } | null {
+  /** The beginning of a plain text, or a whole picture. */
+  read(id: number): Peek | null {
     const file = this.file(id)
+    if (kindOf(file) === 'picture') {
+      const end = extname(file).toLowerCase().slice(1)
+      return lstatSync(file).size > biggestPicture ? null : { picture: `data:image/${end === 'jpg' ? 'jpeg' : end};base64,${readFileSync(file, 'base64')}` }
+    }
     if (!plain.has(extname(file).toLowerCase())) return null
     const handle = openSync(file, 'r')
     try {
@@ -98,14 +101,10 @@ export class Library {
     }
   }
 
-  setFolder(id: number, folder: string): void {
-    this.db.prepare('UPDATE library_files SET folder = ? WHERE id = ?').run(folder, id)
-  }
-
-  /** The file with this path in a place. Looks at the disk first, because an agent may have just written it. */
-  find(place: string, path: string): number | undefined {
-    this.scan(place)
-    return this.db.prepare('SELECT id FROM library_files WHERE place = ? AND path = ?').get(place, path)?.['id'] as number | undefined
+  /** Saves a copy somewhere else. The copy can never run as a program by itself. */
+  copy(id: number, to: string): void {
+    copyFileSync(this.file(id), to)
+    chmodSync(to, 0o644)
   }
 
   /** Brings one place up to date. True when something was different. */

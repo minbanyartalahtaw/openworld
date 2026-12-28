@@ -309,7 +309,6 @@ export const startUi = (game: Game) => {
     if (field.closest('[data-form=key]')) return settings.typed()
     if (field.closest('#panel')) hold()
     if (field.id === 'maker') return library.sift({ who: field.value })
-    if (field.id === 'folder') return library.sift({ folder: field.value })
     if (field.id !== 'search') return
     if (state.showing === 'files') library.sift({ word: field.value })
     else if (state.showing === 'agents') agents.search(field.value)
@@ -339,7 +338,6 @@ export const startUi = (game: Game) => {
     if (form.dataset.form === 'key') return input.value.trim() ? settings.connect(form.dataset.provider!, 'key', input.value.trim()) : input.focus()
     const text = input.value.trim()
     if (form.dataset.form === 'task') return house.addTask(text)
-    if (form.dataset.form === 'folder') return library.label(Number(form.dataset.id), text)
     if (form.dataset.form === 'agent') {
       const area = form.querySelector('textarea')!
       const self = state.born?.id

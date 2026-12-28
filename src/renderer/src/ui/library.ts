@@ -1,6 +1,5 @@
 import type { FileKind, LibraryFile } from '../../../shared/town'
-import { type Sift, cells, dayOf, files, folders, kinds, makerOf, nameOfFile, openFile, openShared, peekFile, readFiles, revealFile, setFolder, shared, sifted, sizeOf } from '../state/files'
-import { limits } from '../../../shared/town'
+import { type Sift, cells, dayOf, downloadFile, files, kinds, makerOf, nameOfFile, openShared, peekFile, readFiles, shared, sifted, sizeOf } from '../state/files'
 import { residents } from '../state/town'
 import { bare, button, face, find, none, pic, safe } from './html'
 import type { Shell } from './shell'
@@ -9,12 +8,12 @@ import type { Shell } from './shell'
 const page = 200
 
 /** The Library: every file the agents have, and those in the folder they share. */
-export const makeLibrary = ({ panel, state, open, tell, attempt }: Shell) => {
-  const all: Sift = { word: '', kind: '', who: '', folder: '' }
+export const makeLibrary = ({ panel, state, open, tell }: Shell) => {
+  const all: Sift = { word: '', kind: '', who: '' }
   let want = { ...all }
   let shown = page
 
-  const row = (f: LibraryFile) => `<li class="agent file" style="--team:${kinds[f.kind].tone}" data-row="${f.id}">${pic(kinds[f.kind].icon)}<div><b>${safe(nameOfFile(f))}</b><span>By ${safe(makerOf(f))}. ${dayOf(f.at)}${f.place === shared ? '. Shared' : ''}${f.folder ? `. In ${safe(f.folder)}` : ''}</span></div><span class="pair">${button('More', 'info', `data-file="${f.id}" aria-label="More about ${safe(nameOfFile(f))}"`)}${f.opens ? button('Open', 'go', `data-launch="${f.id}" aria-label="Open ${safe(nameOfFile(f))}"`) : ''}</span></li>`
+  const row = (f: LibraryFile) => `<li class="agent file" style="--team:${kinds[f.kind].tone}" data-row="${f.id}">${pic(kinds[f.kind].icon)}<div><b>${safe(nameOfFile(f))}</b><span>By ${safe(makerOf(f))}. ${dayOf(f.at)}${f.place === shared ? '. Shared' : ''}</span></div><span class="pair">${button('Open', 'go', `data-file="${f.id}" aria-label="Open ${safe(nameOfFile(f))}"`)}</span></li>`
   const rows = () => {
     const some = sifted(want)
     const rest = some.length - shown
@@ -26,9 +25,8 @@ export const makeLibrary = ({ panel, state, open, tell, attempt }: Shell) => {
     const makers = residents.filter((r) => files().some((f) => f.place === r.id || f.by === r.id))
     // What was chosen may be gone by now.
     if (want.who !== shared && !makers.some((r) => r.id === want.who)) want.who = ''
-    if (!folders().includes(want.folder)) want.folder = ''
     open('files', 'Library', pic('book'), `<div class="sift"><input class="field" id="search" aria-label="Search files" placeholder="Search files" value="${safe(want.word)}"><select class="field" id="maker" aria-label="Made by">${choice('', want.who, 'All agents')}${makers.map((r) => choice(r.id, want.who, r.name)).join('')}${choice(shared, want.who, 'Shared folder')}</select></div>
-      <div class="sorts"><div class="seg" role="group" aria-label="Kind of file">${[['', 'All'], ...Object.entries(kinds).map(([id, k]) => [id, k.many])].map(([id, text]) => `<button data-kind="${id}" aria-pressed="${want.kind === id}">${text}</button>`).join('')}</div>${folders().length ? `<select class="field" id="folder" aria-label="Library folder">${choice('', want.folder, 'All folders')}${folders().map((name) => choice(name, want.folder, name)).join('')}</select>` : ''}</div>
+      <div class="sorts"><div class="seg" role="group" aria-label="Kind of file">${[['', 'All'], ...Object.entries(kinds).map(([id, k]) => [id, k.many])].map(([id, text]) => `<button data-kind="${id}" aria-pressed="${want.kind === id}">${text}</button>`).join('')}</div></div>
       <ul class="places tall">${rows()}</ul><div class="ask foot">${button('Open the shared folder', 'plain', 'data-common')}</div>`)
   }
   const failed = (error: unknown) => {
@@ -59,15 +57,20 @@ export const makeLibrary = ({ panel, state, open, tell, attempt }: Shell) => {
     const f = files().find((o) => o.id === id)
     if (!f) return list()
     const maker = residents.find((r) => r.id === f.by)
-    const names = folders()
     open(`file ${id}`, safe(nameOfFile(f)), pic(kinds[f.kind].icon), `<p class="made">${maker ? face(maker) : ''}<span>${kinds[f.kind].one} by <b>${safe(makerOf(f))}</b>. ${dayOf(f.at)}, ${sizeOf(f)}${f.place === shared ? '. In the shared folder' : ''}</span></p><div id="peek"></div>
-      <h3>Library folder</h3><form class="send" data-form="folder" data-id="${id}"><input class="field" id="label" list="labels" aria-label="Library folder" maxlength="${limits.folder}" value="${safe(f.folder)}" placeholder="None. Write a name, such as Recipes"><datalist id="labels">${names.map((name) => `<option value="${safe(name)}">`).join('')}</datalist>${button('Save', 'go')}</form><p class="note">This only sorts it in the Library. The file stays where it is.</p>
-      <div class="ask foot">${maker ? button('Talk', 'plain', `data-talk="${maker.id}"`) : ''}${button('Show in folder', 'plain', `data-reveal="${id}"`)}${f.opens ? button('Open', 'go', `data-launch="${id}"`) : ''}</div>`, f.opens ? '' : 'This kind of file could be a program, so it is not opened from here.')
+      <div class="ask foot">${maker ? button('Talk', 'plain', `data-talk="${maker.id}"`) : ''}${button('Download', 'go', `data-download="${id}"`)}</div>`, f.kind === 'other' ? 'This kind of file could be a program. Open the copy only if you trust it.' : '')
     peekFile(id).then((peek) => {
       const box = state.showing === `file ${id}` && panel.querySelector('#peek')
-      if (!box || !peek) return
+      if (!box) return
+      const unseen = () => { box.innerHTML = '<p>This file cannot be shown here. Download it to open it with another program.</p>' }
+      if (!peek) return unseen()
+      if ('picture' in peek) {
+        box.innerHTML = `<img class="shown" src="${peek.picture}" alt="${safe(nameOfFile(f))}">`
+        box.querySelector('img')!.addEventListener('error', unseen)
+        return
+      }
       box.innerHTML = (f.kind === 'table' && table(peek.text, f.path.toLowerCase().endsWith('.tsv'))) || `<div class="brief leaf" tabindex="0">${safe(peek.text) || 'This file is empty.'}</div>`
-      if (peek.cut) box.insertAdjacentHTML('beforeend', '<p class="note">This is only the beginning. Open the file to see all of it.</p>')
+      if (peek.cut) box.insertAdjacentHTML('beforeend', '<p class="note">This is only the beginning. Download the file to see all of it.</p>')
     }).catch((error: unknown) => console.error('No preview', error))
   }
   const reset = (change: Partial<Sift> = {}) => {
@@ -86,13 +89,12 @@ export const makeLibrary = ({ panel, state, open, tell, attempt }: Shell) => {
     find('#panel .places').innerHTML = rows()
   }
 
-  const press = ({ launch, reveal, common, more, file }: DOMStringMap) => {
+  const press = ({ download, common, more, file }: DOMStringMap) => {
     const oops = (text: string) => (error: unknown) => {
       console.error(error)
       tell(text)
     }
-    if (launch) openFile(Number(launch)).catch(oops('This file could not be opened. It may be gone, or this computer has no program for it.'))
-    else if (reveal) revealFile(Number(reveal)).catch(oops('This file is not there any more.'))
+    if (download) downloadFile(Number(download)).then((name) => { if (name) tell(`Saved as “${name}”.`) }).catch(oops('The file could not be saved. It may be gone, or that place cannot be written to.'))
     else if (common !== undefined) openShared().catch(oops('The folder could not be opened.'))
     else if (more !== undefined) {
       shown += page
@@ -101,13 +103,12 @@ export const makeLibrary = ({ panel, state, open, tell, attempt }: Shell) => {
     else return false
     return true
   }
-  const label = (id: number, folder: string) => attempt(() => setFolder(id, folder), () => tell(folder ? `It is in “${folder}” now.` : 'It is in no folder now.'))
 
   panel.addEventListener('dblclick', (e) => {
     const target = e.target as HTMLElement
     const id = Number(target.closest<HTMLElement>('[data-row]')?.dataset.row)
     const f = !target.closest('button') && files().find((one) => one.id === id)
-    if (f) press(f.opens ? { launch: String(id) } : { file: String(id) })
+    if (f) show(id)
   })
-  return { list, show, shelf, sift, reset, heard, press, label }
+  return { list, show, shelf, sift, reset, heard, press }
 }

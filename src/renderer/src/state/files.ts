@@ -16,26 +16,17 @@ export const readFiles = async () => { list = await api().library.list() }
 export const nameOfFile = ({ path }: LibraryFile) => path.split('/').at(-1)!
 /** Who made a file. One that no agent made is yours. */
 export const makerOf = ({ by }: LibraryFile) => (by ? nameOf(by) ?? 'an agent who left' : 'you')
-/** The folders you or your agents have made in the Library. */
-export const folders = () => [...new Set(list.map((f) => f.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b))
-
 /** What to look for. `who` is an agent, or `shared` for the folder all agents use. Empty means everything. */
-export interface Sift { word: string; kind: FileKind | ''; who: string; folder: string }
-export const sifted = ({ word, kind, who, folder }: Sift) => {
+export interface Sift { word: string; kind: FileKind | ''; who: string }
+export const sifted = ({ word, kind, who }: Sift) => {
   const wanted = word.trim().toLowerCase()
-  return list.filter((f) => (!kind || f.kind === kind) && (!who || f.place === who || f.by === who) && (!folder || f.folder === folder)
-    && (!wanted || `${f.path} ${f.folder}`.toLowerCase().includes(wanted)))
+  return list.filter((f) => (!kind || f.kind === kind) && (!who || f.place === who || f.by === who)
+    && (!wanted || f.path.toLowerCase().includes(wanted)))
 }
 
-export const openFile = (id: number) => api().library.open({ id })
-export const revealFile = (id: number) => api().library.reveal({ id })
+export const downloadFile = (id: number) => api().library.download({ id })
 export const openShared = () => api().library.openShared()
 export const peekFile = (id: number) => api().library.read({ id })
-export const setFolder = async (id: number, folder: string) => {
-  await api().library.setFolder({ id, folder })
-  const file = list.find((f) => f.id === id)
-  if (file) file.folder = folder
-}
 
 export const sizeOf = ({ size }: LibraryFile) => (size < 1024 ? `${size} bytes` : size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`)
 export const dayOf = (when: number) => {

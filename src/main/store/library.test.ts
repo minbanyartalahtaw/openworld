@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -23,7 +23,7 @@ const put = (place: string, path: string, text = 'x') => writeFileSync(join(plac
 const paths = () => store.library.list().map((f) => f.path).sort()
 const byPath = (path: string) => store.library.list().find((f) => f.path === path)!
 
-test('files show with their maker, and only safe kinds open', () => {
+test('files show with their maker, and what could be a program is no document', () => {
   const ann = agent('Ann')
   for (const name of ['plan.txt', 'prices.csv', 'rose.PNG', 'page.html', 'run.sh', 'pic.svg', 'game.desktop']) put(ann, name)
   put('shared', 'both.md')
@@ -31,13 +31,12 @@ test('files show with their maker, and only safe kinds open', () => {
   store.works.keep(ann, folder, 'plan.txt')
   store.works.keep('shared', store.shared, 'both.md', ann)
   store.library.start()
-  expect(byPath('plan.txt')).toMatchObject({ place: ann, by: ann, kind: 'text', opens: true, size: 1, folder: '' })
+  expect(byPath('plan.txt')).toMatchObject({ place: ann, by: ann, kind: 'text', size: 1 })
   expect(byPath('both.md')).toMatchObject({ place: 'shared', by: ann })
   expect(byPath('prices.csv')).toMatchObject({ kind: 'table', by: null })
   expect(byPath('rose.PNG').kind).toBe('picture')
   for (const name of ['page.html', 'run.sh', 'pic.svg', 'game.desktop']) {
-    expect(byPath(name)).toMatchObject({ kind: 'other', opens: false })
-    expect(() => store.library.file(byPath(name).id, true), name).toThrow('not opened')
+    expect(byPath(name)).toMatchObject({ kind: 'other' })
     expect(store.library.file(byPath(name).id)).toBe(join(folder, name))
   }
 })
@@ -78,43 +77,48 @@ test('changes are noticed on their own, in new folders too', async () => {
   await vi.waitFor(() => expect(paths()).toEqual(['deep/two.txt', 'three.txt']), 3000)
 }, 15_000)
 
-test('a folder is only a label, and survives a change of the file and a restart', () => {
+test('a copy is saved elsewhere, cannot run, and the file stays', () => {
   const ann = agent('Ann')
-  put(ann, 'plan.txt')
-  const id = store.library.find(ann, 'plan.txt')!
-  store.library.setFolder(id, 'Garden')
-  put(ann, 'plan.txt', 'longer now')
-  store.close()
-  store = openStore(root)
+  put(ann, 'run.sh', 'echo hi')
+  const file = join(store.agents.workspace(ann), 'run.sh')
+  chmodSync(file, 0o755)
   store.library.start()
-  expect(byPath('plan.txt')).toMatchObject({ id, folder: 'Garden', size: 10 })
-  expect(store.library.find(ann, 'nothing.txt')).toBeUndefined()
+  const { id } = byPath('run.sh')
+  const to = join(root, 'copy.sh')
+  store.library.copy(id, to)
+  expect(readFileSync(to, 'utf8')).toBe('echo hi')
+  if (process.platform !== 'win32') expect(statSync(to).mode & 0o111).toBe(0)
+  expect(paths()).toEqual(['run.sh'])
+  rmSync(file)
+  symlinkSync('/etc/passwd', file)
+  expect(() => store.library.copy(id, to)).toThrow('No such file')
+  expect(readFileSync(to, 'utf8')).toBe('echo hi')
 })
 
 test('files of a deleted agent leave the Library, and come back with Undo as they were', () => {
   const ann = agent('Ann')
   put(ann, 'plan.txt')
   store.library.start()
-  store.library.setFolder(byPath('plan.txt').id, 'Garden')
   const { id } = byPath('plan.txt')
   store.deleteAgents([ann])
   expect(paths()).toEqual([])
   expect(() => store.library.file(id)).toThrow('No such file')
   store.restoreAgents([{ id: ann, slot: 0 }])
-  expect(byPath('plan.txt')).toMatchObject({ id, folder: 'Garden' })
+  expect(byPath('plan.txt')).toMatchObject({ id })
 })
 
-test('the beginning of a text can be read, and nothing else', () => {
+test('the beginning of a text and a picture can be shown, and nothing else', () => {
   const ann = agent('Ann')
   put(ann, 'long.txt', 'က'.repeat(50_000))
   put(ann, 'short.csv', 'a,b')
   put(ann, 'pic.png')
+  put(ann, 'page.html')
   store.library.start()
-  const long = store.library.read(byPath('long.txt').id)!
-  expect(long.cut).toBe(true)
-  expect(long.text).toBe('က'.repeat(33_333))
+  const long = store.library.read(byPath('long.txt').id)
+  expect(long).toEqual({ text: 'က'.repeat(33_333), cut: true })
   expect(store.library.read(byPath('short.csv').id)).toEqual({ text: 'a,b', cut: false })
-  expect(store.library.read(byPath('pic.png').id)).toBeNull()
+  expect(store.library.read(byPath('pic.png').id)).toEqual({ picture: 'data:image/png;base64,eA==' })
+  expect(store.library.read(byPath('page.html').id)).toBeNull()
 })
 
 test('one folder with very many files cannot fill the Library', () => {

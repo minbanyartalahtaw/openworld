@@ -163,8 +163,6 @@ export const skillText = { name: line(limits.skillName), about: line(limits.skil
 export const changedSkill = shape<SkillText & { place: Owner; id: string | null }>({ ...skillText, place: anOwner, id: maybe(fileId) })
 export const skillSwitch = shape<{ owner: Owner; place: Owner; id: string; on: boolean }>({ owner: anOwner, place: anOwner, id: fileId, on: flag })
 export const oneFile = shape<{ id: number }>({ id: anId })
-/** The name of a folder in the Library, or nothing for none. */
-export const folderName: Check<string> = (value, at) => (value === '' ? '' : line(limits.folder)(value, at))
 
 const channelFields = { name: line(limits.name), about: text(limits.about), color, members: unique(listOf(anAgentId, limits.members)), lead: maybe(anAgentId) }
 const leadIsMember = <T extends NewChannel>(check: Check<T>): Check<T> => (value, at = 'value') => {

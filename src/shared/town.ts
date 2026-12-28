@@ -22,7 +22,7 @@ export const limits = {
   /** Memories: letters in one, how many, and how many bytes of essential ones go with every message. */
   memory: 2000, memories: 256, essential: 4096,
   /** Skills: letters in the name, the description and the text, and how many are on for one agent. */
-  skillName: 60, skillAbout: 200, skill: 20_000, skillsOn: 20, skills: 200, folder: 40
+  skillName: 60, skillAbout: 200, skill: 20_000, skillsOn: 20, skills: 200
 }
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */
@@ -43,10 +43,12 @@ export interface SkillText { name: string; about: string; text: string }
 /** What is inside the folder of a skill. */
 export interface SkillInside { files: string[]; count: number; size: number; warnings: string[] }
 
-/** `text`, `table` and `picture` files open with a double click. Anything else could be a program. */
+/** `text`, `table` and `picture` files only show something. Anything else could be a program. */
 export type FileKind = 'text' | 'table' | 'picture' | 'other'
 /** A file in the Library. `place` is an agent's id, or `shared`. `by` is the agent that made it, or null when it was you. */
-export interface LibraryFile { id: number; place: string; path: string; by: string | null; kind: FileKind; opens: boolean; size: number; at: number; folder: string }
+export interface LibraryFile { id: number; place: string; path: string; by: string | null; kind: FileKind; size: number; at: number }
+/** What the app can show of a file: the beginning of a text, or a picture as a `data:` address. */
+export type Peek = { text: string; cut: boolean } | { picture: string }
 
 /** Something said in a chat. `who` is `player`, an agent's id, `note` for the app itself, or empty when that agent is long gone. */
 export interface Line { who: string; name: string; text: string }
