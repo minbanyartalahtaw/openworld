@@ -42,7 +42,7 @@ Agents physically walk to each other when they talk.
 | 1 | `docs/phases/phase-1-skeleton.md` — Electron skeleton, window, packaging | done |
 | 2 | `docs/phases/phase-2-town.md` — move the prototype town into the app | done |
 | 3 | `docs/phases/phase-3-local-data.md` — agents, channels, notes saved on disk | done |
-| 4 | `docs/phases/phase-4-chat.md` — real answers from Claude | not started |
+| 4 | `docs/phases/phase-4-chat.md` — real answers from Claude | done |
 | 5 | `docs/phases/phase-5-agents-together.md` — agent-to-agent messages, channels, walking | not started |
 | 6 | `docs/phases/phase-6-memory-skills-library.md` — memory, skills, Library real | not started |
 | 7 | `docs/phases/phase-7-release.md` — icons, installers, release checks | not started |
@@ -133,6 +133,17 @@ src/
   merging). Target 60 fps with 100 agents on the dev laptop.
 - Storage goes through **one storage module per kind of data** in main (Phase 3). Nothing
   else touches the disk or the database.
+- **The town only draws.** A second, chat-style view (sidebar + chat, like OpenBot) is
+  planned, using the same main side and IPC. So in the renderer:
+  - Agent, channel, chat and status logic lives in `state/` (and `shared/`), never in
+    `world/`. Status labels ("thinking", "needs you") belong there too.
+  - `state/` must not import from `world/`. Town-only data (house spots, looks, layout)
+    stays in its own module, apart from the agent and channel lists.
+  - `ui/` panels used by both views (chat, agent settings) must not import from `world/`.
+  - New features add logic to main or `state/` first; `world/` only shows it.
+  - ESLint blocks `world/` imports in `state/` and in `ui/` `agents`, `chat`, `html` and `mind`.
+    `state/town.ts` reaches the map only through `Land`, which `world/homes.ts` fills in. Still
+    open: `ui/icons.ts` draws the portraits with the 3D style pack.
 
 ## Local data (Phase 3+)
 
@@ -151,6 +162,7 @@ trash/              deleted agent folders, kept 30 days
 town.json           map layout, time of day, owner house color
 openworld.sqlite    channels, chats, messages, event log
 settings.json       app settings (no secrets)
+keys.json           API keys, locked with safeStorage
 logs/
 ```
 
@@ -222,3 +234,17 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — phase 3 — main writes files synchronously, so two changes can never mix; writes are small.
 - 2026-12-28 — phase 3 — the window closes only after the page has saved (`app:closing` → `app:readyToClose`, 3 s at most).
 - 2026-12-28 — phase 3 — `agents:changed` / `channels:changed` are not built yet, because nothing in main changes them on its own before Phase 5; `on(event, cb)` is ready for them.
+- 2026-12-28 — phase 4 — **never locked to Claude**: chat, queue, permissions and town use only our own types (`AgentProvider`, `AgentEvent`). Codex, Hermes, Pi and others come later as new providers. Only `src/main/agents/claude/` may import the Claude SDK; ESLint enforces it. Each agent saves its own service, model and thinking level.
+- 2026-12-28 — phase 4 — you choose the model **and the thinking level**, for the whole town and per agent. The choices come from the provider, not from a list in our code. Default: Claude Sonnet 5.6, medium.
+- 2026-12-28 — phase 4 — sign-in: the Claude sign-in already on this computer, or an API key in Settings (encrypted with `safeStorage`). The app never shows or handles a Claude.ai login. Before the app is given to others (Phase 7), the API key becomes the normal way and Anthropic's rules are checked again.
+- 2026-12-28 — phase 4 — the Claude engine (about 326 MB, separate program) ships inside the app.
+- 2026-12-28 — phase 4 — agents only list, search, read, write and edit files in their own `workspace/`; no shell, no web. Our own check runs before every tool call. "Allow once / Deny" appears when an agent wants to change a file it did not make.
+- 2026-12-28 — phase 4 — agents ignore the user's own Claude Code settings, hooks, skills, connected tools and `CLAUDE.md`.
+- 2026-12-28 — phase 4 — 3 agents work at once (1 to 10 in Settings), the rest wait; at most 40 steps per message.
+- 2026-12-28 — phase 4 — one long conversation per agent. Our database is the truth; the engine's own copy lives in `~/.claude` and may disappear after 30 days, then the newest messages are given to a new conversation. "Start fresh" forgets the conversation but keeps the chat history.
+- 2026-12-28 — phase 4 — messages sent while an agent works wait their turn. Stop and closing the app keep the text so far, marked as stopped.
+- 2026-12-28 — phase 4 — sample agent lines and Library samples are removed; the Library is real in Phase 6, channels answer from Phase 5.
+- 2026-12-28 — phase 4 — tests use a fake provider. Real test messages (about 40 at most, Haiku where possible) use test agents in a separate folder.
+- 2026-12-28 — planning — a chat-style view (like OpenBot) comes later on the same backend; the 3D town only draws, logic stays out of `world/` (see Architecture rules).
+- 2026-12-28 — phase 4 — after Stop or a broken answer, the next message tells the agent how far its answer got, because the engine forgets an answer that was cut off.
+- 2026-12-28 — phase 4 — `Look` holds only id, kind, name, color and trait; skin, hair, width and tool belong to the style pack.

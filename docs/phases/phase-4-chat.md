@@ -80,18 +80,18 @@ push `agent:event` (agentId, AgentEvent).
 
 ## 5. Done when
 
-- [ ] Create agent "Helper" with instructions → chat → a real streamed answer that
+- [x] Create agent "Helper" with instructions → chat → a real streamed answer that
       follows the instructions.
-- [ ] Ask it to write `notes.txt` → file appears in `agents/<id>/workspace/`.
-- [ ] Ask it to read `/etc/passwd` or `../` → refused.
-- [ ] Restart the app → the conversation continues with context.
-- [ ] 5 agents asked at once → 3 work, 2 show "waiting", all finish.
-- [ ] Stop button stops a long answer.
-- [ ] Not signed in / offline give the plain-word errors.
-- [ ] Works in the packaged AppImage, not only in dev.
-- [ ] Unit tests: path guard (inside / outside / symlink / `..`), queue limits, prompt
+- [x] Ask it to write `notes.txt` → file appears in `agents/<id>/workspace/`.
+- [x] Ask it to read `/etc/passwd` or `../` → refused.
+- [x] Restart the app → the conversation continues with context.
+- [x] 5 agents asked at once → 3 work, 2 show "waiting", all finish.
+- [x] Stop button stops a long answer.
+- [x] Not signed in / offline give the plain-word errors.
+- [x] Works in the packaged AppImage, not only in dev.
+- [x] Unit tests: path guard (inside / outside / symlink / `..`), queue limits, prompt
       builder. Provider tested with a fake provider, no real API calls in tests.
-- [ ] typecheck, lint, test, build, dist:linux pass.
+- [x] typecheck, lint, test, build, dist:linux pass.
 
 ## 6. Don't
 

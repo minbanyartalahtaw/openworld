@@ -26,3 +26,7 @@ Packaged Linux build, 1920×1080, on the dev laptop: Intel i9-13950HX, drawn by 
   Drawing distant walkers at 30 fps would save the most.
 - Trees, streets, houses and crowds are already instanced or merged, and shadows are only redrawn when the
   map or the light changes, so no more merging was needed.
+
+## 2026-12-28, Phase 4: size
+
+The AppImage grew from 126 MB to 293 MB, because the Claude engine is inside.

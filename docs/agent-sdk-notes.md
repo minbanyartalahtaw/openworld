@@ -1,0 +1,50 @@
+# Notes on the Claude Agent SDK
+
+Checked with `@anthropic-ai/claude-agent-sdk` **0.3.358** on 2026-12-28. Check these points again
+after every update of the package. Only `src/main/agents/claude/` may import it; ESLint enforces that.
+
+## How it works
+
+- The SDK starts a separate program, the "engine" (`claude`, 312 MB on disk). Its package differs per
+  system: `claude-agent-sdk-linux-x64`, `claude-agent-sdk-win32-x64` and so on.
+- A program cannot be started from inside `app.asar`, so `electron-builder.yml` unpacks it and
+  `program()` points to `app.asar.unpacked`.
+- Each message starts the engine once and resumes the agent's conversation (`resume`).
+- The engine keeps conversations in `~/.claude/projects/<folder>/` and deletes them after 30 days by
+  default. Our database is the truth: when a conversation is gone, a new one gets the newest messages.
+
+## Options we use (`claude/index.ts`)
+
+| Option | Why |
+|---|---|
+| `cwd` | The agent's own `workspace/` |
+| `settingSources: []`, `strictMcpConfig`, `skills: []`, `plugins: []`, `settings` | Nothing from the user's own Claude Code setup reaches an agent |
+| `settingsDelivery: 'initialize'` | Settings do not show on the command line |
+| `tools` | Only Read, Write, Edit, Glob and Grep exist |
+| `hooks.PreToolUse` with `onFailure: 'block'` | Our check runs before every tool call. Needed because reads inside `cwd` never reach `canUseTool` |
+| `canUseTool` | "Allow once / Deny". Checks the path again after the answer |
+| `systemPrompt: { type: 'custom', snapshot: false }` | Changed instructions count from the next message on |
+| `includePartialMessages` | Text appears while it is written |
+| `verbatimPrompts` | What the user types is never read as a command |
+| `model`, `effort`, `maxTurns: 40` | The user's choice; the limit on steps |
+| `abortController` | Stop |
+| `env` | No `CLAUDE*` variables except sign-in, no statistics or update checks, 4 retries |
+
+## Good to know
+
+- `supportedModels()` and `accountInfo()` are free and send no message. The first call from the
+  AppImage takes about 1 s, later ones less than 0.1 s.
+- The names of models differ between sign-in types, so `title()` makes them the same.
+- After Stop, the engine **forgets the answer it was writing**. `prompt.ts` tells it with the next message.
+- After an error result, `query()` also throws. `trouble.ts` turns both into plain words.
+- Offline shows as `api_retry` messages with `error_status: null`. We stop at the third one instead of waiting longer.
+- Checked with the real engine: `/etc/passwd`, `../`, a link to a file outside, and searching in a
+  linked folder are all refused. `**` patterns do not follow linked folders.
+
+## Adding another service (Codex, Hermes, Pi, …)
+
+1. Make `src/main/agents/<name>/` with a class that implements `AgentProvider` (`provider.ts`).
+2. It must call `check` before every file action, `ask` when the check says so, and `started`/`done` around it.
+3. Add it to the list in `src/main/index.ts`, and its package to the ESLint rule.
+
+The chat, queue, permissions, settings and town need no change: models and thinking levels come from the provider.
