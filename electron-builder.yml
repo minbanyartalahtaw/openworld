@@ -1,0 +1,24 @@
+appId: com.openworld.app
+productName: Open World
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+asar: true
+linux:
+  target: [AppImage]
+  category: Game
+  icon: build/icon.png
+  syncDesktopName: true
+win:
+  target: [nsis]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: [dmg]
+  category: public.app-category.games
+publish: null
