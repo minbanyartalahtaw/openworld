@@ -187,11 +187,11 @@ select.field::picker-icon { display: none }
 .grid { max-height: 44dvh; overflow: auto; border-radius: 12px; background: #fff; box-shadow: 0 0 0 2.5px var(--ink); user-select: text } .grid table { width: 100%; border-collapse: collapse; text-align: left } .grid :is(th, td) { padding: 10px 14px } .grid th { background: #ffd45c } .grid tr + tr td, .grid tbody td { border-top: 2px solid var(--paper2) }
 
 .window:has(.sides) { width: min(960px, 100%); height: min(700px, 100dvh - 32px) } .body:has(> .sides) { display: grid; grid-template: minmax(0, 1fr) / 224px minmax(0, 1fr); padding: 0; overflow: hidden }
-.sides { display: grid; align-content: start; gap: 8px; padding: 16px 12px; overflow-y: auto; background: var(--paper2) } .sides button { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 4px 12px 4px 6px; border-radius: 13px; font-weight: 700; text-align: left } .sides img { flex: none; width: 40px }
+.sides { display: grid; align-content: start; gap: 8px; padding: 16px 12px; overflow-y: auto; background: var(--paper2) } .sides button { min-height: 46px; padding: 4px 14px; border-radius: 13px; font-weight: 700; text-align: left }
 .sides button:hover { background: #fff3d9 } .sides [aria-current] { background: #ffd45c !important; box-shadow: 0 0 0 2.5px var(--ink) } .window :is(.sides, .pane) button:focus-visible { outline: 3px solid var(--info); outline-offset: 3px }
 .pane { min-height: 0; overflow-y: auto; padding: 24px 26px } .pane > h3:first-child, #services > h3:first-child { margin-top: 0 } .pane .seg { width: fit-content; max-width: 100%; overflow-x: auto; margin: 2.5px } .pane .seg button { flex: none } .pane .seg button:focus-visible { outline-offset: -4px } .pane .seg + .note { margin-top: 10px } .pane > .facts { margin-top: 12px }
 @media (max-width: 800px) {
-  .body:has(> .sides) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) } .sides { display: flex; padding: 10px 12px; overflow: auto hidden; scroll-padding-inline: 14px } .sides button { flex: none; min-height: 46px; white-space: nowrap } .sides img { width: 34px } .pane { padding: 18px 20px }
+  .body:has(> .sides) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) } .sides { display: flex; padding: 10px 12px; overflow: auto hidden; scroll-padding-inline: 14px } .sides button { flex: none; white-space: nowrap } .pane { padding: 18px 20px }
 }
 
 /* Opening screen */

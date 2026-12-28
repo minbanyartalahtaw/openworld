@@ -9,7 +9,7 @@ import { type makeMind, costNote, lists, option, select, sums } from './mind'
 import type { Shell } from './shell'
 
 export type Section = 'ai' | 'agents' | 'usage' | 'general' | 'about'
-const sections: [Section, string, string][] = [['ai', 'star', 'AI service'], ['agents', 'group', 'Agents'], ['usage', 'table', 'Usage and limits'], ['general', 'hammer', 'General'], ['about', 'page', 'Data and about']]
+const sections: [Section, string][] = [['ai', 'AI service'], ['agents', 'Agents'], ['usage', 'Usage and limits'], ['general', 'General'], ['about', 'Data and about']]
 const budgets = [budgetLimits.least, 0.25, 0.5, 1, 2, 5, 10, budgetLimits.most]
 const names: Record<Settings['opens' | 'text' | 'picture'], string> = {
   last: 'Same as last time', morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', midnight: 'Midnight',
@@ -51,7 +51,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
 
   const draw = () => {
     const [body, note] = pages[section]()
-    open('choices', 'Settings', pic('gear'), `<nav class="sides" aria-label="Settings">${sections.map(([id, icon, name]) => `<button id="side-${id}" data-settings="${id}" ${id === section ? 'aria-current="page"' : ''}>${pic(icon)}<span>${name}</span></button>`).join('')}</nav><div class="pane">${body}</div>`, note)
+    open('choices', 'Settings', pic('gear'), `<nav class="sides" aria-label="Settings">${sections.map(([id, name]) => `<button id="side-${id}" data-settings="${id}" ${id === section ? 'aria-current="page"' : ''}>${name}</button>`).join('')}</nav><div class="pane">${body}</div>`, note)
     panel.querySelector('.sides [aria-current]')!.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   const redraw = (where: Section) => { if (state.showing === 'choices' && section === where) draw() }
