@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import type { Walk } from '../../../shared/agent-events'
+import { type Walk, textSizes } from '../../../shared/agent-events'
 import type { Time } from '../../../shared/town'
 import { statusWords } from '../state/live'
+import { brains } from '../state/mind'
 import { type Resident, clock, residents } from '../state/town'
 import { Design } from './design'
 import { type Item, Many } from './many'
@@ -134,11 +135,11 @@ export class Game {
   frames = 0
   /** Whether an agent walks where the camera can see it. */
   private strolling = false
-  private quality = { sharp: Math.min(devicePixelRatio, 1.75), frames: 0, since: 0, calm: 0 }
+  private quality = { share: 1, frames: 0, since: 0, calm: 0 }
 
   constructor(private canvas: HTMLCanvasElement, private layer: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-    this.renderer.setPixelRatio(this.quality.sharp)
+    this.renderer.setPixelRatio(this.sharp)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
@@ -176,6 +177,8 @@ export class Game {
   get places() { return this.village.town.places }
   get town() { return this.village.town }
   private get grid() { return this.room?.walk ?? this.village.walk }
+  private get best() { return Math.min(devicePixelRatio, 1.75 * textSizes[brains.settings.text]) }
+  private get sharp() { return this.best * { auto: this.quality.share, low: 0.6, high: 1 }[brains.settings.picture] }
   private get small() { return this.zoom > 1.65 }
 
   private over(person: Person) {
@@ -876,7 +879,9 @@ export class Game {
   private aim(dt: number) {
     const w = this.canvas.clientWidth
     const h = this.canvas.clientHeight
-    if (w !== this.rect.w || h !== this.rect.h) {
+    const { sharp } = this
+    if (w !== this.rect.w || h !== this.rect.h || sharp !== this.renderer.getPixelRatio()) {
+      this.renderer.setPixelRatio(sharp)
       this.rect = { w, h }
       this.renderer.setSize(w, h, false)
       this.camera.aspect = w / h
@@ -1125,7 +1130,7 @@ export class Game {
 
   private tune(now: number) {
     const { quality } = this
-    const best = Math.min(devicePixelRatio, 1.75)
+    if (brains.settings.picture !== 'auto') return
     // The calm pace says nothing about how fast this computer is, so only full speed counts.
     if (!this.pace.awake(now) || now - quality.since > 1600) Object.assign(quality, { since: now, frames: 0 })
     quality.frames++
@@ -1133,11 +1138,9 @@ export class Game {
     const rate = (quality.frames * 1000) / (now - quality.since)
     Object.assign(quality, { since: now, frames: 0 })
     quality.calm = rate > 57 ? quality.calm + 1 : 0
-    const next = rate < 46 ? Math.max(best * 0.75, quality.sharp - 0.125) : quality.calm > 8 ? Math.min(best, quality.sharp + 0.125) : quality.sharp
-    if (next === quality.sharp) return
-    Object.assign(quality, { sharp: next, calm: 0 })
-    this.renderer.setPixelRatio(next)
-    this.rect.w = 0
+    const step = 0.125 / this.best
+    const next = rate < 46 ? Math.max(0.75, quality.share - step) : quality.calm > 8 ? Math.min(1, quality.share + step) : quality.share
+    if (next !== quality.share) Object.assign(quality, { share: next, calm: 0 })
   }
 
   private get moving() {
