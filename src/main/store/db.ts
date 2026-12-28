@@ -2,9 +2,10 @@ import { existsSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { type Report, setAside } from './files'
 import first from './migrations/001-first.sql?raw'
+import answers from './migrations/002-answers.sql?raw'
 
 /** In order. Never change one that was released; add the next one instead. */
-export const migrations = [{ name: '001-first', sql: first }]
+export const migrations = [{ name: '001-first', sql: first }, { name: '002-answers', sql: answers }]
 
 /** Runs `work` completely or not at all. */
 export function transaction<T>(db: DatabaseSync, work: () => T): T {

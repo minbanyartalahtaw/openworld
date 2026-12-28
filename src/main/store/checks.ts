@@ -1,7 +1,8 @@
 import {
-  type AgentChanges, type Line, type MapSnapshot, type NewAgent, type NewChannel, type Spot, type Thread, type Town,
-  agentKinds, decorNames, limits, streetNames, times
+  type AgentChanges, type Line, type MapSnapshot, type Mind, type Model, type NewAgent, type NewChannel, type Spot, type Thread, type Town,
+  agentKinds, decorNames, limits, streetNames, times, townMind
 } from '../../shared/town'
+import { type Settings, atOnceLimits } from '../../shared/agent-events'
 import { agentId, channelId } from './ids'
 
 /** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
@@ -35,6 +36,9 @@ export const match = (pattern: RegExp, what: string): Check<string> => (value, a
   typeof value === 'string' && pattern.test(value) ? value : fail(at, what)
 
 export const maybe = <T>(check: Check<T>): Check<T | null> => (value, at) => (value === null ? null : check(value, at))
+
+/** Something older files do not have yet. */
+export const orElse = <T>(check: Check<T>, other: () => T): Check<T> => (value, at) => (value === undefined ? other() : check(value, at))
 
 export const listOf = <T>(check: Check<T>, max = Infinity): Check<T[]> => (value, at = 'value') =>
   Array.isArray(value) && value.length <= max ? value.map((item: unknown, i) => check(item, `${at}[${i}]`)) : fail(at, `a list of at most ${max}`)
@@ -79,16 +83,35 @@ const map = shape<MapSnapshot>({
   homes: listOf(tuple(whole(-200, 200), whole(-200, 200), whole(0, 3)), limits.agents),
   sites: shape({ mine: spot, library: spot }), spots: listOf(tuple(ref, spot), 100)
 })
-export const town = shape<Town>({ map, time: oneOf(times), color, samples: flag })
+export const town = shape<Town>({ map, time: oneOf(times), color })
+
+/** Names that AI services give to themselves, their models and their thinking levels. */
+export const providerId = match(/^[a-z][a-z0-9-]{0,30}$/, 'the name of an AI service')
+const model = shape<Model>({ provider: providerId, id: match(/^[\w.:/@[\]-]{1,100}$/, 'the name of a model') })
+const thinking = match(/^[a-z0-9_-]{1,20}$/i, 'a thinking level')
+export const mind = shape<Mind>({ model: maybe(model), thinking: maybe(thinking) })
+export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most) })
+export const apiKey = match(new RegExp(`^[\\x21-\\x7e]{8,${limits.key}}$`), 'an API key')
+
+/** Where an agent's conversation is: the service's own name for it, and which messages it has heard. */
+export interface Talk { session: { provider: string; id: string } | null; heard: number; since: number }
+export const newTalk = (): Talk => ({ session: null, heard: 0, since: 0 })
+const anId = whole(0, Number.MAX_SAFE_INTEGER)
+export const talkState = shape<Talk>({ session: maybe(shape({ provider: providerId, id: line(200) })), heard: anId, since: anId })
+
+/** Locked API keys, by AI service. */
+export const keyFile = shape<{ keys: Record<string, string> }>({
+  keys: (value, at = 'keys') => Object.fromEntries(Object.entries(fieldsOf(value, at)).map(([name, locked]) => [providerId(name, at), filled()(locked, at)]))
+})
 
 /** The parts of an agent that live in `agent.json`. Lengths are free here: a person may have edited the file. */
 export const agentFields = {
-  kind: oneOf(agentKinds), name: line(200), color, trait: text(), slot: whole(-1, 1e6),
+  kind: oneOf(agentKinds), name: line(200), color, trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind),
   switches: taskList, skills: listOf(tuple<[string, number]>(text(), whole(0, 100))), tasks: taskList,
   routines: listOf(tuple<[string, string]>(text(), text()))
 }
 
-const typed = { kind: agentFields.kind, name: line(limits.name), color, trait: text(limits.line), instructions: filled(limits.instructions) }
+const typed = { kind: agentFields.kind, name: line(limits.name), color, trait: text(limits.line), instructions: filled(limits.instructions), mind }
 export const newAgent = shape<NewAgent>({ ...typed, slot })
 const shortTasks = listOf(tuple<[string, boolean]>(text(limits.message), flag), 1000)
 export const agentChanges: Check<AgentChanges> = partial<Required<AgentChanges>>({
@@ -119,8 +142,7 @@ export interface OldTown {
   map: MapSnapshot
   time: Town['time']
   mine: { notes: string[]; skills: string[]; tasks: [string, boolean][]; color: string }
-  library: { samples: boolean }
-  residents: (NewAgent & { id: string })[]
+  residents: (Omit<NewAgent, 'mind'> & { id: string })[]
   channels: { id: string; name: string; about: string; color: string; members: string[]; lead: string | null; talk: Line[] }[]
   profiles: [string, OldProfile][]
 }
@@ -129,7 +151,7 @@ const talk = listOf(shape<Line>({ who: text(), name: text(), text: text() }))
 const { kind, name, trait, switches, skills, tasks, routines } = agentFields
 export const oldTown = shape<OldTown & { version: 1 }>({
   version: oneOf([1]), map, time: oneOf(times),
-  mine: shape({ notes: listOf(text()), skills: listOf(text()), tasks: taskList, color }), library: shape({ samples: flag }),
+  mine: shape({ notes: listOf(text()), skills: listOf(text()), tasks: taskList, color }),
   residents: listOf(shape({ id: text(), kind, name, color, trait, slot, instructions: text() }), limits.agents),
   channels: listOf(shape({ id: aChannelId, name, about: text(), color, members: unique(listOf(text(), limits.members)), lead: maybe(text()), talk }), limits.channels),
   profiles: listOf(tuple<[string, OldProfile]>(text(), shape<OldProfile>({ switches, memory: listOf(text()), skills, tasks, routines, talk: (value, at) => (value === undefined ? [] : talk(value, at)) })))

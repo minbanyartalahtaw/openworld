@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { limits } from '../../shared/town'
-import { agentChanges, agentIds, anAgentId, changedChannel, newAgent, newChannel, thread } from './checks'
+import { agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
-const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: 'Your agent', slot: 0, instructions: 'Help.' }
+const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null } }
 const channel = { name: 'Team', about: '', color: '#f0503f', members: [], lead: null }
 
 test('only ids made by the app are accepted', () => {
@@ -32,6 +32,15 @@ test('changes may leave fields out, but not carry wrong ones', () => {
   expect(() => agentChanges({ color: 'red' })).toThrow('color')
   expect(() => agentChanges(null)).toThrow()
   expect(() => agentChanges({ tasks: [['Water', 'yes']] })).toThrow('tasks[0][1]')
+})
+
+test('settings, model names and keys are checked', () => {
+  const good = { model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3 }
+  expect(settings(good)).toEqual(good)
+  expect(mind({ model: { provider: 'local', id: 'qwen3:30b@q4/x' }, thinking: null }).model?.id).toBe('qwen3:30b@q4/x')
+  for (const bad of [{ atOnce: 0 }, { atOnce: 11 }, { atOnce: 2.5 }, { thinking: 'very hard' }, { model: { provider: '../x', id: 'a' } }, { model: { provider: 'claude', id: '--flag x' } }]) expect(() => settings({ ...good, ...bad }), JSON.stringify(bad)).toThrow()
+  expect(apiKey('sk-ant-api03-abc_DEF')).toBe('sk-ant-api03-abc_DEF')
+  for (const bad of ['', 'short', 'has a space in it', 'line\nbreak-line', 'x'.repeat(limits.key + 1)]) expect(() => apiKey(bad)).toThrow('API key')
 })
 
 test('channels need different members, and a lead who is one of them', () => {

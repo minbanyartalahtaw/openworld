@@ -24,8 +24,8 @@ export class TownStore {
 
   load(): Town | null {
     if (!this.town) return null
-    const { map, time, color, samples } = this.town
-    return { map, time, color, samples }
+    const { map, time, color } = this.town
+    return { map, time, color }
   }
 
   save(next: Town, imported = this.town?.imported ?? null): void {

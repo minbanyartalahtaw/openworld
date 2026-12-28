@@ -3,12 +3,12 @@ import type { Line, Message, Thread } from '../../shared/town'
 
 /** How many messages one page of a chat holds. */
 export const page = 50
-const columns = 'id, author_kind, author_id, author_name, text, created_at'
+const columns = 'id, author_kind, author_id, author_name, text, created_at, stopped'
 
 const toMessage = (row: Record<string, unknown>): Message => ({
   id: row['id'] as number,
   who: row['author_kind'] === 'user' ? 'player' : ((row['author_id'] as string | null) ?? ''),
-  name: row['author_name'] as string, text: row['text'] as string, at: row['created_at'] as number
+  name: row['author_name'] as string, text: row['text'] as string, at: row['created_at'] as number, stopped: row['stopped'] === 1
 })
 
 /** Everything that was said, by you and by agents. */
@@ -22,10 +22,16 @@ export class Messages {
     return { messages: rows.slice(0, page).reverse().map(toMessage), more: rows.length > page }
   }
 
-  add({ kind, id }: Thread, { who, name, text }: Line, time = Date.now()): Message {
-    const row = this.db.prepare(`INSERT INTO messages (thread_kind, thread_id, author_kind, author_id, author_name, text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING ${columns}`)
-      .get(kind, id, who === 'player' ? 'user' : 'agent', who === 'player' ? null : who || null, name, text, time)
+  add({ kind, id }: Thread, { who, name, text }: Line, time = Date.now(), stopped = false): Message {
+    const row = this.db.prepare(`INSERT INTO messages (thread_kind, thread_id, author_kind, author_id, author_name, text, created_at, stopped) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${columns}`)
+      .get(kind, id, who === 'player' ? 'user' : 'agent', who === 'player' ? null : who || null, name, text, time, stopped ? 1 : 0)
     return toMessage(row!)
+  }
+
+  /** The newest messages after the message `after`, oldest first. */
+  since({ kind, id }: Thread, after: number, most: number): Message[] {
+    return this.db.prepare(`SELECT ${columns} FROM messages WHERE thread_kind = ? AND thread_id = ? AND id > ? ORDER BY id DESC LIMIT ?`)
+      .all(kind, id, after, most).reverse().map(toMessage)
   }
 
   count({ kind, id }: Thread): number {

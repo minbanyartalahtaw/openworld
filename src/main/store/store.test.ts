@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { type MapSnapshot, type NewAgent, limits } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
+import type { Lock } from './keys'
 
 let root: string
 let store: Store
@@ -22,12 +23,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot, instructions: `Help with ${name}.` })
+const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot, instructions: `Help with ${name}.`, mind: { model: null, thinking: null } })
 const map: MapSnapshot = {
   kind: 'open-world-map', version: 2, auto: true, own: false, fed: [], away: [], roads: [[3, 'sand']], decor: [], homes: [],
   sites: { mine: { x: 0, z: 0, turn: 0 }, library: { x: 8, z: 0, turn: 1 } }, spots: []
 }
-const town = { map, time: 'evening', color: '#3f6fe0', samples: false } as const
+const town = { map, time: 'evening', color: '#3f6fe0' } as const
 const files = (...path: string[]) => readdirSync(join(root, ...path)).sort()
 const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -191,7 +192,7 @@ test('the old browser save is imported once, with nothing lost', () => {
   const [ann, bo] = ['a-abc', 'a-def'].map(agentIdFrom)
   expect(store.importOld(old)).toBe('done')
   reopen()
-  expect(store.town.load()).toEqual({ map, time: 'midnight', color: '#20b978', samples: true })
+  expect(store.town.load()).toEqual({ map, time: 'midnight', color: '#20b978' })
   expect(store.agents.list().map((a) => [a.id, a.name, a.slot])).toEqual([[bo, 'Bo', 0], [ann, 'Ann', 3]])
   const { profile } = store.agents.list()[1]
   expect([profile.switches, profile.memory.map((n) => n.text)]).toEqual([[['Remember our talks', false]], ['Roses', 'Tulips']])
@@ -224,4 +225,63 @@ test('an old save never replaces a newer town, and a damaged one changes nothing
   store.town.save(town)
   expect(store.importOld(old)).toBe('skipped')
   expect(existsSync(join(root, 'agents', agentIdFrom('a-abc')))).toBe(false)
+})
+
+test('an agent from before Phase 4 opens as before, and thinks like the town', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  const file = join(root, 'agents', id, 'agent.json')
+  const before = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+  writeFileSync(file, JSON.stringify({ ...before, mind: undefined, talk: undefined }))
+  reopen()
+  expect(store.problems()).toEqual([])
+  expect(store.agents.brief(id)).toEqual({ name: 'Ann', instructions: 'Help with Ann.', mind: { model: null, thinking: null }, talk: { session: null, heard: 0, since: 0 } })
+})
+
+test('a model, a conversation and settings are still there after a restart', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  const mind = { model: { provider: 'claude', id: 'opus' }, thinking: 'high' }
+  const talk = { session: { provider: 'claude', id: 's1' }, heard: 7, since: 2 }
+  const next = { model: { provider: 'claude', id: 'haiku' }, thinking: 'low', atOnce: 5 }
+  store.agents.update(id, { mind })
+  store.agents.keepTalk(id, talk)
+  store.settings.save(next)
+  reopen()
+  expect(store.agents.brief(id)).toMatchObject({ mind, talk })
+  expect(store.agents.list()[0]).not.toHaveProperty('talk')
+  expect(store.settings.load()).toEqual(next)
+})
+
+test('damaged settings are set aside and the usual ones are used', () => {
+  quiet()
+  writeFileSync(join(root, 'settings.json'), '{"atOnce": 900}')
+  reopen()
+  expect(store.settings.load().atOnce).toBe(3)
+  expect(store.problems()).toHaveLength(1)
+})
+
+test('API keys are only written down locked, and not at all without a safe lock', async () => {
+  const flip = (text: string) => Buffer.from(text).reverse().toString('base64')
+  const lock: Lock = { safe: () => Promise.resolve(true), close: (secret) => Promise.resolve(flip(secret)), open: (locked) => Promise.resolve(Buffer.from(locked, 'base64').reverse().toString()) }
+  const open = (with_: Lock) => {
+    store.close()
+    store = openStore(root, undefined, with_)
+  }
+  open(lock)
+  await store.keys.set('claude', 'sk-very-secret')
+  expect(readFileSync(join(root, 'keys.json'), 'utf8')).not.toContain('sk-very-secret')
+  open(lock)
+  expect([await store.keys.get('claude'), await store.keys.state('claude')]).toEqual(['sk-very-secret', 'saved'])
+  await store.keys.set('claude', null)
+  expect(existsSync(join(root, 'keys.json'))).toBe(false)
+  open({ ...lock, safe: () => Promise.resolve(false) })
+  await store.keys.set('claude', 'sk-very-secret')
+  expect([await store.keys.get('claude'), await store.keys.state('claude')]).toEqual(['sk-very-secret', 'session'])
+  expect(existsSync(join(root, 'keys.json'))).toBe(false)
+})
+
+test('a key that can no longer be unlocked counts as no key', async () => {
+  quiet()
+  writeFileSync(join(root, 'keys.json'), '{"keys":{"claude":"abc"}}')
+  reopen()
+  expect([await store.keys.get('claude'), await store.keys.state('claude')]).toEqual([null, 'none'])
 })

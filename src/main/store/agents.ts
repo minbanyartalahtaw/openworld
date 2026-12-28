@@ -1,16 +1,16 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Agent, type AgentChanges, type NewAgent, type Profile, limits, newProfile } from '../../shared/town'
-import { agentFields, shape, text } from './checks'
+import { type Talk, agentFields, newTalk, orElse, shape, talkState, text } from './checks'
 import { type Report, isMissing, readOrSetAside, stamp, syncFolder, writeJson, writeSafe } from './files'
 import { agentId, newAgentId } from './ids'
 import { Notes } from './notes'
 import type { StorePaths } from './paths'
 
 /** What `agent.json` holds. Instructions are in `AGENTS.md`, memories in `memory/`. */
-type AgentFile = Omit<NewAgent, 'instructions'> & Omit<Profile, 'memory' | 'switches'> & { rules: Profile['switches']; created: string; updated: string }
+type AgentFile = Omit<NewAgent, 'instructions'> & Omit<Profile, 'memory' | 'switches'> & { rules: Profile['switches']; talk: Talk; created: string; updated: string }
 const { switches: rules, ...fields } = agentFields
-const agentFile = shape<AgentFile>({ ...fields, rules, created: text(), updated: text() })
+const agentFile = shape<AgentFile>({ ...fields, rules, talk: orElse(talkState, newTalk), created: text(), updated: text() })
 
 interface Entry { id: string; file: AgentFile; instructions: string; memory: Notes }
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
@@ -56,6 +56,24 @@ export class Agents {
     return join(this.paths.agents, this.get(id).id)
   }
 
+  /** The only folder the agent works in. */
+  workspace(id: string): string {
+    const folder = join(this.folder(id), 'workspace')
+    mkdirSync(folder, { recursive: true })
+    return folder
+  }
+
+  /** What an answer needs to know about the agent. */
+  brief(id: string): Pick<NewAgent, 'name' | 'instructions' | 'mind'> & { talk: Talk } {
+    const { file, instructions } = this.get(id)
+    return structuredClone({ name: file.name, instructions, mind: file.mind, talk: file.talk })
+  }
+
+  keepTalk(id: string, talk: Talk): void {
+    const entry = this.get(id)
+    this.write(entry, { ...entry.file, talk })
+  }
+
   create(agent: NewAgent): Agent {
     if (this.entries.size >= limits.agents) throw new Error(`The town is full: ${limits.agents} agents`)
     if (this.nameTaken(agent.name)) throw new Error('Another agent has this name')
@@ -69,7 +87,7 @@ export class Agents {
   build(id: string, { instructions, ...look }: NewAgent, { memory, switches, ...rest }: Omit<Profile, 'memory'> & { memory: string[] }): Agent {
     const [folder, temp] = [join(this.paths.agents, id), join(this.paths.agents, `${id}.tmp`)]
     const now = new Date().toISOString()
-    const file: AgentFile = { ...look, ...rest, rules: switches, created: now, updated: now }
+    const file: AgentFile = { ...look, ...rest, rules: switches, talk: newTalk(), created: now, updated: now }
     rmSync(temp, { recursive: true, force: true })
     for (const part of ['memory', 'skills', 'workspace']) mkdirSync(join(temp, part), { recursive: true })
     const notes = new Notes(join(temp, 'memory'), this.report)
@@ -158,8 +176,8 @@ export class Agents {
   }
 
   private show({ id, file, instructions, memory }: Entry): Agent {
-    const { kind, name, color, trait, slot, skills, tasks, routines } = file
-    return structuredClone({ id, kind, name, color, trait, slot, instructions, profile: { switches: file.rules, memory: memory.list(), skills, tasks, routines } })
+    const { kind, name, color, trait, slot, mind, skills, tasks, routines } = file
+    return structuredClone({ id, kind, name, color, trait, slot, instructions, mind, profile: { switches: file.rules, memory: memory.list(), skills, tasks, routines } })
   }
 
   private get(id: string): Entry {

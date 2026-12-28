@@ -6,6 +6,6 @@ export const storePaths = (root: string) => {
   const [agents, trash, me] = ['agents', 'trash', 'me'].map((name) => join(root, name))
   const notes = join(me, 'notes')
   for (const folder of [agents, trash, notes]) mkdirSync(folder, { recursive: true })
-  return { agents, trash, notes, me: join(me, 'me.json'), town: join(root, 'town.json'), database: join(root, 'openworld.sqlite') }
+  return { agents, trash, notes, me: join(me, 'me.json'), town: join(root, 'town.json'), settings: join(root, 'settings.json'), keys: join(root, 'keys.json'), database: join(root, 'openworld.sqlite') }
 }
 export type StorePaths = ReturnType<typeof storePaths>

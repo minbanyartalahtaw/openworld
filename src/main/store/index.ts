@@ -1,25 +1,31 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { NoteOwner } from '../../shared/ipc'
-import type { Agent, Channel, Line, Message, Thread } from '../../shared/town'
+import { type Agent, type Channel, type Line, type Message, type Thread, townMind } from '../../shared/town'
 import { Agents } from './agents'
 import { Channels } from './channels'
 import { type OldTown, oldTown } from './checks'
 import { openDatabase, transaction } from './db'
 import { agentIdFrom } from './ids'
+import { Keys, type Lock } from './keys'
 import { Me } from './me'
 import { Messages } from './messages'
 import type { Notes } from './notes'
 import { storePaths } from './paths'
+import { SettingsStore } from './settings'
 import { TownStore } from './town'
+import { Works } from './works'
 
 /** How long deleted agents and channels are kept: 30 days. */
 export const keepFor = 30 * 24 * 60 * 60 * 1000
+
+/** Without a lock, keys are never written down. */
+const noLock: Lock = { safe: () => Promise.resolve(false), close: () => Promise.reject(new Error('No lock')), open: () => Promise.reject(new Error('No lock')) }
 
 /**
  * Everything the app saves, opened from one folder. Work that touches more than one kind of data
  * is here; the rest is in the parts. All of it is synchronous, so two changes never mix.
  */
-export function openStore(root: string, now = Date.now()) {
+export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const problems: string[] = []
   const report = (problem: string): void => { problems.push(problem) }
   const paths = storePaths(root)
@@ -29,6 +35,9 @@ export function openStore(root: string, now = Date.now()) {
   let agents = new Agents(paths, report)
   const messages = new Messages(db)
   const channels = new Channels(db, messages, (id) => agents.has(id))
+  const works = new Works(db)
+  const settings = new SettingsStore(paths, report)
+  const keys = new Keys(paths, lock, report)
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)
 
@@ -56,7 +65,7 @@ export function openStore(root: string, now = Date.now()) {
     for (const { id, ...agent } of old.residents) {
       const own = ids.get(id)!
       const { switches = [], memory = [], skills = [], tasks = [], routines = [] } = files.get(id) ?? {}
-      if (!agents.has(own)) agents.build(own, agent, { switches, memory, skills, tasks, routines })
+      if (!agents.has(own)) agents.build(own, { ...agent, mind: townMind() }, { switches, memory, skills, tasks, routines })
     }
     for (const note of me.notes.list()) me.notes.remove(note.id)
     for (const text of old.mine.notes) me.notes.add(text)
@@ -89,7 +98,7 @@ export function openStore(root: string, now = Date.now()) {
       old.residents.every(({ id, ...agent }) => {
         const { profile, id: own, ...found } = agents.list().find((a) => a.id === agentIdFrom(id)) ?? ({} as Agent)
         const file = files.get(id)
-        return isDeepStrictEqual(found, { ...agent, instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
+        return isDeepStrictEqual(found, { ...agent, mind: townMind(), instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
       }) &&
       old.channels.every((c) => channels.has(c.id) && said({ kind: 'channel', id: c.id }) === c.talk.length)
     )
@@ -100,6 +109,9 @@ export function openStore(root: string, now = Date.now()) {
     get me() { return me },
     get agents() { return agents },
     channels,
+    works,
+    settings,
+    keys,
 
     /** What could not be read, once. */
     problems: (): string[] => problems.splice(0),
@@ -132,9 +144,17 @@ export function openStore(root: string, now = Date.now()) {
       return messages.list(thread, before)
     },
 
-    addMessage(thread: Thread, line: Line): Message {
+    addMessage(thread: Thread, line: Line, stopped = false): Message {
       checkThread(thread)
-      return messages.add(thread, line)
+      return messages.add(thread, line, Date.now(), stopped)
+    },
+
+    /** The newest messages of an agent's chat after the message `after`, oldest first. */
+    messagesSince: (agent: string, after: number, most: number): Message[] => messages.since({ kind: 'agent', id: agent }, after, most),
+
+    /** Writes one line in the activity log. Never what was said, only what happened. */
+    logEvent(agent: string, kind: string, data: Record<string, string | number>): void {
+      db.prepare('INSERT INTO events (agent_id, kind, data_json, created_at) VALUES (?, ?, ?, ?)').run(agent, kind, JSON.stringify(data), Date.now())
     },
 
     /** Takes over the town Phase 2 kept in browser storage. `town.json` comes last and marks it as done. */
@@ -150,7 +170,7 @@ export function openStore(root: string, now = Date.now()) {
       if (hasNewer(old)) return 'skipped'
       takeOver(old)
       if (!arrived(old)) throw new Error('The old town did not arrive completely')
-      town.save({ map: old.map, time: old.time, color: old.mine.color, samples: old.library.samples }, new Date(now).toISOString())
+      town.save({ map: old.map, time: old.time, color: old.mine.color }, new Date(now).toISOString())
       town = new TownStore(paths, report)
       if (!town.imported) throw new Error('The old map did not arrive')
       console.log(`Imported the town from browser storage: ${old.residents.length} agents, ${old.channels.length} channels`)

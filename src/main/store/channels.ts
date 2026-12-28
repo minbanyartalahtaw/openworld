@@ -88,6 +88,7 @@ export class Channels {
         if (this.agentExists(id)) this.returnAgent(id)
         else if ((row['deleted_at'] as number) < time) {
           this.messages.clear({ kind: 'agent', id })
+          this.db.prepare('DELETE FROM agent_files WHERE agent_id = ?').run(id)
           this.db.prepare('DELETE FROM deleted_agents WHERE agent_id = ?').run(id)
         }
       }
