@@ -38,10 +38,10 @@ export const isBusy = (key: string) => {
   return waiting.length > 0 || [...here, ...away].some(([, live]) => working(live))
 }
 
-/** How much of a conversation is left before its older part is summed up, in percent. */
-export const leftOf = (id: string) => {
+/** How full a conversation is, in percent. At 100 its older part is summed up. */
+export const usedOf = (id: string) => {
   const fill = fills.get(id)
-  return fill ? Math.min(100, Math.max(0, Math.round(100 - (fill.used / fill.size) * 100))) : null
+  return fill ? Math.min(100, Math.max(0, Math.round((fill.used / fill.size) * 100))) : null
 }
 export const readFill = async (id: string) => { if (!fills.has(id)) fills.set(id, await api().chat.fill({ id })) }
 /** The agent forgot its conversation. */

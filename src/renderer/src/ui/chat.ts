@@ -2,7 +2,7 @@ import type { AgentEvent, Doing, Live } from '../../../shared/agent-events'
 import { type Message, type Thread, limits } from '../../../shared/town'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
 import { dayOf } from '../state/files'
-import { emptied, isBusy, leftOf, liveOf, nowIn, readFill, statusOf } from '../state/live'
+import { emptied, isBusy, liveOf, nowIn, readFill, statusOf, usedOf } from '../state/live'
 import { describe } from '../state/mind'
 import { clockOf } from '../state/records'
 import { api } from '../state/store'
@@ -121,11 +121,16 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
       if (text.startsWith(old)) (node as Text).appendData(text.slice(old.length))
       else node.nodeValue = text
     }
-    const left = leftOf(key)
+    const used = usedOf(key)
     const fill = panel.querySelector<HTMLElement>('[data-fill]')
     if (fill) {
-      fill.hidden = left === null
-      fill.textContent = `Context: ${left}% left`
+      fill.hidden = used === null
+      const text = `Current context window is ${used}%. It will auto compact for you.`
+      if (used !== null && fill.ariaLabel !== text) {
+        fill.ariaLabel = fill.firstElementChild!.textContent = text
+        fill.style.setProperty('--used', `${used}%`)
+        fill.dataset.fill = used >= 90 ? 'full' : used >= 70 ? 'high' : ''
+      }
     }
     const hint = panel.querySelector('#hint')
     if (!hint) return
@@ -205,7 +210,7 @@ export const makeChat = ({ panel, state, turnTo, berth, tell, attempt, ask }: Ar
     })
   }
   const chat = (agent: Resident) => {
-    talkbox(agent.id, safe(agent.name), face(agent), `<i class="state" data-live="idle">${statusOf(agent.id)}</i>. ${safe(describe(agent.mind))}`, `<b class="chip later" data-fill hidden title="When it is used up, older messages are summed up and the talk goes on"></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '')
+    talkbox(agent.id, safe(agent.name), face(agent), `<i class="state" data-live="idle">${statusOf(agent.id)}</i>. ${safe(describe(agent.mind))}`, `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '')
     readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
   }
   /** What two agents wrote to each other. */

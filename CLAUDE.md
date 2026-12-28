@@ -308,3 +308,4 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — ui polish — a new field in `settings.json` gets its default when it is missing, so old files keep the user's choices. `app:openFolder` has no payload: main decides the path.
 - 2026-12-28 — ui polish — every dropdown is a normal `<select class="field">` drawn in the game look by CSS only (`appearance: base-select`). Do not build a separate list.
 - 2026-12-28 — ui polish — a row in the Buildings list has only Show. It moves the map there and opens the card of the building; you go in from that card, with a double click or with E.
+- 2026-12-28 — ui polish — the context window in an agent's chat is a small circle that fills with the percent used: green, yellow from 70%, red from 90%. Hover or keyboard focus shows the sentence about it. It replaces the "Context: n% left" chip.
