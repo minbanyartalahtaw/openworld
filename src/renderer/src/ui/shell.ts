@@ -50,9 +50,9 @@ export const makeShell = (game: Game) => {
     panel.classList.remove('touched')
     Object.assign(state, { showing: '', trail: [], yes: null, draft: null, born: null, touched: false, warned: false })
   }
-  const touch = () => {
-    Object.assign(state, { touched: true, warned: false })
-    panel.classList.add('touched')
+  const touch = (on = true) => {
+    Object.assign(state, { touched: on, warned: false })
+    panel.classList.toggle('touched', on)
   }
   const leaveOpen = () => {
     if (!state.touched || state.warned) return false
@@ -72,7 +72,7 @@ export const makeShell = (game: Game) => {
     if (frame && !frame.style.height) frame.style.height = `${frame.offsetHeight}px`
   }
   /** The part of a page that scrolls: a long list, or else the whole page. */
-  const scroller = () => panel.querySelector('.places') ?? panel.querySelector('.body')
+  const scroller = () => panel.querySelector('.places') ?? panel.querySelector('.pane') ?? panel.querySelector('.body')
   /**
    * Makes `key` the open page and gives its Back button, which leads to the page before it. Every page is on
    * the trail once. Forms have their own Cancel, and are never a place to go back to.
@@ -95,7 +95,7 @@ export const makeShell = (game: Game) => {
     const notes = [note, saver.ok ? '' : 'Saving does not work right now, so changes last until you close the app.'].filter(Boolean).map((text) => `<p class="note">${text}</p>`).join('')
     const foot = panel.querySelector('.body .foot')
     if (foot) foot.insertAdjacentHTML('beforebegin', notes)
-    else panel.querySelector('.body')!.insertAdjacentHTML('beforeend', notes)
+    else (panel.querySelector('.pane') ?? panel.querySelector('.body')!).insertAdjacentHTML('beforeend', notes)
     panel.hidden = false
     berth()
     if (again) scroller()!.scrollTop = top

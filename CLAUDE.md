@@ -141,7 +141,7 @@ src/
     stays in its own module, apart from the agent and channel lists.
   - `ui/` panels used by both views (chat, agent settings) must not import from `world/`.
   - New features add logic to main or `state/` first; `world/` only shows it.
-  - ESLint blocks `world/` imports in `state/` and in `ui/` `agents`, `chat`, `html`, `mind` and `shelf`.
+  - ESLint blocks `world/` imports in `state/` and in `ui/` `agents`, `chat`, `html`, `mind`, `settings` and `shelf`.
     `state/town.ts` reaches the map only through `Land`, which `world/homes.ts` fills in. Still
     open: `ui/icons.ts` draws the portraits with the 3D style pack.
 
@@ -281,7 +281,7 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — phase 6 — reading a file, or words of other agents, makes a turn "mixed": then saving or forgetting a memory needs an Allow, and the card says why.
 - 2026-12-28 — phase 6 — when the computer has no file watcher left, the Library looks by itself every 4 seconds.
 - 2026-12-28 — phase 6 — Undo keeps the bookshelf, star board or Study open and shows what came back.
-- 2026-12-28 — phase 6 — usage is not written out in Details or AI settings any more: **Usage** in Details and **See usage** in AI settings open a page with three big numbers (answers, tokens, estimated cost). For the town it shows today and this month.
+- 2026-12-28 — phase 6 — usage is three big numbers (answers, tokens, estimated cost). For one agent, **Usage** in its Settings opens a page. For the town, today and this month are under Usage and limits in the Settings window.
 - 2026-12-28 — phase 6 — an agent page has three buttons: Edit, Go in and Talk. Channels, usage and files are quiet rows in one list; Delete is on the Edit page.
 - 2026-12-28 — phase 6 — in the Agents list the buttons are Show and Talk; a click on the face or name opens the details.
 - 2026-12-28 — phase 6 — the line with model, tokens, money and time under each answer is gone; it is still saved, and See usage adds it up. An agent's Details have a Memories row that opens the same page as its bookshelf.
@@ -300,3 +300,9 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — ui polish — a channel has the same kind of Settings page, with Delete and Open chat at the bottom.
 - 2026-12-28 — ui polish — the Agents list always has a search box, and each row has only Talk. There is no Show button; a click on the row opens Settings.
 - 2026-12-28 — ui polish — the Channels list always has a search box too. Its rows keep Show and Open.
+- 2026-12-28 — ui polish — app settings are one window, opened with the gear top right in the town and in houses (not in Layout mode): AI service, Agents, Usage and limits, General, Data and about. It replaces the AI settings page. Settings in My house keeps only the color and Layout.
+- 2026-12-28 — ui polish — the gear has a still red dot only when the list of AI services is loaded and none is ready.
+- 2026-12-28 — ui polish — text size (Normal, Large 1.15, Larger 1.3) is the page zoom, set by main, so every px size, label and click scales together.
+- 2026-12-28 — ui polish — picture quality: Automatic follows the speed of the computer, Low is a fixed 60% of the sharpest picture, High is always the sharpest.
+- 2026-12-28 — ui polish — the time of day when the app opens is a setting. "Same as last time" is the default.
+- 2026-12-28 — ui polish — a new field in `settings.json` gets its default when it is missing, so old files keep the user's choices. `app:openFolder` has no payload: main decides the path.

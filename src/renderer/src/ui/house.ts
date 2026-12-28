@@ -1,5 +1,4 @@
 import { limits, pairOf } from '../../../shared/town'
-import { brains, nameOfModel } from '../state/mind'
 import { activityLine, clockOf, readActivity } from '../state/records'
 import { type Resident, channels, mine, profileOf, residents, save, tones } from '../state/town'
 import { button, count, none, pic, safe, tick, toneButtons } from './html'
@@ -67,6 +66,6 @@ export const makeHouse = ({ game, panel, state, open, badge, tell, status }: She
     open('routines', `${who}: routines`, pic('alert'), `<ul class="notes">${own.routines.map(([when, t]) => `<li><span><b>${safe(when)}</b><br>${safe(t)}</span></li>`).join('') || none('No routines yet.')}</ul>`)
   }
   const settings = () => open('settings', 'My house', pic('gear'), `<h3>Color of my house</h3>${toneButtons([...tones, '#3f6fe0'], mine.color, 'tone')}
-    <ul class="facts"><li><button data-open="ai"><b>AI settings</b><span>${safe(nameOfModel(brains.settings.model))}<i></i></span></button></li><li><button data-usage=""><b>Usage today and this month</b><i></i></button></li><li><button data-open="layout"><b>Change the map in Layout</b><i></i></button></li></ul>`)
+    <ul class="facts"><li><button data-open="layout"><b>Change the map in Layout</b><i></i></button></li></ul>`)
   return { buildings, search, tasks, addTask, removeTask, agentThing, settings }
 }
