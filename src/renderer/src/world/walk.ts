@@ -103,7 +103,25 @@ export class Walk {
     return parts
   }
 
-  path(from: Point, to: Point): Point[] {
+  /** The way from one place to another. It goes around `people` where that is possible, and past them where it is not. */
+  path(from: Point, to: Point, people: Point[] = []): Point[] {
+    const old = new Map<number, number>()
+    for (const [x, z] of people) {
+      const [col, row] = [Math.floor((x - this.left) / cell), Math.floor((z - this.top) / cell)]
+      for (let r = Math.max(0, row - 2); r <= Math.min(this.rows - 1, row + 2); r++) for (let c = Math.max(0, col - 2); c <= Math.min(this.cols - 1, col + 2); c++) {
+        const i = r * this.cols + c
+        const [px, pz] = this.center(c, r)
+        if (!this.open[i] || old.has(i) || Math.hypot(px - x, pz - z) > 1) continue
+        old.set(i, this.open[i])
+        this.open[i] *= 15
+      }
+    }
+    const way = this.find(from, to)
+    for (const [i, cost] of old) this.open[i] = cost
+    return way
+  }
+
+  private find(from: Point, to: Point): Point[] {
     const start = this.nearest(from)
     const source = this.index(start)
     const goal = this.nearest(to, this.split()[source])

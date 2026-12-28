@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import type { Walk } from '../../../shared/agent-events'
 import type { Time } from '../../../shared/town'
 import { statusWords } from '../state/live'
 import { type Resident, clock, residents } from '../state/town'
@@ -18,7 +19,10 @@ export type Scene = 'village' | 'room'
 export const twice = 450
 export interface Pick { kind: 'person' | 'place' | 'thing'; id: string }
 
-interface Mover { person: Person; look: Resident; path: V2[]; spot: string; seat: number; left: number; stuck: number; side: number; dice: () => number; tag: Tag; item: Item }
+interface Mover { person: Person; look: Resident; path: V2[]; spot: string; seat: number; left: number; stuck: number; side: number; dice: () => number; tag: Tag; item: Item; trip: Trip }
+/** Where an agent goes because of its work: whom it still visits, and whose answers it waits for there. */
+interface Trip { next: string[]; waits: Set<string>; out: boolean; rest: number }
+const noTrip = (): Trip => ({ next: [], waits: new Set(), out: false, rest: 0 })
 interface Tag { el: HTMLElement; note: HTMLElement; at: () => THREE.Vector3; where: Scene; pick: Pick | undefined }
 
 /** What an agent does for you. Everything else it does, such as walking around, is up to the town. */
@@ -93,6 +97,8 @@ export class Game {
   private mine = { stuck: 0, side: 1 }
   private movers: Mover[] = []
   private jobs = new Map<string, Job>()
+  /** The channel an agent works in, when it is not at its own desk. */
+  private posts = new Map<string, string>()
   private live = new Set<Mover>()
   private sorted = 9
   private guest: Person | null = null
@@ -234,7 +240,7 @@ export class Game {
       const pick: Pick = { kind: 'person', id: look.id }
       const tag = this.tag(look.name, 'person', () => this.over(person), 'village', pick)
       tag.el.style.setProperty('--team', look.color)
-      const m: Mover = { person, look, path: old?.path ?? [], spot, seat, left: old?.left ?? 4 + (i % 50) * 1.3, stuck: 0, side: old?.side ?? 1, dice: old?.dice ?? random(i * 13 + 3), tag, item: { x: 0, z: 0, size: 0.92, color: look.color } }
+      const m: Mover = { person, look, path: old?.path ?? [], spot, seat, left: old?.left ?? 4 + (i % 50) * 1.3, stuck: 0, side: old?.side ?? 1, dice: old?.dice ?? random(i * 13 + 3), tag, item: { x: 0, z: 0, size: 0.92, color: look.color }, trip: old?.trip ?? noTrip() }
       if (moved) this.route(m)
       else if (!m.path.length) this.settle(m)
       person.root.rotation.y = person.facing
@@ -258,11 +264,16 @@ export class Game {
     return last ? `${last.name}: ${last.text}` : p.about
   }
 
-  gather(id: string) {
+  /** Something was said in a channel: its sign shows it. */
+  renote(id: string) {
     const place = this.placeOf(id)
     const tag = this.tags.find((t) => t.pick?.kind === 'place' && t.pick.id === id)
+    if (place && tag) tag.note.textContent = this.notice(place)
+  }
+
+  gather(id: string) {
+    const place = this.placeOf(id)
     if (!place?.channel || this.designing) return false
-    if (tag) tag.note.textContent = this.notice(place)
     place.channel.members.forEach((member, seat) => {
       const m = this.mover(member)
       if (!m || this.isBusy(member)) return
@@ -492,21 +503,80 @@ export class Game {
     return this.jobs.get(id) ?? this.mover(id)?.person.mood ?? 'idle'
   }
 
-  /** An agent starts or ends something for you. It goes home to work, and walks around again afterwards. */
-  setJob(id: string, job: Job | null) {
-    if ((this.jobs.get(id) ?? null) === job) return
+  /**
+   * An agent starts or ends something for you. It goes to its desk for that, or to the channel `post`,
+   * and walks around again afterwards.
+   */
+  setJob(id: string, job: Job | null, post: string | null = null) {
+    if ((this.jobs.get(id) ?? null) === job && (!job || (this.posts.get(id) ?? null) === post)) return
+    if (job && post) this.posts.set(id, post)
+    else this.posts.delete(id)
     if (job) this.jobs.set(id, job)
     else this.jobs.delete(id)
     if (this.guest?.look.id === id) this.moveGuest()
     const m = this.mover(id)
     if (!m) return
-    const home = `home-${id}`
-    m.left = 6 + m.dice() * 8
-    if (this.isBusy(id) && (m.spot !== home || m.seat)) {
-      Object.assign(m, { spot: home, seat: 0 })
-      this.route(m)
-    } else if (!m.path.length) this.settle(m)
+    m.left = (this.placeOf(m.spot)?.channel ? 30 : 6) + m.dice() * 8
+    if (this.isBusy(id) && !m.trip.next.length) this.toPost(m)
+    if (!m.path.length) this.settle(m)
     this.wake()
+  }
+
+  /** The place where an agent works right now. */
+  private postOf({ look: { id } }: Mover): [string, number] {
+    const post = this.posts.get(id)
+    const seat = post ? this.placeOf(post)?.channel?.members.indexOf(id) ?? -1 : -1
+    return post && seat > -1 ? [post, seat] : [`home-${id}`, 0]
+  }
+
+  private toPost(m: Mover) {
+    const [spot, seat] = this.postOf(m)
+    m.trip.out = false
+    if (m.spot === spot && m.seat === seat) return false
+    Object.assign(m, { spot, seat })
+    this.route(m)
+    return true
+  }
+
+  /** An agent goes somewhere because of its work. This is only a picture: nothing waits until it has arrived. */
+  errand({ from, to, purpose }: Walk) {
+    if (this.designing) return
+    if (purpose === 'meeting') {
+      const m = this.mover(from)
+      const seat = this.placeOf(to)?.channel?.members.indexOf(from) ?? -1
+      if (!m || seat < 0 || this.isBusy(from)) return
+      m.left = 45
+      if (m.spot !== to || m.seat !== seat) {
+        Object.assign(m, { spot: to, seat })
+        this.route(m)
+      }
+    } else if (purpose === 'deliver') {
+      const trip = this.mover(from)?.trip
+      if (!trip || !this.placeOf(`home-${to}`)) return
+      if (!trip.next.includes(to)) trip.next.push(to)
+      trip.waits.add(to)
+    } else this.mover(to)?.trip.waits.delete(from)
+    this.wake()
+  }
+
+  /** Nobody waits any longer for an agent that is not in `waitsFor`, so those who did can go home. */
+  recall(waitsFor: (id: string) => string[]) {
+    for (const m of this.movers) if (m.trip.waits.size) {
+      const on = waitsFor(m.look.id)
+      for (const id of m.trip.waits) if (!on.includes(id)) m.trip.waits.delete(id)
+    }
+    this.wake()
+  }
+
+  /** The next house of an agent's trip. It stands beside the door, or at it when somebody is there already. */
+  private travel(m: Mover) {
+    const spot = `home-${m.trip.next.shift()}`
+    const taken = (seat: number) => this.movers.some((o) => o !== m && o.spot === spot && o.seat === seat)
+    const seat = !this.placeOf(spot) ? 0 : !taken(1) ? 1 : !taken(2) ? 2 : 0
+    if (!seat) return
+    Object.assign(m, { spot, seat })
+    Object.assign(m.trip, { out: true, rest: 1.5 })
+    this.route(m)
   }
 
   private isBusy(id: string) {
@@ -550,7 +620,7 @@ export class Game {
   }
 
   private stand(spot: string, seat: number): V2 {
-    return this.seats(spot)[seat]
+    return this.seats(spot)[seat] ?? this.placeOf(spot)!.door
   }
 
   private settle(m: Mover) {
@@ -558,7 +628,8 @@ export class Game {
     if (this.isBusy(m.look.id)) {
       const job = this.jobs.get(m.look.id)
       person.mood = job === 'work' || job === 'alert' ? job : 'idle'
-      person.facing = yaw
+      const at = this.placeOf(spot)
+      person.facing = at?.channel ? Math.atan2(at.at[0] - person.root.position.x, at.at[1] - person.root.position.z) : yaw
       return
     }
     const meet = this.placeOf(spot)
@@ -587,9 +658,11 @@ export class Game {
     this.route(m)
   }
 
-  private route(m: Mover) {
+  /** `around` also avoids everybody who stands somewhere, for an agent that got stuck behind one. */
+  private route(m: Mover, around = false) {
     const { x, z } = m.person.root.position
-    m.path = this.village.walk.path([x, z], this.stand(m.spot, m.seat))
+    const still = around ? [...this.movers.filter((o) => o !== m && !o.path.length).map((o) => o.person), ...(this.path.length ? [] : [this.me])] : []
+    m.path = this.village.walk.path([x, z], this.stand(m.spot, m.seat), still.map(({ root: { position: p } }): V2 => [p.x, p.z]))
     m.stuck = 0
   }
 
@@ -948,15 +1021,30 @@ export class Game {
     let planned = false
     this.movers.forEach((m) => {
       if (m.path.length) {
-        if (this.push(m.person, m.path, dt * 2.6, m)) this.settle(m)
+        // Whoever is on the way because of its work hurries.
+        if (this.push(m.person, m.path, dt * (m.trip.out || this.isBusy(m.look.id) ? 5.2 : 2.6), m)) this.settle(m)
         else if (m.stuck > 1 && !planned) {
           planned = true
           m.side *= -1
-          this.route(m)
+          this.route(m, true)
         }
         return
       }
-      if (this.isBusy(m.look.id)) return
+      const { trip } = m
+      if (trip.rest > 0) {
+        trip.rest -= dt
+        return
+      }
+      if (trip.next.length) {
+        if (!planned) this.travel(m)
+        planned = true
+        return
+      }
+      if (this.isBusy(m.look.id) || (trip.out && !trip.waits.size)) {
+        if (!planned) planned = this.toPost(m)
+        return
+      }
+      if (trip.waits.size) return
       m.left -= dt
       if (m.left < 0 && !planned && this.picked?.id !== m.look.id) {
         planned = true
