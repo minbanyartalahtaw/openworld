@@ -17,6 +17,15 @@ const toneNames: Record<string, string> = {
 }
 export const toneButtons = (tones: string[], now: string, attr: string) => `<div class="tones">${tones.map((t) => `<button type="button" style="background:${t}" title="${toneNames[t] ?? t}" aria-label="${toneNames[t] ?? t}" aria-pressed="${t === now}" data-${attr}="${t}"></button>`).join('')}</div>`
 export const switchRow = (text: string, on: boolean, attrs: string) => `<li><span>${text}</span><button class="switch" role="switch" aria-checked="${on}" aria-label="${text}" ${attrs}></button></li>`
-export const pageFoot = (drop: string, next: string, undo: string, form: string) => `<div class="ask foot">${button('Delete', 'stop', drop)}<span class="still">${next}</span><span class="changed">${button('Undo changes', 'plain', undo)}${button('Save', 'go', `form="${form}"`)}</span></div>`
+export const pageEnd = (drop: string, next: string) => `<div class="ask end">${button('Delete', 'stop', drop)}${next}</div>`
+/** Says under a field why it is not saved. An empty `why` takes that away. */
+export const flaw = (field: HTMLElement, why: string) => {
+  const id = `${field.id}-flaw`
+  const old = document.getElementById(id)
+  field.setAttribute('aria-invalid', String(Boolean(why)))
+  if (!why) old?.remove()
+  else if (old) old.textContent = why
+  else field.insertAdjacentHTML('afterend', `<p class="wrong" id="${id}" role="alert">${safe(why)}</p>`)
+}
 export const none = (text: string) => `<li class="none">${text}</li>`
 export const bare = (icon: string, title: string, text: string, act: string) => `<div class="bare">${icon}<h3>${title}</h3><p>${text}</p><div class="ask">${act}</div></div>`

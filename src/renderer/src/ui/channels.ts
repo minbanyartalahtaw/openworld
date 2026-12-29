@@ -58,7 +58,7 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
     open(old ? `channel ${id}` : 'edit', old ? safe(old.name) : 'New channel', pic('channel'), `${old ? `<p class="top">${headcount(old)}</p>` : ''}<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
       <h3>Members <span id="crew">${next.members.length} of ${most}</span></h3>${order.length > 4 ? '<input class="field" id="seek" aria-label="Search agents" placeholder="Search agents">' : ''}<ul class="choose">${crewRows()}</ul>
       <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
-      ${old ? pageFoot(`data-scrap="${id}"`, button('Open chat', 'go', `data-channel="${id}"`), `data-edit="${id}"`, 'draft') : `<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Make channel', 'go', 'form="draft"')}</div>`}`)
+      ${old ? pageEnd(`data-scrap="${id}"`, button('Open chat', 'go', `data-channel="${id}"`)) : `<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Make channel', 'go', 'form="draft"')}</div>`}`)
     if (!old) panel.querySelector<HTMLElement>('#cname')!.focus()
   }
   const call = (id: string) => {
