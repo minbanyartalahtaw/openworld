@@ -68,6 +68,7 @@ const api: OpenWorldApi = {
   },
   activity: { list: send('activity:list') },
   usage: { load: ask('usage:load') },
+  shop: { load: ask('shop:load'), buy: send('shop:buy') },
   settings: { load: ask('settings:load'), save: send('settings:save') },
   providers: { list: ask('providers:list'), connect: send('providers:connect'), disconnect: send('providers:disconnect'), removeKey: send('providers:removeKey') },
   on: (event, listener) => {

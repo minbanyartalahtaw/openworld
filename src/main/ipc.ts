@@ -10,7 +10,7 @@ import { secret } from './agents/private'
 import { isSecret, openings } from './agents/secrets'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneGood, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { limits, type Terminal } from '../shared/town'
@@ -70,7 +70,10 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   handle('app:readyToClose', noPayload, finishClosing)
 
   handle('town:load', noPayload, () => store.town.load())
-  handle('town:save', town, (next) => store.town.save(next))
+  handle('town:save', town, (next) => {
+    store.burn.checkTown(next)
+    store.town.save(next)
+  })
   handle('town:setAside', noPayload, () => store.town.setAside())
   // The import checks the payload itself, because a damaged old town is an answer and not an error.
   handle('town:import', (payload) => payload, (old) => store.importOld(old))
@@ -82,10 +85,12 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   }
   handle('agents:create', newAgent, (agent) => {
     visible(agent.terminal)
+    store.burn.check(agent.beside)
     return store.agents.create(agent)
   })
   handle('agents:update', shape({ id: anAgentId, changes: agentChanges }), ({ id, changes }) => {
     visible(changes.terminal)
+    store.burn.check(changes.beside)
     store.agents.update(id, changes)
   })
   handle('agents:delete', shape({ ids: agentIds }), async ({ ids }) => {
@@ -192,6 +197,9 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
 
   handle('activity:list', oneAgent, ({ id }) => store.records.activity(id))
   handle('usage:load', noPayload, () => store.records.report())
+
+  handle('shop:load', noPayload, () => store.burn.load())
+  handle('shop:buy', oneGood, ({ item }) => store.burn.buy(item))
 
   handle('settings:load', noPayload, () => store.settings.load())
   handle('settings:save', settings, (next) => {

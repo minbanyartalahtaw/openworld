@@ -1,4 +1,5 @@
 import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, TerminalReady, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
+import type { Good, Wallet } from './shop'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
@@ -110,6 +111,9 @@ export interface IpcContract {
   'activity:list': { req: { id: string }; res: Activity[] }
   'usage:load': { req: void; res: UsageReport }
 
+  'shop:load': { req: void; res: Wallet }
+  'shop:buy': { req: { item: Good }; res: Wallet }
+
   'settings:load': { req: void; res: Settings }
   'settings:save': { req: Settings; res: void }
 
@@ -210,6 +214,7 @@ export interface OpenWorldApi {
   }
   activity: { list: Call<'activity:list'> }
   usage: { load: Call<'usage:load'> }
+  shop: { load: Call<'shop:load'>; buy: Call<'shop:buy'> }
   settings: { load: Call<'settings:load'>; save: Call<'settings:save'> }
   providers: { list: Call<'providers:list'>; connect: Call<'providers:connect'>; disconnect: Call<'providers:disconnect'>; removeKey: Call<'providers:removeKey'> }
   /** Listens to main. Returns a function that stops listening. */
