@@ -21,15 +21,18 @@ const doing: Record<Doing, (label: string) => string> = {
   read: (f) => `Reading ${f}`, write: (f) => `Writing ${f}`, edit: (f) => `Changing ${f}`,
   search: (f) => (f ? `Searching in ${f}` : 'Searching its files'), list: (f) => (f ? `Looking into ${f}` : 'Looking at its files'), message: (f) => `Writing to ${f}`,
   recall: () => 'Looking through its memories', remember: () => 'Remembering', change: () => 'Changing a memory', forget: () => 'Forgetting something',
-  rule: () => 'Changing its instructions', skill: (f) => `Using the skill ${f}`, learn: (f) => `Writing the skill ${f}`, unlearn: (f) => `Removing the skill ${f}`, run: (f) => `Running ${short(f)}`
+  rule: () => 'Changing its instructions', skill: (f) => `Using the skill ${f}`, learn: (f) => `Writing the skill ${f}`, unlearn: (f) => `Removing the skill ${f}`, run: (f) => `Running ${short(f)}`,
+  browse: (f) => `Opening ${f}`, use: (f) => (f ? `Using ${f}` : 'Using its browser'), signin: (f) => `Waiting until you are signed in at ${f}`
 }
 /** What an agent asks for, after its name. The text it wants to write stands below. */
 const wishes: Record<Exclude<Doing, 'recall' | 'skill'>, (label: string) => string> = {
   run: () => 'wants to run this:', read: (f) => `wants to read ${f}.`, search: (f) => `wants to search in ${f}.`, list: (f) => `wants to look into ${f}.`,
   write: (f) => `wants to replace ${f}.`, edit: (f) => `wants to change ${f}.`, message: (f) => `wants to write to ${f}:`,
   remember: () => 'wants to remember this:', change: () => 'wants to change a memory to this:', forget: () => 'wants to forget this:',
-  rule: () => 'wants to add this to its instructions:', learn: (f) => `wants to save to its skills: ${f}`, unlearn: (f) => `wants to remove its skill ${f}.`
+  rule: () => 'wants to add this to its instructions:', learn: (f) => `wants to save to its skills: ${f}`, unlearn: (f) => `wants to remove its skill ${f}.`,
+  browse: (f) => `wants to open ${f} in its browser:`, use: (f) => `wants to do this at ${f}:`, signin: (f) => `needs you to sign in at ${f}.`
 }
+const answers = (name: Doing): [string, string] => (name === 'signin' ? ['Not now', 'I am signed in'] : ['Deny', 'Allow once'])
 /** Several names in a sentence. */
 const all = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
 
@@ -145,7 +148,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   const askCards = (agent: Resident, live: Live) => {
     const who = safe(agent.name)
     const wish = (name: Doing, label: string) => (name in wishes ? wishes[name as keyof typeof wishes](label) : 'asks you for something.')
-    return live.asks.map((a) => `<div class="card"><p><b>${who} ${safe(wish(a.name, a.label))}</b>${!a.why && (a.name === 'write' || a.name === 'edit') ? ` ${who} did not make this file.` : ''}</p>${a.text === undefined ? '' : `<div class="wanted" tabindex="0">${safe(a.text)}</div>`}${a.why ? `<p class="why">${safe(a.why)}</p>` : ''}<div class="ask">${button('Deny', 'stop', `data-deny="${a.request}"`)}${button('Allow once', 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
+    return live.asks.map((a) => `<div class="card"><p><b>${who} ${safe(wish(a.name, a.label))}</b>${!a.why && (a.name === 'write' || a.name === 'edit') ? ` ${who} did not make this file.` : ''}</p>${!a.text ? '' : `<div class="wanted" tabindex="0">${safe(a.text)}</div>`}${a.why ? `<p class="reason">${safe(a.why)}</p>` : ''}${a.name === 'signin' ? `<p class="reason">Do it yourself in the browser of ${who}, with your own account. ${who} cannot see your password and waits.</p>` : ''}<div class="ask">${a.name === 'signin' ? button('Open the browser', 'info', `data-web="open" data-n="${agent.id}"`) : ''}${button(answers(a.name)[0], 'stop', `data-deny="${a.request}"`)}${button(answers(a.name)[1], 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
   }
   const act = (live: Live) => (live.status === 'tool' && live.tool ? safe(doing[live.tool.name](live.tool.label)) : '')
   const doingLine = (text: string) => `<span class="doing"><i></i>${text}</span>`

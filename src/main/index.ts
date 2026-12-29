@@ -43,7 +43,7 @@ async function start(): Promise<void> {
   const store = openStore(dataRoot(), Date.now(), keyLock)
   const providers = new Providers(await services(), store.keys, store.links)
   const browsers = new Browsers((state) => announce('browser:changed', state), (agent) => store.agents.workspace(agent))
-  const runner = new Runner(store, providers, announce, app.getName(), new Terminals(app.getPath('userData')))
+  const runner = new Runner(store, providers, announce, app.getName(), new Terminals(app.getPath('userData')), browsers)
   app.on('will-quit', () => {
     runner.close()
     browsers.close()

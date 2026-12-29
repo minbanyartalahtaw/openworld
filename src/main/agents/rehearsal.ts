@@ -38,6 +38,7 @@ const seconds = (least: number, most: number): number => (least + Math.random() 
 /**
  * Plays an AI service, to try out and measure the town without sending anything. An agent works for a few
  * seconds; when a message says “ask Bo and Cy”, it asks them and puts their answers together.
+ * “step `open_page {"address":"example.com"}`” uses a tool of its own.
  * The word “formatting” brings an answer with a table, lists and code.
  */
 export function rehearsal(): AgentProvider {
@@ -67,6 +68,16 @@ export function rehearsal(): AgentProvider {
       }
       const said = may ? 'It ran without a problem.' : verdict.go === 'no' ? verdict.why : 'You said no, so I did not run it.'
       yield { type: 'text', text: said }
+      yield { type: 'cost', usd: 0.002, total: turn.spent + 0.002, read: 900, cached: 4000, written: 60 }
+      return
+    }
+    const steps = answers.length ? [] : [...now.matchAll(/\bstep `(\w+) (\{[^`]*\})`/g)]
+    if (steps.length) {
+      for (const [, name, input] of steps) {
+        const found = turn.tools.find((one) => one.name === name)
+        const { text } = found ? await found.call(JSON.parse(input) as Record<string, unknown>) : { text: `I have no ${name}.` }
+        yield { type: 'text', text: `\n\n${text}` }
+      }
       yield { type: 'cost', usd: 0.002, total: turn.spent + 0.002, read: 900, cached: 4000, written: 60 }
       return
     }

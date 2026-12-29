@@ -19,6 +19,7 @@ import { Slots } from './slots'
 import { Summaries } from './summary'
 import { type Access, Terminals, tidy } from './terminal'
 import { messageTool, ownTools, stopTool } from './tools'
+import { browseTools, type Pages } from './browse'
 
 const lastLines = 200
 /** How many of the newest messages a new conversation can look back on. */
@@ -91,7 +92,7 @@ export class Runner {
   private readonly start = randomUUID()
   private marked = new Set<string>()
 
-  constructor(private store: Store, private providers: Providers, private emit: Emit, private app: string, readonly terminals = new Terminals(dirname(store.shared))) {
+  constructor(private store: Store, private providers: Providers, private emit: Emit, private app: string, readonly terminals = new Terminals(dirname(store.shared)), private pages: Pages | null = null) {
     this.slots = new Slots(store.settings.load().atOnce)
     this.summaries = new Summaries(store, providers)
   }
@@ -526,7 +527,7 @@ export class Runner {
     chain.start()
     job.began = true
     try {
-      const { name, instructions, mind, terminal, saves } = store.agents.brief(agent)
+      const { name, instructions, mind, terminal, browser, saves } = store.agents.brief(agent)
       const settings = store.settings.load()
       const model = mind.model ?? settings.model
       const provider = providers.get(model.provider)
@@ -560,11 +561,11 @@ export class Runner {
         budget: Math.max(0.01, chain.budget - chain.spent), steps: stepsOf(terminal), key, signal,
         background: (list) => this.keepRunning(agent, token, list, provider, folder, () => run.session?.id ?? null, clean),
         system: systemPrompt({
-          name, instructions, app: this.app, model: await providers.nameOf(model), others, inChannel: chain.root.kind === 'channel', saves, access, running: this.background(agent), forOther: job.parent !== null, shared: store.shared,
+          name, instructions, app: this.app, model: await providers.nameOf(model), others, inChannel: chain.root.kind === 'channel', saves, access, browser: browser && this.pages !== null, running: this.background(agent), forOther: job.parent !== null, shared: store.shared,
           memories: store.agents.memory(agent).essential(), skills: store.listSkills(agent).filter((one) => one.on),
           today: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         }),
-        tools: [...(others.length ? [messageTool((to, text) => this.hand(run, to, text))] : []), ...(box ? [stopTool((id) => this.stopCommand(agent, id))] : []), ...this.ownTools(run)],
+        tools: [...(others.length ? [messageTool((to, text) => this.hand(run, to, text))] : []), ...(box ? [stopTool((id) => this.stopCommand(agent, id))] : []), ...this.ownTools(run, browser)],
         thinking: await providers.thinking(model, mind.thinking ?? settings.thinking),
         check: (act) => judge(reach(), act, (spot) => kept(spot) && store.works.isYours(this.ownerOf(agent, spot), spot.root, spot.path)),
         ask: (act) => {
@@ -862,7 +863,7 @@ export class Runner {
   }
 
   /** What a run lets the agent do about itself: its memories, its rules and its skills. */
-  private ownTools(run: Run): Tool[] {
+  private ownTools(run: Run, browser: boolean): Tool[] {
     const { job } = run
     const { agent } = job
     const { store } = this
@@ -883,6 +884,18 @@ export class Runner {
         else this.emit('agent:instructions', { id: agent, instructions: store.agents.brief(agent).instructions })
       }
     })
+    const { pages } = this
+    if (browser && pages) {
+      if (isChat(job)) pages.hand(agent, 'agent')
+      tools.push(...browseTools({
+        agent, pages, signal: run.stop.signal, mix: () => { run.mixed = true },
+        doing: (name, label) => {
+          this.tell(agent, { type: 'tool_use', name, label })
+          this.tell(agent, { type: 'status', status: 'tool' })
+        },
+        ask: (name, label, text, why) => this.ask(run, name, label, { text, ...(why && { why }) })
+      }).map((tool) => ({ ...tool, call: async (input: Record<string, unknown>) => store.agents.brief(agent).browser ? tool.call(input) : { ok: false, text: 'The user has just turned your browser off. Say so.' } })))
+    }
     return tools.map((tool) => ({
       ...tool,
       call: async (input) => {
