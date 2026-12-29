@@ -101,12 +101,14 @@ So far the app has only been tested on Linux. Windows is planned, and macOS come
 
 ## Connect an AI
 
-Your agents need an AI to answer. Nothing is connected until you press **Connect**, and only one is used at a time.
+Your agents need an AI to answer. Nothing is connected until you press **Connect**. Claude and OpenCode can be connected together, and each agent can use a different model and thinking level.
 
 | Choice | What you need | Who pays |
 |---|---|---|
 | Claude Code | Claude Code, signed in on this computer | Answers count toward your Claude plan |
 | Claude API | An API key from [platform.claude.com](https://platform.claude.com) | You pay Anthropic for what your agents use |
+| OpenCode | Nothing, not even an account | Free models with a daily limit. Some may learn from what you write, so keep private things out of them |
+| OpenCode API | An API key from [opencode.ai](https://opencode.ai) | You pay OpenCode for what your agents use |
 
 ![The page where you choose which AI to connect](docs/images/connect.jpg)
 
@@ -126,14 +128,14 @@ The **?** button in the app shows the same help.
 ## Your data
 
 - Agents, chats, memories and files are saved on your computer. Open World has no server of its own.
-- What you write to an agent, and what it needs to answer, such as its instructions, memories, attached photos and the files it reads, goes to Anthropic after you connect.
-- An agent can have its own browser, which is off at first. It has its own sign-ins and never uses those of your Chrome, Firefox, Brave, Edge or Safari. What an agent reads on a page goes to Anthropic too.
+- What you write to an agent, and what it needs to answer, such as its instructions, memories, attached photos and the files it reads, goes to the AI provider of the model you chose (Anthropic or OpenCode) after you connect.
+- An agent can have its own browser, which is off at first. It has its own sign-ins and never uses those of your Chrome, Firefox, Brave, Edge or Safari. What an agent reads on a page goes to the same AI provider too.
 - An API key is saved encrypted and is never shown again.
 - On Linux, `npm run dev` keeps everything in `~/.config/Open World/dev/`. To make a backup, close the app and copy that folder.
 
 ## For developers
 
-Built with Electron, TypeScript, three.js, SQLite and the Claude Agent SDK.
+Built with Electron, TypeScript, three.js, SQLite, the Claude Agent SDK and the OpenCode engine.
 
 | Command | What it does |
 |---|---|
