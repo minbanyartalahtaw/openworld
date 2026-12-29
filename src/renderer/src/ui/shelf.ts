@@ -46,7 +46,7 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
   /** The agent changed something itself while you look. A page where you type stays as it is. */
   const heard = (id: string) => {
     if (owner !== id) return
-    if (state.showing === 'skills') return void skillPage(id)
+    if (state.showing === `skills ${id}`) return void skillPage(id)
     if (state.showing !== `memory ${id}`) return
     panel.querySelector('.sum')!.innerHTML = sum(agentOf(id))
     panel.querySelector('.notes')!.innerHTML = memoryRows(agentOf(id))
@@ -82,7 +82,7 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     const agent = whose === 'me' ? null : agentOf(whose)
     const [own, common] = [list.filter((s) => s.place === whose), list.filter((s) => s.place !== whose)]
     const rows = (some: Skill[], empty: string) => `<ul class="notes skills">${some.map(skillRow).join('') || none(empty)}</ul>`
-    open('skills', agent ? `${safe(agent.name)}: skills` : 'Shared skills', pic('star'), `<p>${agent ? `A skill tells ${safe(agent.name)} how to do a kind of work. It opens one only when the work needs it.` : 'Every agent can use these. You can turn one off for a single agent at the star board in its house.'}</p>
+    open(`skills ${whose}`, agent ? `${safe(agent.name)}: skills` : 'Shared skills', pic('star'), `<p>${agent ? `A skill tells ${safe(agent.name)} how to do a kind of work. It opens one only when the work needs it.` : 'Every agent can use these. You can turn one off for a single agent at the star board in its house.'}</p>
       ${agent ? `<h3>Only for ${safe(agent.name)}</h3>` : '<div class="gap"></div>'}${rows(own, 'No skills yet. Write the first one.')}${agent ? `<h3>Shared with everybody</h3>${rows(common, 'None. You can add them at the star board in your house.')}<p class="note">${count(list.filter((s) => s.on).length, 'skill is on', 'skills are on')}. An agent can have ${limits.skillsOn}.</p>` : ''}
       <div class="ask foot">${button('Copy a folder in', 'info', 'data-skill="copy"')}${button('Write a skill', 'go', 'data-skill="new"')}</div>`)
   })
@@ -117,7 +117,9 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
   }
   const remove = (ref: SkillRef) => {
     const skill = skills.find((s) => s.place === ref.place && s.id === ref.id)
+    const trail = [...state.trail]
     ask(`Remove ${safe(skill?.name ?? 'this skill')}?`, `<p>${ref.place === 'me' ? 'No agent can use it any more.' : 'This agent cannot use it any more.'} Its folder is kept for 30 days.</p>`, 'Remove', () => attempt(() => dropSkill(ref), (undo) => {
+      state.trail = trail
       skillPage(owner)
       tell('Removed.', undo)
     }))
@@ -189,5 +191,6 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     } else return false
     return true
   }
-  return { memory, searchMemory, skillPage, study, heard, press, submit }
+  const again = () => skillPage(owner)
+  return { memory, searchMemory, skillPage, again, study, heard, press, submit }
 }

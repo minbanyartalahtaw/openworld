@@ -170,7 +170,8 @@ export const startUi = (game: Game) => {
     else if (page === 'memory' && agent) shelf.memory(agent)
     else if (page === 'file') library.show(Number(id))
     // It shows the page once it has read the skills.
-    else if (page === 'skills' || page === 'inside') return openThing('skills')
+    else if (page === 'skills') return shelf.skillPage(agent?.id ?? 'me')
+    else if (page === 'inside') return shelf.again()
     else if (page === 'usage') return mind.usage(id)
     else if (page === 'files') library.list()
     else openThing(page === 'notes' ? 'memory' : page)
@@ -257,6 +258,7 @@ export const startUi = (game: Game) => {
     else if ('root' in hit.dataset) attempt(() => api().app.openFolder(), () => {})
     else if (usage) mind.usage(usage)
     else if (memories) shelf.memory(residents.find((r) => r.id === memories)!)
+    else if (skills) shelf.skillPage(skills)
     else if (by) library.reset({ who: by })
     else if (kind !== undefined) {
       hit.parentElement!.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === hit)))
@@ -279,7 +281,8 @@ export const startUi = (game: Game) => {
         // The page is still open and shows what came back.
         const agent = residents.find((r) => r.id === id)
         if (page === 'memory' && agent) shelf.memory(agent)
-        else if (stays) openThing(page === 'skills' ? 'skills' : 'memory')
+        else if (page === 'skills') shelf.skillPage(agent?.id ?? 'me')
+        else if (stays) openThing('memory')
         tell(back ? 'Everything is back.' : 'There is no free place for that now.')
       })
     } else if (folder) attempt(() => api().agents.openFolder({ id: folder }), () => {})

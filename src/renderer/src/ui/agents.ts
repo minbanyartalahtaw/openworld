@@ -1,6 +1,7 @@
 import { type AgentKind, type Look, limits } from '../../../shared/town'
-import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, profileOf, residents, saveAgent, tones } from '../state/town'
-import { bare, button, count, face, none, pageFoot, pic, safe, switchRow, toneButtons } from './html'
+import { readSkills } from '../state/shelf'
+import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, tones } from '../state/town'
+import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons } from './html'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
 import { terminalFields } from './terminal'
@@ -36,18 +37,24 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
       <h3>Color</h3>${toneButtons(tones, r.color, 'paint')}`
   const fields = (r: Resident) => `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="${limits.name}" required value="${safe(r.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="${limits.instructions}" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(r.instructions)}</textarea></form>`
   const memories = (r: Look) => `${profileOf(r).memory.length || ''}<i></i>`
+  const countSkills = (id: string) => void readSkills(id).then((list) => {
+    const box = panel.querySelector(`[data-skills="${id}"] span`)
+    if (box) box.innerHTML = `${list.filter((s) => s.on).length || ''}<i></i>`
+  }).catch((error: unknown) => console.error('No skills', error))
   const show = (id: string) => {
     const r = residents.find((o) => o.id === id)
     if (!r) return
     open(`agent ${id}`, safe(r.name), `<span id="face">${face(r)}</span>`, `<p class="top">House ${r.slot + 1}. ${status(id)}</p>${fields(r)}
-      <ul class="facts"><li><b>Channels</b><span>${channelsOf(id).map((c) => `<button class="chip" data-channel="${c.id}">${safe(c.name)}</button>`).join('') || 'None yet'}</span></li>
-      <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
+      <ul class="facts"><li><button data-looks aria-expanded="${wide}" aria-controls="looks"><b>Look and color</b><span><s style="--c:${r.color}"></s><i></i></span></button><div id="looks" ${wide ? '' : 'hidden'}>${looks(r)}</div></li>
+      <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-skills="${id}"><b>Skills</b><span><i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
       <h3>AI</h3>${mindFields(r.mind)}
       <h3>Terminal</h3>${terminalFields(r.terminal)}
       <h3>Rules</h3><ul class="set">${profileOf(r).switches.map(([text, on], i) => switchRow(text, on, `data-rule="${id}:${i}"`)).join('')}</ul>
       <ul class="facts"><li><button data-folder="${id}"><b>Open its folder on this computer</b><i></i></button></li><li><button data-fresh="${id}"><b>Forget our conversation</b><i></i></button></li></ul>
       ${pageFoot(`data-fire="${id}"`, button('Talk', 'go', `data-talk="${id}"`), `data-agent="${id}"`, 'agent')}`)
     state.born = { ...r }
+    checkTerminal()
+    countSkills(id)
   }
   const heard = (id: string) => {
     if (state.showing !== `agent ${id}`) return
@@ -55,6 +62,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     const r = residents.find((o) => o.id === id)
     const box = panel.querySelector('[data-memories] span')
     if (r && box) box.innerHTML = memories(r)
+    countSkills(id)
   }
   const create = (slot = freeSlot()) => {
     if (slot === undefined) return list()
