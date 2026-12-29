@@ -1,5 +1,6 @@
 /** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
+import { plain } from './plain'
 import { pricedNames, sceneryNames, yardNames } from './shop'
 
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
@@ -67,7 +68,7 @@ export interface Message extends Line { id: number; at: number; stopped: boolean
 export interface Attached { id: number; name: string; path: string; size: number; picture: boolean }
 export interface Sending { name: string; bytes: Uint8Array; view: Uint8Array | null }
 export const gistOf = ({ text, files = [] }: Pick<Message, 'text' | 'files'>): string => {
-  if (text || !files.length) return text
+  if (text || !files.length) return plain(text)
   const photos = files.every((one) => one.picture)
   if (files.length > 1) return `${files.length} ${photos ? 'photos' : 'files'}`
   return photos ? 'Photo' : files[0].name
