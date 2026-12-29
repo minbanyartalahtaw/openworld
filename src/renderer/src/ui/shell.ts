@@ -64,19 +64,23 @@ export const makeShell = (game: Game) => {
     find('#kinds').textContent = `${residents.length} of ${room} agents, ${channels.length} ${channels.length === 1 ? 'channel' : 'channels'}`
   }
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'channel' : p.id === 'library' ? 'library' : 'house'))
+  const texting = () => state.view === 'messages'
+  /** The App Settings fill the whole window, so nobody takes them for those of an agent. */
+  const whole = () => state.showing === 'choices'
   const berth = () => {
-    const cross = panel.hidden || toast.hidden || state.view === 'messages' ? null : panel.querySelector('.window > header [data-close]')
+    const cross = panel.hidden || toast.hidden || (texting() && !whole()) ? null : panel.querySelector('.window > header [data-close]')
     if (cross) cross.before(toast)
     else if (toast.parentElement !== document.body) document.body.append(toast)
   }
-  const texting = () => state.view === 'messages'
   /** Where the chat is drawn. In town it is a page like the others. */
   const stage = () => (texting() ? talk : panel)
   /** Makes room for the page beside the chat, and shows on the chat's own button that its settings are open. */
   const mark = () => {
-    const open = texting() && !panel.hidden
+    const open = texting() && !panel.hidden && !whole()
     document.body.classList.toggle('paged', open)
-    if (open) document.body.classList.toggle('broad', Boolean(panel.querySelector('.sides')))
+    if (!panel.hidden) document.body.classList.toggle('whole', whole())
+    talk.inert = find('#desk').inert = whole()
+    if (whole()) views.inert = true
     talk.querySelector('header :is([data-agent], [data-edit])')?.setAttribute('aria-expanded', String(open && /^(agent|channel) /.test(state.showing)))
   }
   const shut = () => {
@@ -169,7 +173,7 @@ export const makeShell = (game: Game) => {
     return state.trail.length && !forms.has(key) ? '<button class="btn plain back" data-back><span>Back</span></button>' : ''
   }
   /** In the Messages view a page stands beside the list instead of over everything. */
-  const modal = () => (state.view === 'messages' ? '' : 'aria-modal="true"')
+  const modal = () => (texting() && !whole() ? '' : 'aria-modal="true"')
   const open = (key: string, title: string, icon: string, body: string, note = '') => {
     const [again, top] = [state.showing === key, scroller()?.scrollTop ?? 0]
     const [was, away] = [!panel.hidden, texting() && again && !panel.contains(document.activeElement)]

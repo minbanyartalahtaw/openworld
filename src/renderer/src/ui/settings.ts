@@ -65,7 +65,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
 
   const draw = () => {
     const [body, note] = pages[section]()
-    open('choices', 'Settings', pic('gear'), `<nav class="sides" aria-label="Settings">${sections.map(([id, name]) => `<button id="side-${id}" data-settings="${id}" ${id === section ? 'aria-current="page"' : ''}>${name}</button>`).join('')}</nav><div class="pane">${body}</div>`, note)
+    open('choices', 'App Settings', pic('gear'), `<nav class="sides" aria-label="App Settings">${sections.map(([id, name]) => `<button id="side-${id}" data-settings="${id}" ${id === section ? 'aria-current="page"' : ''}>${name}</button>`).join('')}</nav><div class="pane"><h2>${sections.find(([id]) => id === section)![1]}</h2>${body}</div>`, note)
     panel.querySelector('.sides [aria-current]')!.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   const redraw = (where: Section) => { if (state.showing === 'choices' && section === where) draw() }

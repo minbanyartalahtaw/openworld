@@ -228,7 +228,7 @@ export const startUi = (game: Game) => {
     state.outside = Boolean(hit.closest('#desk, #talk'))
     if (e.detail && (hit === hour || hit.dataset.view || hit.dataset.knob)) hit.blur()
     if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
-    const exits = /^(agent|channel) /.test(state.showing) ? ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'] : state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
+    const exits = state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
     if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()

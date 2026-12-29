@@ -41,7 +41,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
   /** Whether there is only room for the list or the chat. The list of pictures always fits beside the chat. */
   const tight = () => narrow.matches && !folded()
 
-  const looking = (id: string) => state.chat === id && !document.hidden && !(over.matches && !panel.hidden)
+  const looking = (id: string) => state.chat === id && !document.hidden && !((over.matches || state.showing === 'choices') && !panel.hidden)
   const line = ({ agent, last }: Chat) => {
     const live = agent && liveOf(agent.id)
     if (live && live.status !== 'idle' && live.status !== 'done') return `<span data-live="${live.status}">${statusWords[live.status]}</span>`
