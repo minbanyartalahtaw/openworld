@@ -1,4 +1,4 @@
-import type { Joined, ModelChoice, ProviderInfo, Way } from '../../shared/agent-events'
+import type { Joined, ModelChoice, PlanLimit, ProviderInfo, Way } from '../../shared/agent-events'
 import type { Model } from '../../shared/town'
 import type { Keys } from '../store/keys'
 import type { Links } from '../store/links'
@@ -58,6 +58,12 @@ export class Providers {
 
   list(): Promise<ProviderInfo[]> {
     return Promise.all(this.all.map((provider) => this.look(provider)))
+  }
+
+  /** What is left of every plan the user connected. A key has no plan, so it is never asked. */
+  async left(): Promise<PlanLimit[]> {
+    const all = await Promise.all(this.all.map(async (one) => (one.left && await this.way(one.id) === 'account' ? one.left() : [])))
+    return all.flat()
   }
 
   /** The thinking level to use: the wanted one, unless we know that this model does not have it. */

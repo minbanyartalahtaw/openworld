@@ -96,3 +96,13 @@ test('a model of a provider that is not connected names it when another one is',
   await expect(providers.access('fake')).rejects.toThrow('Fake is not connected. Connect it in App Settings, or choose another model.')
   expect(await providers.access('other')).toEqual({ key: null })
 })
+
+test('what is left of a plan is only asked for a connected account, never for a key', async () => {
+  expect(await providers.left()).toEqual([])
+  await providers.connect('fake', 'key', 'sk-good-key')
+  expect(await providers.left()).toEqual([])
+  await providers.connect('fake', 'account', null)
+  expect((await providers.left()).map((one) => one.left)).toEqual([80])
+  providers.disconnect('fake')
+  expect(await providers.left()).toEqual([])
+})

@@ -78,7 +78,7 @@ const api: OpenWorldApi = {
     fill: send('chat:fill')
   },
   activity: { list: send('activity:list') },
-  usage: { load: ask('usage:load') },
+  usage: { load: ask('usage:load'), left: ask('usage:left') },
   shop: { load: ask('shop:load'), buy: send('shop:buy') },
   settings: { load: ask('settings:load'), save: send('settings:save') },
   providers: { list: ask('providers:list'), connect: send('providers:connect'), disconnect: send('providers:disconnect'), removeKey: send('providers:removeKey') },

@@ -1,7 +1,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { expect, test, vi } from 'vitest'
 import type { Act, ProviderTrouble, Step, Verdict } from '../provider'
-import { actOf, contentOf, guards, steps, title } from './index'
+import { actOf, contentOf, guards, limitsOf, steps, title } from './index'
 import { troubleOf } from './trouble'
 import { messageTool } from '../tools'
 
@@ -127,4 +127,17 @@ test('attached pictures go before the text, and a message without them stays pla
     { type: 'image', source: { type: 'base64', media_type: 'image/webp', data: 'AQID' } },
     { type: 'text', text: 'Look' }
   ])
+})
+
+test('the plan limits show what is left, and only where there is a number', () => {
+  const at = '2026-12-30T22:30:00.000Z'
+  expect(limitsOf({
+    five_hour: { utilization: 9.6, resets_at: at }, seven_day: { utilization: 104, resets_at: null }, seven_day_opus: null, seven_day_sonnet: { utilization: null, resets_at: at },
+    model_scoped: [{ display_name: 'Fable 5', utilization: 40, resets_at: at }, { display_name: 'Haiku', utilization: null, resets_at: null }]
+  })).toEqual([
+    { provider: 'claude', name: '5 hours', short: '5h', left: 90, resets: Date.parse(at) },
+    { provider: 'claude', name: 'This week', short: 'Week', left: 0, resets: null },
+    { provider: 'claude', name: 'Fable 5 this week', short: 'Fable', left: 60, resets: Date.parse(at) }
+  ])
+  expect(limitsOf(null)).toEqual([])
 })

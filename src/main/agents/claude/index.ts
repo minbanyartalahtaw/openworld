@@ -3,9 +3,9 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
+import type { HookCallback, HookJSONOutput, ModelInfo, Options, Query, SDKControlGetUsageResponse, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import type { Choice, WayInfo } from '../../../shared/agent-events'
+import type { Choice, PlanLimit, WayInfo } from '../../../shared/agent-events'
 import { cleaned, secretName } from '../environment'
 import type { Act, AgentProvider, Background, Output, ProviderState, RunAct, Step, Tool, Turn } from '../provider'
 import { ProviderTrouble } from '../provider'
@@ -297,6 +297,24 @@ export async function* steps(messages: AsyncIterable<SDKMessage>, spent = 0): As
   }
 }
 
+type Limits = NonNullable<SDKControlGetUsageResponse['rate_limits']>
+
+/** The limits of a Claude plan. Anything that has no number is left out. */
+export function limitsOf(limits: Limits | null | undefined): PlanLimit[] {
+  const out: PlanLimit[] = []
+  const add = (name: string, short: string, limit: { utilization: number | null; resets_at: string | null } | null | undefined): void => {
+    if (typeof limit?.utilization !== 'number' || out.some((one) => one.name === name)) return
+    const resets = Date.parse(limit.resets_at ?? '')
+    out.push({ provider: 'claude', name, short, left: Math.round(Math.min(100, Math.max(0, 100 - limit.utilization))), resets: Number.isNaN(resets) ? null : resets })
+  }
+  add('5 hours', '5h', limits?.five_hour)
+  add('This week', 'Week', limits?.seven_day)
+  add('Opus this week', 'Opus', limits?.seven_day_opus)
+  add('Sonnet this week', 'Sonnet', limits?.seven_day_sonnet)
+  for (const one of limits?.model_scoped ?? []) add(`${one.display_name} this week`, one.display_name.split(' ')[0] ?? '', one)
+  return out
+}
+
 export class ClaudeProvider implements AgentProvider {
   readonly id = 'claude'
   readonly name = 'Claude'
@@ -317,16 +335,8 @@ export class ClaudeProvider implements AgentProvider {
     }
   }
 
-  async look(key: string | null): Promise<ProviderState> {
-    const { query } = await sdk()
-    let end = (): void => {}
-    const held = new Promise<void>((resolve) => { end = resolve })
-    // A conversation that never says anything: enough to ask what there is, and free.
-    // eslint-disable-next-line require-yield
-    const silence = (async function* () { await held })()
-    const session = query({ prompt: silence, options: { ...apart(key, homedir()), tools: [], persistSession: false } })
-    const late = setTimeout(() => session.close(), 15_000)
-    try {
+  look(key: string | null): Promise<ProviderState> {
+    return this.quietly(key, async (session) => {
       const [models, account] = await Promise.all([session.supportedModels(), session.accountInfo()])
       const other = account.apiProvider && account.apiProvider !== 'firstParty'
       const ready = Boolean(key ?? account.subscriptionType ?? account.apiKeySource ?? other) || (account.tokenSource ?? 'none') !== 'none'
@@ -340,6 +350,25 @@ export class ClaudeProvider implements AgentProvider {
           id: one.value, ...title(one), thinking: (one.supportsEffort ? one.supportedEffortLevels ?? [] : []).map(level)
         }))
       }
+    })
+  }
+
+  left(): Promise<PlanLimit[]> {
+    return this.quietly(null, async (session) =>
+      limitsOf((await session.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true })).rate_limits))
+  }
+
+  private async quietly<T>(key: string | null, ask: (session: Query) => Promise<T>): Promise<T> {
+    const { query } = await sdk()
+    let end = (): void => {}
+    const held = new Promise<void>((resolve) => { end = resolve })
+    // A conversation that never says anything: enough to ask what there is, and free.
+    // eslint-disable-next-line require-yield
+    const silence = (async function* () { await held })()
+    const session = query({ prompt: silence, options: { ...apart(key, homedir()), tools: [], persistSession: false } })
+    const late = setTimeout(() => session.close(), 15_000)
+    try {
+      return await ask(session)
     } finally {
       clearTimeout(late)
       end()

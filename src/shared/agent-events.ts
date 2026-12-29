@@ -109,6 +109,8 @@ export interface Walk { from: string; to: string; purpose: 'deliver' | 'return' 
 /** How full a conversation is, in tokens. At `size` it is summed up. */
 export interface Fill { used: number; size: number }
 export interface Sum { answers: number; tokens: number; usd: number }
+/** One limit of the plan you are signed in with. `left` is in percent, and `resets` is when it is full again. */
+export interface PlanLimit { provider: string; name: string; short: string; left: number; resets: number | null }
 export interface UsageReport { today: Sum; month: Sum; agents: Record<string, Sum> }
 
 /** One line of an agent's activity list. `other` is another agent, when there is one. */

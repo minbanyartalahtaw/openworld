@@ -221,6 +221,7 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
 
   handle('activity:list', oneAgent, ({ id }) => store.records.activity(id))
   handle('usage:load', noPayload, () => store.records.report())
+  handle('usage:left', noPayload, () => providers.left())
 
   handle('shop:load', noPayload, () => store.burn.load())
   handle('shop:buy', oneGood, ({ item }) => store.burn.buy(item))

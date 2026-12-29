@@ -1,5 +1,5 @@
 import type { Box } from './terminal'
-import type { FileDoing, Fill, ModelChoice, Trouble, WayInfo } from '../../shared/agent-events'
+import type { FileDoing, Fill, ModelChoice, PlanLimit, Trouble, WayInfo } from '../../shared/agent-events'
 
 /**
  * The line between the town and the AI services. Claude, Codex, Hermes, Pi or a local model each get
@@ -97,6 +97,8 @@ export interface AgentProvider {
   accepts(key: string): Promise<boolean | null>
   /** How you are signed in and what there is to choose. Must not cost anything. */
   look(key: string | null): Promise<ProviderState>
+  /** What is left of the plan you are signed in with. Must not cost anything. */
+  left?(): Promise<PlanLimit[]>
   /** Runs one turn. Ends when the answer is complete, throws when it is not, and stops on `turn.signal`. */
   run(turn: Turn): AsyncIterable<Step>
   /** Whether a conversation can still be continued. */

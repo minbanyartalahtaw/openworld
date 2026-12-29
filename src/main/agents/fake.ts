@@ -1,4 +1,4 @@
-import type { WayInfo } from '../../shared/agent-events'
+import type { PlanLimit, WayInfo } from '../../shared/agent-events'
 import type { AgentProvider, ProviderState, Step, Turn } from './provider'
 
 /** A stand-in for an AI service, for tests: `play` decides what every turn does. Never costs anything. */
@@ -21,6 +21,10 @@ export class FakeProvider implements AgentProvider {
   look(key: string | null): Promise<ProviderState> {
     this.looks.push(key)
     return Promise.resolve(this.state)
+  }
+
+  left(): Promise<PlanLimit[]> {
+    return Promise.resolve([{ provider: this.id, name: 'This week', short: 'Week', left: 80, resets: null }])
   }
 
   run(turn: Turn): AsyncIterable<Step> {

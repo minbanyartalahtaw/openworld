@@ -1,5 +1,5 @@
 import type { Browsing, Move, Place } from './browser'
-import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, TerminalReady, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
+import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, PlanLimit, ProviderInfo, Settings, TerminalReady, UsageReport, Walk, Way } from './agent-events'
 import type { Good, Wallet } from './shop'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Sending, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
@@ -126,6 +126,8 @@ export interface IpcContract {
   /** An agent's last 20 events. */
   'activity:list': { req: { id: string }; res: Activity[] }
   'usage:load': { req: void; res: UsageReport }
+  /** What is left of the plans you are signed in with. Empty when no plan says so. */
+  'usage:left': { req: void; res: PlanLimit[] }
 
   'shop:load': { req: void; res: Wallet }
   'shop:buy': { req: { item: Good }; res: Wallet }
@@ -242,7 +244,7 @@ export interface OpenWorldApi {
     fill: Call<'chat:fill'>
   }
   activity: { list: Call<'activity:list'> }
-  usage: { load: Call<'usage:load'> }
+  usage: { load: Call<'usage:load'>; left: Call<'usage:left'> }
   shop: { load: Call<'shop:load'>; buy: Call<'shop:buy'> }
   settings: { load: Call<'settings:load'>; save: Call<'settings:save'> }
   providers: { list: Call<'providers:list'>; connect: Call<'providers:connect'>; disconnect: Call<'providers:disconnect'>; removeKey: Call<'providers:removeKey'> }
