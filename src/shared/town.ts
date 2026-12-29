@@ -1,5 +1,7 @@
 /** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
+import { pricedNames } from './shop'
+
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
 export type Time = (typeof times)[number]
 
@@ -12,8 +14,10 @@ export type Site = 'mine' | 'library'
 export const agentKinds = ['coordinator', 'frontend', 'logo', 'build', 'research'] as const
 export type AgentKind = (typeof agentKinds)[number]
 export type Kind = 'player' | AgentKind
+export const besideNames = ['banner', 'brush', 'pencil', 'hammer', 'lens', ...pricedNames, 'none'] as const
+export type Beside = (typeof besideNames)[number]
 /** What every view needs to show somebody. The style pack decides what a kind looks like. */
-export interface Look { id: string; kind: Kind; name: string; color: string; trait: string }
+export interface Look { id: string; kind: Kind; name: string; color: string; trait: string; beside?: Beside | null }
 
 /** Limits on what can be made and typed. Main refuses anything over them. */
 export const limits = {

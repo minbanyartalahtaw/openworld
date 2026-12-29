@@ -1,16 +1,18 @@
 import type { StylePack } from '../types'
+import { drawBeside } from './beside'
 import { home, library, mansion, pane } from './buildings'
 import { decor } from './decor'
 import { icons } from './icons'
 import { stuff } from './materials'
 import { Person, blobShadow, statue } from './people'
 import { banner, barrel, crown, curb, drawEmblem, drawTool, forum, lamp, mailbox, post, wall } from './props'
-import { palette, signals } from './tokens'
+import { besideOf, palette, signals } from './tokens'
 
 export const village: StylePack = {
   palette, signals, stuff, blobShadow, statue, decor, icons,
   makePerson: (look) => new Person(look),
   house: (s, look) => { home(s, look) },
+  besideOf, beside: drawBeside,
   mansion: (s, color) => { mansion(s, color) },
   library: (s) => { library(s) },
   forum, banner, mailbox, crown, curb, post, wall,

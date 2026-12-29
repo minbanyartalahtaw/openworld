@@ -1,3 +1,4 @@
+import { standBeside } from './beside'
 import { barrel, crate, drawEmblem, drawTool, flowers } from './props'
 import { type Sculpt, archShape, blob, box, chip, cut, drum, hoop, mix, poly, starShape, tube, turn } from '../shapes'
 import type { Look } from '../types'
@@ -134,7 +135,7 @@ export const home = (s: Sculpt, look: Look, level = 2) => {
     s.within({ p: [-1.1, 1.15, 0.35], r: [0, -1.2, 0] }, () => pane(s, 0.42, 0.52))
     s.add('metal', c.gold, cut('rooftop', starShape(0.46, 0.24), 0.12, 0.06), { p: [-0.1, 4.75, -0.1], r: [0, pi / 4, 0] })
     s.within({ p: [1.12, 0, -0.55], s: 0.52 }, () => tower(s, 1, 1.5, mix(color, '#ff7fd0', 0.35), 1.9))
-    s.within({ p: [1.2, 0.55, 0.95], r: [0.1, 0, -0.16], s: 1.25 }, () => drawTool(s, tool, color))
+    standBeside(s, look)
     s.within({ p: [-1.15, 0, 1.05] }, () => flowers(s))
     return
   }
@@ -155,7 +156,7 @@ export const home = (s: Sculpt, look: Look, level = 2) => {
         s.add('skin', '#bff0ff', drum(0.23, 0.23, 0.05, 18, 0.01), { p: [0, 0.9, 1.01], r: [0.95, 0, 0] })
       })
     })
-    s.within({ p: [1.52, 0.55, 1.12], r: [0, 0.4, -0.12], s: 1.2 }, () => drawTool(s, tool, color))
+    standBeside(s, look)
     ;['#f0503f', '#2f9df4', '#ffd23d'].forEach((tone, i) => s.add('cloth', tone, box(0.56, 0.14, 0.4, 0.04), { p: [-1.35, i * 0.14, 1.2], r: [0, i * 0.4, 0] }))
     return
   }
@@ -174,7 +175,7 @@ export const home = (s: Sculpt, look: Look, level = 2) => {
       for (let i = 0; i < 6; i++) s.add('metal', c.gold, turn([[0.17, 0], [0.1, 0.14], [0, 0.34]], 8), { p: [Math.cos(i * 1.047) * 0.48, 0.28, Math.sin(i * 1.047) * 0.48] })
       for (let i = 0; i < 6; i++) s.add('skin', i % 2 ? '#2f9df4' : '#f0503f', blob(0.15, 0.15, 0.15, 2, 10), { p: [Math.cos(i * 1.047) * 0.48, 0.63, Math.sin(i * 1.047) * 0.48] })
     })
-    s.within({ p: [1.5, 1.05, 1.15], r: [0, 0.4, 0], s: 1.2 }, () => drawTool(s, tool, '#f0503f'))
+    standBeside(s, look)
   }
   if (kind === 'frontend') {
     s.within({ p: [-0.62, 2.35, 0.1], r: [0, 0, 0.42] }, () => {
@@ -184,7 +185,7 @@ export const home = (s: Sculpt, look: Look, level = 2) => {
     })
     ;([['#4cc3ff', -1.02, 2.42, 0.3], ['#4cc3ff', -1.22, 2.12, 0.34], ['#ffd23d', 0.75, 2.28, 0.6], ['#7bd633', 0.98, 2.0, 0.1], ['#ffffff', 0.55, 2.55, -0.2]] as [string, number, number, number][]).forEach(([tone, x, y, z], i) =>
       s.add('skin', tone, blob(0.42 + (i % 2) * 0.16, 0.16, 0.42, 2, 14), { p: [x, y + 0.12, z], r: [0, 0, x < 0 ? 0.85 : -0.85] }))
-    s.within({ p: [1.42, 0.6, 1.05], r: [0.1, 0, -0.18], s: 1.35 }, () => drawTool(s, tool, color))
+    standBeside(s, look)
     if (level === 3) {
       s.within({ p: [1.35, 0, -0.75], s: 0.72 }, () => tower(s, 0.95, 2.9, color, 1.9))
       s.add('metal', c.gold, box(2.95, 0.12, 0.12, 0.04), { p: [0, 1.48, 1.3] })
@@ -194,7 +195,7 @@ export const home = (s: Sculpt, look: Look, level = 2) => {
   }
   if (kind === 'build') {
     s.within({ p: [0.55, 2.0, -0.45] }, () => chimney(s, 1.35))
-    s.within({ p: [1.5, 0.55, 1.05], r: [0, 0.5, -0.12], s: 1.35 }, () => drawTool(s, tool, color))
+    standBeside(s, look)
     s.within({ p: [-1.55, 0, 0.75] }, () => crate(s))
     s.within({ p: [-1.6, 0.6, 0.72], r: [0, 0.5, 0], s: 0.72 }, () => crate(s))
     s.within({ p: [0, 2.35, 1.42], s: 0.62 }, () => drawEmblem(s, 'gear'))

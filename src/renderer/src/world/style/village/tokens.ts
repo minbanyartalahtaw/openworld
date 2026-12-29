@@ -1,3 +1,4 @@
+import type { Beside } from '../../../../../shared/town'
 import type { Kind, Look, Tool } from '../types'
 
 export const palette = {
@@ -45,3 +46,7 @@ const bodies: Record<Kind, Body> = {
 }
 export type Figure = Look & Body
 export const dress = (look: Look): Figure => ({ ...look, ...bodies[look.kind] })
+export const besideOf = (look: Look): Beside => {
+  const { tool } = bodies[look.kind]
+  return look.beside ?? (tool === 'sword' ? 'none' : tool)
+}

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Channel, Decor, Kind, Spot, Street } from '../../../shared/town'
+import { type Channel, type Decor, type Kind, type Spot, type Street, besideNames } from '../../../shared/town'
 import { channels, mine, ownerAt, residents } from '../state/town'
 import { type Item, Many, shape } from './many'
 import { type Rect, cell, cols, doorway, inside, key, middle, now, place, rows, taken } from './plan'
@@ -343,8 +343,10 @@ export class Village {
       if (items.length) this.many.push(new Many(name, shape(draw, fade), items, far, { shadow }))
     }
     for (const base of agents) {
-      const items = places.filter((p) => p.owner?.kind === base.kind).map((p): Item => ({ x: p.at[0], z: p.at[1], turn: p.turn * q, color: p.owner!.color }))
-      if (items.length) this.many.push(new Many(`home-${base.kind}`, () => dye((s, color) => style.house(s, { ...base, color }), 2.2), items, 3.6, { tint: true }))
+      for (const beside of besideNames) {
+        const items = places.filter((p) => p.owner?.kind === base.kind && style.besideOf(p.owner) === beside).map((p): Item => ({ x: p.at[0], z: p.at[1], turn: p.turn * q, color: p.owner!.color }))
+        if (items.length) this.many.push(new Many(`home-${base.kind}-${beside}`, () => dye((s, color) => style.house(s, { ...base, color, beside }), 2.2), items, 3.6, { tint: true }))
+      }
     }
     if (meets.length) this.many.push(new Many('forum', () => dye(style.forum, 2), meets.map((p) => ({ x: p.at[0], z: p.at[1], turn: p.turn * q, color: p.channel!.color })), 5, { tint: true }))
     if (flags.length) this.many.push(new Many('banner', () => dye(style.banner, 0.8), flags, 1.6, { tint: true }))

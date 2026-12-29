@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { Decor, Kind, Look } from '../../../../shared/town'
+import type { Beside, Decor, Kind, Look } from '../../../../shared/town'
 import type { Part, Sculpt } from './shapes'
 
 export type { Kind, Look }
@@ -39,6 +39,8 @@ export interface StylePack {
   /** The same character standing still, in few parts, for drawing crowds. */
   statue: (look: Look) => Part[]
   house: (s: Sculpt, look: Look) => void
+  besideOf: (look: Look) => Beside
+  beside: (s: Sculpt, look: Look) => void
   mansion: Tinted
   library: Draw
   forum: Tinted
