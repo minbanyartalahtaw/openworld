@@ -1,4 +1,4 @@
-import { type Sculpt, type V2, blob, box, chip, cut, drum, poly, starShape, tube } from '../shapes'
+import { type Sculpt, type V2, blob, box, chip, cut, drum, flameShape, poly, starShape, tube } from '../shapes'
 import type { Emblem, StylePack } from '../types'
 import { library } from './buildings'
 import { decor } from './decor'
@@ -14,6 +14,10 @@ const sun = (s: Sculpt, tone: string, ray: string, rays: number[]) => {
 const puffy = (s: Sculpt, tone: string) => {
   for (const [x, y, r] of [[-0.62, 0, 0.62], [0, 0.18, 0.92], [0.62, 0, 0.66]]) s.add('skin', tone, blob(r, r * 0.86, 0.6), { p: [x, y, 0] })
   s.add('skin', tone, box(1.5, 0.36, 0.5, 0.16), { p: [0, -0.32, 0] })
+}
+const flame = (s: Sculpt) => {
+  const layers: [string, number, number, number][] = [['#ff5a1f', 1, 0, 0], ['#ffa21f', 0.68, -0.24, 0.16], ['#ffe98a', 0.38, -0.5, 0.3]]
+  for (const [tone, size, y, z] of layers) s.add('skin', tone, cut('flame', flameShape, 0.3, 0.08), { p: [0, y, z], s: [size, size, 1] })
 }
 const crescent = poly([...Array.from({ length: 25 }, (_, i): V2 => {
   const a = ((50 + (i / 24) * 260) * Math.PI) / 180
@@ -45,6 +49,14 @@ export const icons: StylePack['icons'] = {
       }
     })
   },
+  flame: (s) => flame(s),
+  shop: (s) => s.within({ r: [0.16, -0.32, 0] }, () => {
+    s.add('wood', '#c9803f', box(2.2, 0.8, 1, 0.08))
+    s.add('plaster', '#fffdf6', box(2.4, 0.16, 1.2, 0.06), { p: [0, 0.8, 0] })
+    for (const k of [-1, 1]) s.add('wood', '#8a4c26', box(0.14, 1.3, 0.14, 0.04), { p: [k * 1, 0.9, 0] })
+    for (let i = 0; i < 5; i++) s.add('plaster', i % 2 ? '#fffdf6' : '#f0503f', box(0.52, 0.2, 1.5, 0.08), { p: [(i - 2) * 0.52, 2.05, 0.1], r: [0.35, 0, 0] })
+    s.within({ p: [0, 1.36, 0.3], s: 0.42 }, () => flame(s))
+  }),
   tree: (s) => tree(s),
   brush: (s) => s.within({ r: [0, 0, -0.75], s: [2, 1.15, 2] }, () => drawTool(s, 'brush', '#f0503f')),
   hammer: (s) => s.within({ r: [0, 0, -0.6], s: [1.35, 1, 1.35] }, () => drawTool(s, 'hammer', '#2f9df4')),

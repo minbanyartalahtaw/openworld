@@ -119,6 +119,18 @@ export const starShape = (outer: number, inner: number, tips = 5) => poly(Array.
   return [Math.cos(a) * r, Math.sin(a) * r] as V2
 }))
 
+export const flameShape = () => {
+  const s = new THREE.Shape()
+  s.moveTo(0, -1)
+  s.bezierCurveTo(0.55, -1, 0.85, -0.66, 0.85, -0.2)
+  s.bezierCurveTo(0.85, 0.2, 0.66, 0.42, 0.52, 0.68)
+  s.bezierCurveTo(0.46, 0.5, 0.4, 0.4, 0.28, 0.34)
+  s.bezierCurveTo(0.34, 0.8, 0.14, 1.14, -0.22, 1.36)
+  s.bezierCurveTo(-0.16, 0.8, -0.85, 0.42, -0.85, -0.2)
+  s.bezierCurveTo(-0.85, -0.66, -0.55, -1, 0, -1)
+  return s
+}
+
 export const archShape = (w: number, h: number) => () => {
   const s = new THREE.Shape()
   s.moveTo(-w / 2, 0)
