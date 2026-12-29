@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Message } from '../../shared/town'
 import { type Self, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt, talk } from './prompt'
 
-const says = (id: number, who: string, text: string): Message => ({ id, who, name: who, text, at: 0, stopped: false, to: null, use: null })
+const says = (id: number, who: string, text: string): Message => ({ id, who, name: who, text, at: 0, stopped: false, to: null, use: null, ran: null })
 const chat = [says(1, 'player', 'Hello'), says(2, 'a', 'Hi there'), says(3, 'player', 'Plant roses'), says(4, 'player', 'Red ones')]
 
 const ann: Self = { name: 'Ann', instructions: 'Help.', app: 'Open World', today: 'Monday', model: 'Haiku 5.5', others: [], inChannel: false, memories: [], skills: [], shared: '/data/shared', forOther: false, saves: true }
@@ -89,4 +89,22 @@ test('the prompt has the rules, then the instructions, the essential memories an
 test('a running conversation hears which memories are gone', () => {
   expect(forgotPrompt([])).toBe('')
   expect(forgotPrompt(['Likes tea'])).toContain('- Likes tea')
+})
+
+test('an agent is told what its terminal can do, and what still runs', () => {
+  const told = (mode: 'off' | 'own' | 'full', why = '') => systemPrompt({ ...ann, access: { mode, why, temp: '', guard: { home: '/home/me', app: '/app', mine: [] }, seen: [{ path: '/home/me/Pictures', write: false }] }, running: [{ id: 'b1', command: 'npm run dev' }] })
+  expect(told('off')).toContain('turned the terminal off')
+  expect(told('off')).not.toContain('/home/me/Pictures')
+  expect(told('own')).toContain('/home/me/Pictures (only to look at)')
+  expect(told('full')).toContain('read files anywhere')
+  for (const mode of ['own', 'full'] as const) expect(told(mode)).toContain('b1: npm run dev')
+  expect(told('own', 'Bubblewrap is missing.')).toContain('Bubblewrap is missing.')
+})
+
+test('an agent only hears of its own folder, not of other AI tools by name', () => {
+  for (const mode of ['off', 'own', 'full'] as const) {
+    const text = systemPrompt({ ...ann, access: { mode, why: '', temp: '', guard: { home: '/home/me', app: '/app', mine: [] }, seen: [] } })
+    expect(text).toContain('This folder is your real home')
+    expect(text.replace('.bashrc, .claude, .idea', '')).not.toMatch(/claude/i)
+  }
 })

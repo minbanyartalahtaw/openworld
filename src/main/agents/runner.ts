@@ -520,6 +520,7 @@ export class Runner {
     let end = 'done'
     const read = { replies: job.replies, missing: job.missing }
     const been = job.past.length
+    let clean = (): void => {}
     this.tell(agent, { type: 'status', status: 'thinking' })
     run.from = Date.now()
     chain.start()
@@ -615,6 +616,7 @@ export class Runner {
       } else this.spend(run, null)
       this.failure(job, trouble)
     } finally {
+      if (!this.background(agent).length) clean()
       if (!run.closed) store.logEvent(agent, 'turn', { ms: Date.now() - run.from, end })
     }
   }
