@@ -2,11 +2,43 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { FakeProvider } from './fake'
 import type { AgentProvider, Background, RunAct, Step } from './provider'
 
+const sample = `## A plan for the garden
+
+Here is **the plan**, with *a few* notes and \`one word of code\`. See https://example.com/roses for more.
+
+| Plant | Water | Sun |
+| :--- | :---: | ---: |
+| Roses | **Daily** | 6 hours |
+| Tulips | Weekly | 4 hours |
+
+1. Dig the beds
+   - next to the fence
+   - next to the well
+2. Plant the roses
+
+- [x] Buy seeds
+- [ ] Water them
+
+\`\`\`python
+# Count the plants
+def plants(rows: int) -> int:
+    return rows * 12
+
+print("Plants:", plants(4))
+\`\`\`
+
+> Water in the evening, not at noon.
+
+---
+
+That is ~~all~~ almost all.`
+
 const seconds = (least: number, most: number): number => (least + Math.random() * (most - least)) * 1000
 
 /**
  * Plays an AI service, to try out and measure the town without sending anything. An agent works for a few
  * seconds; when a message says “ask Bo and Cy”, it asks them and puts their answers together.
+ * The word “formatting” brings an answer with a table, lists and code.
  */
 export function rehearsal(): AgentProvider {
   let n = 0
@@ -41,7 +73,7 @@ export function rehearsal(): AgentProvider {
     const names = answers.length ? [] : /\bask ([^.!?\n<]+)/i.exec(now)?.[1].split(/,| and /).map((name) => name.trim()).filter(Boolean) ?? []
     const sent: string[] = []
     if (tool) for (const to of names) if ((await tool.call({ to, text: `Please help me with this, ${to}.` })).ok) sent.push(to)
-    const text = answers.length ? `This is what ${answers.join(' and ')} told me. Put together, it is a good plan for the whole town.` : sent.length ? `I asked ${sent.join(' and ')}.` : 'Here is my part: plant the roses next to the fence, and water them in the evening.'
+    const text = answers.length ? `This is what ${answers.join(' and ')} told me. Put together, it is a good plan for the whole town.` : sent.length ? `I asked ${sent.join(' and ')}.` : /\bformatting\b/i.test(now) ? sample : 'Here is my part: plant the roses next to the fence, and water them in the evening.'
     for (const word of text.split(/(?<= )/)) {
       yield { type: 'text', text: word }
       await pause(60, undefined, { signal: turn.signal })
