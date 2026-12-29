@@ -24,7 +24,7 @@ export const lists = (model: Model | null, thinking: string | null, real: Model,
     + (about || uses ? `<p>${uses ? `Uses ${safe(uses)}.` : `${safe(nameOfModel(real))}:`} ${about ? `${safe(about)}.` : ''}</p>` : '')
 }
 
-const mindLists = (mind: Mind) => linked() === 'no' ? '<p>No AI is connected. Connect one in Settings, under AI Provider. Then you can choose a model here.</p>' : lists(mind.model, mind.thinking, effective(mind).model, describe(mind))
+const mindLists = (mind: Mind) => linked() === 'no' ? '<p>No AI is connected. Connect one in App Settings, under AI Provider. Then you can choose a model here.</p>' : lists(mind.model, mind.thinking, effective(mind).model, describe(mind))
 /** The model and thinking level of one agent, inside its settings or while it is being made. */
 export const mindFields = (mind: Mind) => `<div class="mind" data-of="agent">${mindLists(mind)}</div>`
 

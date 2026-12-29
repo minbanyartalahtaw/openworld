@@ -56,7 +56,7 @@ afterEach(() => {
   rmSync(root, { recursive: true })
 })
 
-const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null } }).id
+const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }).id
 const names = () => new Map(store.agents.people().map((one) => [one.id, one.name]))
 const said = (thread: Thread) => store.readMessages(thread, null).messages.map((m) => [names().get(m.who) ?? m.who, m.text])
 const chat = (id: string) => said({ kind: 'agent', id })
@@ -200,7 +200,7 @@ test('a chain that costs too much stops with a note', async () => {
   await quiet()
   expect(fake.turns.map(whose)).toEqual(['Ann', 'Bo'])
   expect(fake.turns.map((turn) => turn.budget)).toEqual([0.5, expect.closeTo(0.2)])
-  expect(chat(a).at(-1)).toEqual(['note', 'Stopped: this reached your limit of $0.50 for one message. You can change the limit in Settings.'])
+  expect(chat(a).at(-1)).toEqual(['note', 'Stopped: this reached your limit of $0.50 for one message. You can change the limit in App Settings.'])
 })
 
 test('a single answer that reaches the limit keeps its text', async () => {

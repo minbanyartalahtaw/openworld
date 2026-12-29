@@ -142,6 +142,6 @@ export function limitNote(why: Why, from: string, to: string, budget: number): s
     case 'hops': return `Stopped passing this on: agents may hand the same work on ${chainLimits.hops} times. ${from} could not ask ${to}.`
     case 'pair': return `Stopped going back and forth: ${from} and ${to} wrote to each other ${chainLimits.pair} times about this.`
     case 'time': return `The ${chainLimits.minutes} minutes for this are over. ${from} finishes with what is there.`
-    case 'cost': return `Stopped: this reached your limit of $${budget.toFixed(2)} for one message. You can change the limit in Settings.`
+    case 'cost': return `Stopped: this reached your limit of $${budget.toFixed(2)} for one message. You can change the limit in App Settings.`
   }
 }

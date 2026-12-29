@@ -4,7 +4,7 @@ import type { Keys } from '../store/keys'
 import type { Links } from '../store/links'
 import { type AgentProvider, ProviderTrouble, type ProviderState } from './provider'
 
-const noKey = 'There is no API key. Paste one in Settings.'
+const noKey = 'There is no API key. Paste one in App Settings.'
 
 /** The AI services this app can use. Adding one means adding it to the list `main` passes in. */
 export class Providers {
@@ -20,7 +20,7 @@ export class Providers {
   /** What a turn may use. Only what the user connected, and never another way instead. */
   async access(id: string): Promise<{ key: string | null }> {
     const way = await this.way(id)
-    if (!way) throw new ProviderTrouble('signin', 'No AI provider is connected. Connect one in Settings, and then press Try again.')
+    if (!way) throw new ProviderTrouble('signin', 'No AI provider is connected. Connect one in App Settings, and then press Try again.')
     const key = way === 'key' ? await this.keys.get(id) : null
     if (way === 'key' && !key) throw new ProviderTrouble('signin', noKey)
     return { key }

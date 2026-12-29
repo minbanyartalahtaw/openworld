@@ -51,7 +51,7 @@ const drawHud = (hud: HTMLElement) => {
     <div class="actions" hidden></div></div>
     <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
     <button class="btn plain x" id="help" data-open="help" aria-label="How to move around" title="How to move around"><span>?</span></button>
-    <button class="btn plain x" id="gear" data-open="choices" aria-label="Settings" title="Settings">${pic('gear')}</button>
+    <button class="btn plain x" id="gear" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button>
     <button id="time" data-time><span class="faces">${times.map((t) => `<img src="${icons[t]}" alt="" data-face="${t}" draggable="false">`).join('')}</span><span class="when"><b></b><span class="dots">${times.map(() => '<i></i>').join('')}</span></span></button>
     <button class="btn go" id="prompt" data-open="near" hidden></button>`
 }

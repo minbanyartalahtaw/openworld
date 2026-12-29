@@ -93,7 +93,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   /** An agent that writes in this chat right now. */
   const present = (key: string, agent: Resident, live: Live) => {
     const who = safe(agent.name)
-    const error = live.error && `<div class="card bad"><p>${safe(live.error.text)}</p><div class="ask">${['signin', 'model', 'billing'].includes(live.error.trouble) ? button('Settings', 'info', `data-settings="${live.error.trouble === 'model' ? 'agents' : 'ai'}"`) : ''}${button('Try again', 'go', `data-again="${key}"`)}</div></div>`
+    const error = live.error && `<div class="card bad"><p>${safe(live.error.text)}</p><div class="ask">${['signin', 'model', 'billing'].includes(live.error.trouble) ? button('App Settings', 'info', `data-settings="${live.error.trouble === 'model' ? 'agents' : 'ai'}"`) : ''}${button('Try again', 'go', `data-again="${key}"`)}</div></div>`
     const now = live.status === 'queued' ? 'Waiting until another agent is done' : live.status === 'tool' ? act(live) : live.status === 'thinking' && !live.text ? 'Thinking' : ''
     return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? `<p class="typing" data-who="${agent.id}"></p>` : ''}${now ? doingLine(now) : ''}${askCards(agent, live)}${error || ''}${runningLines(agent, live)}</div></li>`
   }

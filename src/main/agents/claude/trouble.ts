@@ -11,8 +11,8 @@ export function troubleOf(error: SDKAssistantMessageError | 'offline', said: str
   switch (error) {
     case 'authentication_failed': case 'oauth_org_not_allowed': case 'cloud_credential_error':
       return new ProviderTrouble('signin', /api key/i.test(said)
-        ? 'Claude did not accept the API key. Check it in Settings.'
-        : 'Sign in to Claude Code first: open a terminal, type claude, and then /login. You can also paste an API key in Settings.')
+        ? 'Claude did not accept the API key. Check it in App Settings.'
+        : 'Sign in to Claude Code first: open a terminal, type claude, and then /login. You can also paste an API key in App Settings.')
     case 'account_on_hold': case 'verification_required': case 'billing_error':
       return new ProviderTrouble('billing', 'There is a problem with your Claude account or its payment. Open your account at Anthropic to see it.')
     case 'rate_limit':
@@ -20,7 +20,7 @@ export function troubleOf(error: SDKAssistantMessageError | 'offline', said: str
     case 'overloaded': case 'server_error':
       return new ProviderTrouble('busy', 'Claude is busy. Try again in a minute.')
     case 'model_not_found':
-      return new ProviderTrouble('model', 'Your account cannot use this model. Choose another one in Settings.')
+      return new ProviderTrouble('model', 'Your account cannot use this model. Choose another one in App Settings.')
     default:
       if (/not logged in|\/login/i.test(said)) return troubleOf('authentication_failed', said)
       if (/limit reached|usage limit/i.test(said)) return troubleOf('rate_limit', said, resets)
