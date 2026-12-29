@@ -17,6 +17,7 @@ export const linked = (): 'loading' | 'yes' | 'no' => (!brains.providers.length 
 
 export const choiceOf = (model: Model): ModelChoice | undefined => brains.providers.find((p) => p.id === model.provider)?.models.find((m) => m.id === model.id)
 export const nameOfModel = (model: Model) => choiceOf(model)?.name ?? model.id
+const usual = (model: Model) => ['medium', 'high'].map((id) => levelsOf(model).find((level) => level.id === id)).find(Boolean) ?? levelsOf(model)[0]
 /** The thinking levels a model has. A model we know nothing about keeps the level that was set. */
 export const levelsOf = (model: Model) => choiceOf(model)?.thinking ?? []
 export const nameOfLevel = (model: Model, id: string) => levelsOf(model).find((level) => level.id === id)?.name ?? id
@@ -37,11 +38,18 @@ export const pickedModel = (mind: Mind, model: Model): Mind => {
   const next = withModel(mind, model)
   const levels = levelsOf(model)
   if (!levels.length || has(model, effective(next).thinking)) return next
-  return { model, thinking: (levels.find((level) => level.id === 'medium') ?? levels[0]).id }
+  return { model, thinking: usual(model).id }
 }
 /** Another model for the town. */
 export const townWith = (settings: Settings, model: Model): Settings =>
-  ({ ...settings, model, thinking: has(model, settings.thinking) ? settings.thinking : levelsOf(model).find((level) => level.id === 'medium')?.id ?? levelsOf(model)[0]?.id ?? settings.thinking })
+  ({ ...settings, model, thinking: has(model, settings.thinking) ? settings.thinking : levelsOf(model).length ? usual(model).id : settings.thinking })
+
+export const movedTo = (settings: Settings, id: string): Settings | null => {
+  const [now, next] = [settings.model.provider, id].map((one) => brains.providers.find((p) => p.id === one))
+  if (now?.way || !next?.ready || !next.models.length) return null
+  const { model } = newSettings()
+  return townWith(settings, model.provider === id && choiceOf(model) ? model : { provider: id, id: next.models[0].id })
+}
 
 /** A model as one word, for a list on the page, and back. */
 export const keyOf = ({ provider, id }: Model) => `${provider} ${id}`

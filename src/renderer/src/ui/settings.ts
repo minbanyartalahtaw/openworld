@@ -1,7 +1,7 @@
 import { type ProviderInfo, type Settings, type UsageReport, type Way, type WayInfo, atOnceLimits, budgetLimits, pictures, textNames } from '../../../shared/agent-events'
 import type { AppInfo } from '../../../shared/ipc'
 import { limits, times } from '../../../shared/town'
-import { brains, linked, loadProviders, modelOf, saveSettings, townWith } from '../state/mind'
+import { brains, linked, loadProviders, modelOf, movedTo, saveSettings, townWith } from '../state/mind'
 import { readUsage } from '../state/records'
 import { api } from '../state/store'
 import { button, find, pic, safe } from './html'
@@ -17,7 +17,7 @@ const names: Record<Settings['opens' | 'text' | 'picture'], string> = {
   auto: 'Automatic', low: 'Low', high: 'High'
 }
 
-const privacyNote = 'Only one is used at a time. What you write to an agent, and the files it reads for you, go to the one you connect. Everything else stays on this computer.'
+const privacyNote = 'What you write to an agent, and the files it reads for you, go to the AI provider of the model you choose for it. Everything else stays on this computer.'
 
 export const makeSettings = ({ panel, state, open, tell, attempt, touch, scroller, tally }: Shell, mind: ReturnType<typeof makeMind>) => {
   let section: Section = 'ai'
@@ -140,7 +140,11 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     drawServices()
     try {
       const result = await api().providers.connect({ provider, way, key })
-      if (result.ok) await settle(true)
+      if (result.ok) {
+        await settle(true)
+        const next = movedTo(brains.settings, provider)
+        if (next) await saveSettings(next).then(mind.redraw)
+      }
       else trouble = { at: joining, text: result.text }
       return result
     } finally {
@@ -152,16 +156,16 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     if (state.showing === 'connect') welcome()
     tell(text)
   })
-  const drop = (work: () => Promise<void>, text: string) => attempt(async () => {
+  const drop = (work: () => Promise<void>, text: () => string) => attempt(async () => {
     trouble = { at: '', text: '' }
     await work()
     await settle(false)
   }, () => {
     if (state.showing === 'connect') welcome()
-    tell(text)
+    tell(text())
   })
-  const disconnect = (provider: string) => drop(() => api().providers.disconnect({ provider }), 'Disconnected. Your agents cannot answer until you connect an AI again.')
-  const removeKey = (provider: string) => drop(() => api().providers.removeKey({ provider }), 'The key was removed.')
+  const disconnect = (provider: string) => drop(() => api().providers.disconnect({ provider }), () => (linked() === 'yes' ? 'Disconnected. Agents that used it need another model now.' : 'Disconnected. Your agents cannot answer until you connect an AI again.'))
+  const removeKey = (provider: string) => drop(() => api().providers.removeKey({ provider }), () => 'The key was removed.')
 
   return { show, welcome, pick, connect, disconnect, removeKey, typed, refresh }
 }
