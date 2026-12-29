@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { type Channel, type Decor, type Kind, type Spot, type Street, besideNames } from '../../../shared/town'
 import { channels, mine, ownerAt, residents } from '../state/town'
 import { type Item, Many, shape } from './many'
-import { type Rect, cell, cols, doorway, inside, key, middle, now, place, rows, taken } from './plan'
+import { type Rect, cell, cols, doorway, exits, inside, key, middle, now, place, rows, taken } from './plan'
 import { type Look, style } from './style'
 import { agents } from './style/looks'
 import { Sculpt, type V2, type V3, dye, isMesh, random } from './style/shapes'
@@ -223,15 +223,17 @@ export class Village {
       tile(street, [x - 1, z - 1, x + 1, z + 1])
       walk.box(x, z, 1, 1, 1)
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (!inside(i + di, j + dj)) {
-          tile(street, di ? [Math.min(x + di, x + di * 260), z - 1, Math.max(x + di, x + di * 260), z + 1] : [x - 1, Math.min(z + dj, z + dj * 260), x + 1, Math.max(z + dj, z + dj * 260)])
-          gates.push({ x: x + di, z: z + dj, turn: di ? q : 0 })
-          continue
-        }
+        if (!inside(i + di, j + dj)) continue
         const next = key(i + di, j + dj)
         if (plan.roads.has(next) || !pavers[street].curb) continue
         for (const t of [-0.5, 0.5]) kerb(x + (di ? di : t), z + (dj ? dj : t), di ? q : 0)
       }
+    }
+    const ways = exits(plan.roads)
+    for (const { i, j, di, dj } of ways) {
+      const [x, z] = middle(key(i, j))
+      tile(plan.roads.get(key(i, j))!, di ? [Math.min(x + di, x + di * 260), z - 1, Math.max(x + di, x + di * 260), z + 1] : [x - 1, Math.min(z + dj, z + dj * 260), x + 1, Math.max(z + dj, z + dj * 260)])
+      gates.push({ x: x + di, z: z + dj, turn: di ? q : 0 })
     }
     for (const [street, rects] of tiles) root.add(floorOf(rects, 0.02, pavers[street].tile, pave(street)))
     for (const street of new Set(paths.map((p) => p.street))) root.add(floorOf(paths.filter((p) => p.street === street).map((p) => p.rect), 0.035, pavers[street].tile, pave(street)))
@@ -314,8 +316,8 @@ export class Village {
 
     const walls: Item[] = []
     const posts: Item[] = [-edge, edge].flatMap((x) => [north, south].map((z) => ({ x, z })))
-    const open = (i: number, j: number) => plan.roads.has(key(i, j))
     const side = (count: number, at: (n: number) => V2, spot: (t: number) => V2, turn: number) => {
+      const open = (i: number, j: number) => ways.some((w) => w.i === i && w.j === j && Boolean(w.di) === Boolean(turn))
       for (let n = 0; n < count; n++) {
         const gate = open(...at(n))
         const [x, z] = spot(n + 0.5)
