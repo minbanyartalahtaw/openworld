@@ -1,5 +1,5 @@
 import type { Decor, MapSnapshot, Site, Spot, Street } from '../../../shared/town'
-import { type Scenery, scenery } from '../../../shared/shop'
+import { type Scenery, type Yard, goods, outdoors, scenery, yardOf } from '../../../shared/shop'
 import { type V2, random } from './style/shapes'
 
 export const cell = 2
@@ -9,8 +9,8 @@ export const room = 100
 export const reach = 5
 
 export const streets = { sand: 'Sand brick', cobble: 'Cobblestone', brick: 'Red brick', plank: 'Wood planks', slab: 'White stone', dirt: 'Dirt path' } satisfies Record<Street, string>
-const free = { oak: 'Round tree', lime: 'Light tree', pine: 'Pine tree', bush: 'Bush', flower: 'Flowers', rock: 'Rock', stump: 'Stump', lamp: 'Lamp', barrel: 'Barrel', crate: 'Crate' } satisfies Record<Exclude<Decor, Scenery>, string>
-export const decors = { ...free, ...(Object.fromEntries(Object.entries(scenery).map(([id, { name }]) => [id, name])) as Record<Scenery, string>) } satisfies Record<Decor, string>
+const free = { oak: 'Round tree', lime: 'Light tree', pine: 'Pine tree', bush: 'Bush', flower: 'Flowers', rock: 'Rock', stump: 'Stump', lamp: 'Lamp', barrel: 'Barrel', crate: 'Crate' } satisfies Record<Exclude<Decor, Scenery | Yard>, string>
+export const decors = { ...free, ...(Object.fromEntries(Object.entries(scenery).map(([id, { name }]) => [id, name])) as Record<Scenery, string>), ...(Object.fromEntries(outdoors.map((item) => [yardOf(item), goods[item].name])) as Record<Yard, string>) } satisfies Record<Decor, string>
 export const sites = { mine: 4, library: 4 } satisfies Record<Site, number>
 export type Rect = [number, number, number, number]
 export interface Plan { roads: Map<number, Street>; decor: Map<number, Decor>; homes: Spot[]; sites: Record<Site, Spot>; spots: Map<string, Spot>; auto: boolean; own: boolean; fed: Set<string>; away: Set<string> }

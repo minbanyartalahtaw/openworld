@@ -1,6 +1,6 @@
-import { type Priced, isPriced } from '../../../../../shared/shop'
+import { type Priced, type Yard, isPriced } from '../../../../../shared/shop'
 import { type Sculpt, type V3, archShape, blob, box, chip, cut, drum, hoop, mix, puff, starShape, tube, turn } from '../shapes'
-import type { Kind, Look } from '../types'
+import type { Kind, Look, Plant } from '../types'
 import { barrel, bloom, drawTool, lamp, pine } from './props'
 import { besideOf, palette as c } from './tokens'
 
@@ -276,4 +276,17 @@ export const standBeside = (s: Sculpt, look: Look) => {
     : item === 'banner' ? { p: [x, 0.875 * size, z] as V3, r: [0, r[1], 0] as V3, s: size }
       : { p: [x, y, z] as V3, r, s: size }
   s.within(put, () => drawBeside(s, look))
+}
+
+const red = '#f0503f'
+export const yard: Record<Yard, Plant> = {
+  'beside-flowers': { draw: (s) => flowers(s, red), fade: 0.6, reach: 1.3, solid: 0.5, size: 1, still: true },
+  'beside-mailbox': { draw: (s) => mailbox(s, red), fade: 0.6, reach: 1.5, solid: 0.25, size: 1, still: true },
+  'beside-crates': { draw: crates, fade: 0.6, reach: 1.3, solid: 0.5, size: 1, still: true },
+  'beside-pine': { draw: (s) => starpine(s, red), fade: 1, reach: 2.4, solid: 0.3, size: 0.95, still: true },
+  'beside-bench': { draw: (s) => catbench(s, red), fade: 0.6, reach: 1.4, solid: 0.6, size: 1, still: true },
+  'beside-campfire': { draw: campfire, fade: 0.4, reach: 1.3, solid: 0.6, size: 0.9, still: true },
+  'beside-snowman': { draw: (s) => snowman(s, red), fade: 0.6, reach: 1.7, solid: 0.45, size: 0.95, still: true },
+  'beside-well': { draw: (s) => well(s, red), fade: 0.8, reach: 2.1, solid: 0.65, size: 0.9, still: true },
+  'beside-fountain': { draw: (s) => fountain(s, red), fade: 0.8, reach: 2, solid: 0.75, size: 0.92, still: true }
 }

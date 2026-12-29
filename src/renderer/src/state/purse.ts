@@ -1,4 +1,4 @@
-import { type Good, type Wallet, isPriced, isScenery } from '../../../shared/shop'
+import { type Good, type Wallet, goodOf, isPriced } from '../../../shared/shop'
 import type { Beside, Decor } from '../../../shared/town'
 import { api } from './store'
 
@@ -7,4 +7,7 @@ export const hearPurse = (wallet: Wallet) => { Object.assign(purse, wallet) }
 export const loadPurse = async () => hearPurse(await api().shop.load())
 export const buy = async (item: Good) => hearPurse(await api().shop.buy({ item }))
 export const mayUse = (item: Beside) => !isPriced(item) || purse.owned.includes(item)
-export const mayPlace = (item: Decor) => !isScenery(item) || purse.owned.includes(item)
+export const mayPlace = (item: Decor) => {
+  const good = goodOf(item)
+  return !good || purse.owned.includes(good)
+}

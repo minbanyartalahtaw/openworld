@@ -32,9 +32,18 @@ export const scenery = {
 export type Scenery = keyof typeof scenery
 export const sceneryNames = Object.keys(scenery) as Scenery[]
 export const isScenery = (item: string | null | undefined): item is Scenery => sceneryNames.some((one) => one === item)
-export const sceneryIn = (decor: Iterable<readonly [number, string]>) => [...new Set([...decor].map(([, name]) => name))].filter(isScenery)
+
+type Doubled = 'lamp' | 'barrel'
+type Outdoor = Exclude<Priced, Doubled>
+export type Yard = `beside-${Outdoor}`
+export const outdoors = pricedNames.filter((item): item is Outdoor => item !== 'lamp' && item !== 'barrel')
+export const yardOf = <T extends Outdoor>(item: T) => `beside-${item}` as const
+export const yardNames: Yard[] = outdoors.map((item) => yardOf(item))
+export const spotOf = (item: Priced): Yard | Doubled => (item === 'lamp' || item === 'barrel' ? item : yardOf(item))
 
 export type Good = Priced | Scenery
+export const goodOf = (decor: string): Good | null => (isScenery(decor) ? decor : outdoors.find((item) => yardOf(item) === decor) ?? null)
+export const goodsIn = (decor: Iterable<readonly [number, string]>) => [...new Set([...decor].map(([, name]) => goodOf(name)))].filter((item) => item !== null)
 export const offers: Record<Good, Offer> = { ...goods, ...scenery }
 export const goodNames = Object.keys(offers) as Good[]
 

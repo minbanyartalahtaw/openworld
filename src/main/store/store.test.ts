@@ -359,10 +359,11 @@ test('a decoration is placed only after it was bought, and what is in the saved 
   expect(() => store.burn.buy('statue')).toThrow('Not enough Burn')
   expect(store.burn.buy('sunflowers')).toEqual({ burn: 0, owned: ['sunflowers'] })
   store.burn.checkTown(town('sunflowers', 'oak', 'sunflowers'))
-  store.town.save(town('sunflowers', 'pine', 'pond', 'pond'))
+  expect(() => store.burn.checkTown(town('beside-mailbox'))).toThrow('not bought')
+  store.town.save(town('sunflowers', 'pine', 'pond', 'pond', 'beside-mailbox'))
   rmSync(join(root, 'burn.json'))
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 50, owned: ['sunflowers', 'pond'] })
+  expect(store.burn.load()).toEqual({ burn: 50, owned: ['sunflowers', 'pond', 'mailbox'] })
 })
 
 test('what already stands beside a house is yours, also when its agent comes back later', () => {
