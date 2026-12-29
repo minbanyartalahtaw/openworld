@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { besideNames, limits } from '../../shared/town'
-import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, newMessage, oneGood, settings, thread } from './checks'
+import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, newMessage, oneGood, oneLink, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
 const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }
@@ -19,6 +19,11 @@ test('a chat between two agents needs two real ids', () => {
   for (const id of ['', '.', '..', '../..', 'a.b', a, `${a}.`, `${a}.${b}.${c}`, `${a}.${newChannelId()}`]) expect(() => thread({ kind: 'pair', id }), id).toThrow()
   for (const id of [a, newChannelId()]) expect(aChatId(id)).toBe(id)
   for (const id of ['', 'c-', '../../etc', `${a}.${b}`, 7, null]) expect(() => aChatId(id), String(id)).toThrow()
+})
+
+test('only pages on the internet are opened', () => {
+  expect(oneLink({ url: 'https://example.com/a b?c=1' })).toEqual({ url: 'https://example.com/a%20b?c=1' })
+  for (const url of ['', 'example.com', 'file:///etc/passwd', 'javascript:alert(1)', 'data:text/html,x', 'mailto:a@b.c', 'smb://host/x', 'https://bank.com@evil.example/', 'https://a:b@c.d/', `https://a.b/${'x'.repeat(2000)}`, '/bin/sh', 7, null, ['https://a.b']]) expect(() => oneLink({ url }), String(url).slice(0, 60)).toThrow()
 })
 
 test('names are trimmed, filled in, short and on one line', () => {

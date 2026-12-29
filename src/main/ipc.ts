@@ -10,7 +10,7 @@ import { secret } from './agents/private'
 import { isSecret, openings } from './agents/secrets'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { limits, type Terminal } from '../shared/town'
@@ -66,6 +66,7 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
     dataRoot: dataRoot()
   }))
   handle('app:openFolder', noPayload, () => openPath(dataRoot()))
+  handle('app:openLink', oneLink, ({ url }) => shell.openExternal(url))
   handle('app:problems', noPayload, () => store.problems())
   handle('app:readyToClose', noPayload, finishClosing)
 

@@ -4,6 +4,7 @@ import {
   agentKinds, besideNames, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, shades, textNames, views, ways } from '../../shared/agent-events'
+import { webAddress } from '../../shared/link'
 import { type Good, goodNames } from '../../shared/shop'
 import { agentId, channelId } from './ids'
 
@@ -167,6 +168,7 @@ export const agentFields = {
 }
 export interface BurnFile { burn: number; owned: Good[] }
 export const burnFile = shape<BurnFile>({ burn: whole(0, Number.MAX_SAFE_INTEGER), owned: unique(listOf(oneOf(goodNames))) })
+export const oneLink = shape<{ url: string }>({ url: (value, at = 'value') => webAddress(text(2000)(value, at)) ?? fail(at, 'the address of a web page') })
 export const oneGood = shape<{ item: Good }>({ item: oneOf(goodNames) })
 
 /** Before Phase 6 an agent's skills were lines in `agent.json`. */
