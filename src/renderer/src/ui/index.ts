@@ -241,7 +241,7 @@ export const startUi = (game: Game) => {
     if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
     const exits = state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
-    if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill], [data-photo]') && leaveOpen()) return
+    if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill], [data-photo], [data-copy]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
     if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return

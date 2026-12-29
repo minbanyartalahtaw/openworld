@@ -8,6 +8,7 @@ import { clockOf } from '../state/records'
 import { api } from '../state/store'
 import { type Resident, channels, nameOf, residents } from '../state/town'
 import { button, face, pic, safe } from './html'
+import { markdown } from './markdown'
 import { brainBox, brainButton } from './mind'
 import type { Shell } from './shell'
 import { stopButton } from './terminal'
@@ -36,6 +37,50 @@ const starters = { agent: ['What can you help me with?', 'What do you need from 
 
 const clipIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 const clip = (name: string, about: string, picture: string, more = '') => `<li class="clip" title="${safe(name)}">${picture || pic('page')}<div><b>${safe(name)}</b><span>${about}</span></div>${more}</li>`
+
+const copyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v12H9zM5 15H4V3h11v2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+/** Makes one element like another and touches only what differs, so a selection and the scroll position stay. */
+const follow = (old: Node, next: Node) => {
+  if (old.nodeName !== next.nodeName) return (old as ChildNode).replaceWith(next)
+  if (old instanceof Text && next instanceof Text) {
+    if (old.data === next.data) return
+    if (next.data.startsWith(old.data)) old.appendData(next.data.slice(old.data.length))
+    else old.data = next.data
+    return
+  }
+  if (old instanceof Element && next instanceof Element) for (const { name, value } of next.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value)
+  const [olds, nexts] = [[...old.childNodes], [...next.childNodes]]
+  nexts.forEach((one, i) => { if (olds[i]) follow(olds[i], one); else old.appendChild(one) })
+  olds.slice(nexts.length).forEach((one) => one.remove())
+}
+const written = new WeakMap<HTMLElement, string[]>()
+/** Shows a text that is still being written. */
+const write = (box: HTMLElement, text: string) => {
+  const [old, next] = [written.get(box) ?? [], markdown(text, true)]
+  next.forEach((html, i) => {
+    if (html === old[i]) return
+    const made = document.createElement('template')
+    made.innerHTML = html
+    const fresh = document.importNode(made.content, true).firstChild!
+    if (box.childNodes[i]) follow(box.childNodes[i], fresh)
+    else box.append(fresh)
+  })
+  while (box.childNodes.length > next.length) box.lastChild!.remove()
+  written.set(box, next)
+}
+/** Puts text on the clipboard. The window has no right to use the clipboard by itself, only after a click. */
+const copyText = (text: string) => {
+  const fill = (e: ClipboardEvent) => {
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    e.clipboardData!.setData('text/plain', text)
+  }
+  document.addEventListener('copy', fill, { capture: true, once: true })
+  const done = document.execCommand('copy')
+  document.removeEventListener('copy', fill, true)
+  return done
+}
 
 /** What the chat needs from the window around it. */
 type Around = Omit<Shell, 'game'>
@@ -91,9 +136,10 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const when = `title="${clockOf(t.at)}"`
     const to = t.to ? ` to ${safe(nameOf(t.to) ?? 'an agent')}` : ''
     const cut = t.stopped ? `<em>${t.text ? 'Stopped here' : 'Stopped before it answered'}</em>` : ''
-    const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}`
-    if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}" ${when}><div>${t.files ? attached(t.files) : ''}${text}</div></li>`
-    return `<li class="msg${more ? ' more' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('channel')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
+    const text = `${t.text ? `<div class="say">${markdown(t.text).join('')}</div>` : ''}${cut}`
+    const copy = t.text ? `<button class="copy" data-copy="${t.id}" aria-label="Copy message" title="Copy message">${copyIcon}</button>` : ''
+    if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}" ${when}>${copy}<div>${t.files ? attached(t.files) : ''}${text}</div></li>`
+    return `<li class="msg${more ? ' more' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('channel')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div>${copy}</li>`
   }
 
   const askCards = (agent: Resident, live: Live) => {
@@ -109,7 +155,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const who = safe(agent.name)
     const error = live.error && `<div class="card bad"><p>${safe(live.error.text)}</p><div class="ask">${['signin', 'model', 'billing'].includes(live.error.trouble) ? button('App Settings', 'info', `data-settings="${live.error.trouble === 'model' ? 'agents' : 'ai'}"`) : ''}${button('Try again', 'go', `data-again="${key}"`)}</div></div>`
     const now = live.status === 'queued' ? 'Waiting until another agent is done' : live.status === 'tool' ? act(live) : live.status === 'thinking' && !live.text ? 'Thinking' : ''
-    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? `<p class="typing" data-who="${agent.id}"></p>` : ''}${now ? doingLine(now) : ''}${askCards(agent, live)}${error || ''}${runningLines(agent, live)}</div></li>`
+    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? `<div class="say typing" data-who="${agent.id}"></div>` : ''}${now ? doingLine(now) : ''}${askCards(agent, live)}${error || ''}${runningLines(agent, live)}</div></li>`
   }
   /** An agent that is busy somewhere else, but because of this chat, or although you wait for it here. */
   const elsewhere = (key: string, agent: Resident, live: Live) => {
@@ -145,10 +191,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     if (html !== drawn || !box.childElementCount !== !html) box.innerHTML = drawn = html
     for (const typing of box.querySelectorAll<HTMLElement>('.typing')) {
       const text = nowIn(key).here.find(([id]) => id === typing.dataset.who)?.[1].text ?? ''
-      const node = typing.firstChild ?? typing.appendChild(document.createTextNode(''))
-      const old = node.nodeValue ?? ''
-      if (text.startsWith(old)) (node as Text).appendData(text.slice(old.length))
-      else node.nodeValue = text
+      write(typing, text)
     }
     const used = usedOf(key)
     const fill = stage().querySelector<HTMLElement>('[data-fill]')
@@ -221,6 +264,33 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     box.addEventListener('close', () => box.remove())
     document.body.append(box)
     box.showModal()
+  }
+  /** Shows where a link goes, because its text can say something else. */
+  const leave = (address: string) => {
+    const box = document.createElement('dialog')
+    box.className = 'window leave'
+    box.ariaLabel = 'Open this link?'
+    box.innerHTML = `<h2>Open this link?</h2><p>This opens <b>${safe(new URL(address).host)}</b> in your browser.</p><div class="where" tabindex="0">${safe(address)}</div><div class="ask">${button('Cancel', 'plain', 'autofocus')}${button('Open in browser', 'go', 'data-leave')}</div>`
+    box.addEventListener('click', (e) => {
+      e.stopPropagation()
+      const target = e.target as HTMLElement
+      if (target.closest('[data-leave]')) api().app.openLink({ url: address }).catch(failed('The link could not be opened.'))
+      if (target === box || target.closest('button')) box.close()
+    })
+    box.addEventListener('close', () => box.remove())
+    document.body.append(box)
+    box.showModal()
+  }
+  const copy = (hit: HTMLElement) => {
+    const id = Number(hit.dataset['copy'])
+    const text = id ? chatOf(state.chat)?.lines.find((one) => one.id === id)?.text : hit.closest('.code')?.querySelector('pre')?.textContent
+    if (!text || !copyText(text)) return tell('That could not be copied. Select the text and press Ctrl + C.')
+    hit.dataset['copied'] = ''
+    if (!id) hit.textContent = 'Copied'
+    setTimeout(() => {
+      delete hit.dataset['copied']
+      if (!id) hit.textContent = 'Copy'
+    }, 1400)
   }
   /** `closed` shows a chat that you can only read. `calm` draws the open chat again and leaves the rest as it is. */
   const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false, calm = false) => {
@@ -297,7 +367,8 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     tell(`${agent.name} forgot your conversation.`)
   }))
   /** The buttons of a chat. */
-  const press = ({ halt, allow, deny, again, fresh: clean, starter, kill, id, attach: pick, detach: off, photo }: DOMStringMap) => {
+  const press = ({ halt, allow, deny, again, fresh: clean, starter, kill, id, attach: pick, detach: off, photo, copy: copied }: DOMStringMap) => {
+    if (copied !== undefined) return true
     if (pick !== undefined) {
       stage().querySelector<HTMLInputElement>('.write [type=file]')!.click()
       return true
@@ -370,7 +441,16 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
       e.preventDefault()
       if (!e.repeat) e.target.form!.requestSubmit()
     })
-    root.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-older]')) older() })
+    root.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement
+      if (target.closest('[data-older]')) older()
+      const hit = target.closest<HTMLElement>('.say [data-copy], .copy')
+      if (hit) copy(hit)
+      const link = target.closest<HTMLAnchorElement>('[data-link]')
+      if (!link) return
+      e.preventDefault()
+      if (getSelection()?.isCollapsed !== false) leave(link.href)
+    })
     // Newest is at the bottom and scrollTop counts up from there in negative numbers, so this is the space left above.
     root.addEventListener('scroll', (e) => {
       const lines = e.target as HTMLElement
