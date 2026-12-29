@@ -366,6 +366,9 @@ export const startUi = (game: Game) => {
     }
   })
 
+  document.addEventListener('toggle', (e) => {
+    if ((e.target as HTMLElement).id === 'brain' && e.newState === 'open') mind.seen()
+  }, true)
   document.addEventListener('input', (e) => {
     const field = e.target as HTMLInputElement
     field.setCustomValidity('')
@@ -373,6 +376,7 @@ export const startUi = (game: Game) => {
     const writing = field.closest<HTMLElement>('.write')
     if (writing) return field.type === 'file' ? undefined : chat.typed(writing, field.value)
     if (field.id === 'level') return mind.slide(field, false)
+    if (field.id === 'which') return mind.search(field.value)
     if (field.id === 'seek') return state.draft ? team.search(field.value) : messages.groups.search(field.value)
     if (['shape', 'edit', 'write', 'notes', 'agent', 'channel', 'group'].includes(state.showing.split(' ')[0])) touch(true, true)
     if (field.closest('[data-form=key]')) return settings.typed()

@@ -15,7 +15,7 @@ const same = (now: string, name: string | undefined) => option('', name ? `Defau
 export const lists = (model: Model | null, thinking: string | null, real: Model, own = false) => {
   const now = model ? keyOf(model) : ''
   const known = brains.providers.some((p) => p.models.some((m) => keyOf({ provider: p.id, id: m.id }) === now))
-  const models = brains.providers.map((p) => `<optgroup label="${safe(p.name)}">${p.models.map((m) => option(keyOf({ provider: p.id, id: m.id }), m.name, now)).join('')}</optgroup>`).join('')
+  const models = brains.providers.filter((p) => p.models.length).map((p) => `<optgroup label="${safe(p.name)}">${p.models.map((m) => option(keyOf({ provider: p.id, id: m.id }), m.name, now)).join('')}</optgroup>`).join('')
   const levels = levelsOf(real)
   const about = choiceOf(real)?.about
   const lost = thinking && !levels.some((l) => l.id === thinking) ? option(thinking, nameOfLevel(real, thinking), thinking) : ''
@@ -36,6 +36,7 @@ const brainBody = (mind: Mind) => {
   if (linked() === 'no') return `<p>No AI is connected. Connect one first, and then you can choose a model.</p><div class="ask">${button('Connect an AI', 'go', 'data-settings="ai"')}</div>`
   const offers = brains.providers.filter((p) => p.ready && p.models.length)
   const now = keyOf(model)
+  const count = offers.reduce((sum, p) => sum + p.models.length, 0)
   const models = offers.map((p) => `<h3>${offers.length > 1 ? safe(p.name) : 'Model'}</h3><div class="brains" role="group" aria-label="${safe(p.name)}">${p.models.map((m) => {
     const key = keyOf({ provider: p.id, id: m.id })
     return `<button data-brain="${safe(key)}" aria-pressed="${key === now}"><b>${safe(m.name)}</b>${m.about ? `<span>${safe(m.about)}</span>` : ''}</button>`
@@ -46,7 +47,7 @@ const brainBody = (mind: Mind) => {
   const slide = levels.length > 1
     ? `<div class="slide" style="--at:${Math.max(at, 0) / (levels.length - 1)}"><input type="range" id="level" min="0" max="${levels.length - 1}" step="1" value="${Math.max(at, 0)}" aria-label="Thinking" aria-valuetext="${name}"><p aria-hidden="true">${levels.map(() => '<i></i>').join('')}</p></div><p class="poles" aria-hidden="true"><span>Faster</span><span>Thinks more</span></p>`
     : '<p>This model has no thinking levels.</p>'
-  return `${models}<h3>Thinking${levels.length > 1 ? ` <b class="chip make" id="level-name">${name}</b>` : ''}</h3>${slide}`
+  return `${count > 12 ? '<input class="field" id="which" aria-label="Search models" placeholder="Search models">' : ''}${count > 5 ? `<div class="roll">${models}</div>` : models}<h3>Thinking${levels.length > 1 ? ` <b class="chip make" id="level-name">${name}</b>` : ''}</h3>${slide}`
 }
 /** The button in an agent's chat that picks its model and how much it thinks. */
 export const brainButton = ({ mind }: Resident) => {
@@ -55,7 +56,7 @@ export const brainButton = ({ mind }: Resident) => {
 }
 export const brainBox = ({ id, mind }: Resident) => `<div id="brain" popover data-id="${id}" role="dialog" aria-label="Model and thinking">${brainBody(mind)}</div>`
 
-export const costNote = 'Tokens are the pieces of text the AI reads and writes. The cost is an estimate at API key prices. With a Claude plan you do not pay it on top.'
+export const costNote = 'Tokens are the pieces of text the AI reads and writes. The cost is an estimate at API key prices. With a monthly plan or a free model you do not pay it on top.'
 export const sums = (sum: Sum | undefined) => (sum?.answers ? `<dl class="sums">${sumParts(sum).map(([value, name]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : '<p>Nothing yet.</p>')
 
 /** What agents think with, in their settings and while they are made. */
@@ -70,7 +71,12 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
     if (!now) return
     const { box, agent } = now
     const at = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement : null
+    const [word, top] = [box.querySelector<HTMLInputElement>('#which')?.value ?? '', box.querySelector('.roll')?.scrollTop]
     box.innerHTML = brainBody(agent.mind)
+    const field = box.querySelector<HTMLInputElement>('#which')
+    if (field) field.value = word
+    search(word)
+    if (top !== undefined) box.querySelector('.roll')?.scrollTo(0, top)
     if (at) (box.querySelector<HTMLElement>(at.id ? `#${at.id}` : '[data-brain][aria-pressed=true]') ?? box.querySelector<HTMLElement>('button'))?.focus()
     const opener = stage().querySelector<HTMLElement>('.brain')!
     const name = brainName(agent.mind)
@@ -100,6 +106,15 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
     if (!now || !model) return
     keepBrain(now.agent, pickedModel(now.agent.mind, model))
     drawBrain()
+  }
+  const seen = () => stage().querySelector('#brain [aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
+  const search = (text: string) => {
+    const wanted = text.trim().toLowerCase()
+    stage().querySelectorAll('#brain .brains').forEach((group) => {
+      const all = [...group.querySelectorAll('button')]
+      all.forEach((one) => { one.hidden = !one.textContent.toLowerCase().includes(wanted) })
+      group.classList.toggle('none', all.every((one) => one.hidden))
+    })
   }
   /** The thinking line moves. It is saved when it is let go. */
   const slide = (field: HTMLInputElement, done: boolean) => {
@@ -131,5 +146,5 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
     box.innerHTML = mindLists(next)
     box.querySelector<HTMLElement>(`[data-mind=${what}]`)?.focus()
   }
-  return { usage, change, redraw, describe, pick, slide }
+  return { usage, change, redraw, describe, pick, slide, search, seen }
 }
