@@ -1,13 +1,13 @@
 import type { Look } from '../../../shared/town'
 import { faceOf, icons } from './icons'
+import { safe } from './safe'
 
+export { safe }
 export type Tone = 'go' | 'main' | 'info' | 'stop' | 'plain'
 
 export const find = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!
 export const pic = (name: string) => `<img src="${icons[name]}" alt="" draggable="false">`
 export const face = (look: Look) => `<img src="${faceOf(look)}" alt="" draggable="false">`
-/** Makes text safe to put inside HTML. Everything a person or an agent wrote must go through this. */
-export const safe = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 /** Lets a long name such as `my_long_file.txt` go to the next line after `_`, `-` or `.`. Give it safe text. */
 export const bend = (text: string) => text.replace(/[_.-](?=[^\s_.-])/g, '$&<wbr>')
 export const button = (text: string, tone: Tone, attrs = '', icon = '') => `<button class="btn ${tone}" ${attrs}>${icon ? pic(icon) : ''}<span>${text}</span></button>`
