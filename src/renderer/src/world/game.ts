@@ -124,6 +124,7 @@ export class Game {
   private tap = { id: '', at: 0, x: 0, y: 0 }
   private last = performance.now()
   private counted = ''
+  private terminals = new Set<string>()
   /** What glows, and until when. */
   private glowing = new Map<string, number>()
   private seen = ''
@@ -533,6 +534,13 @@ export class Game {
     m.left = (this.placeOf(m.spot)?.channel ? 30 : 6) + m.dice() * 8
     if (this.isBusy(id) && !m.trip.next.length) this.toPost(m)
     if (!m.path.length) this.settle(m)
+    this.wake()
+  }
+
+  setTerminal(id: string, on: boolean) {
+    if (this.terminals.has(id) === on) return
+    if (on) this.terminals.add(id)
+    else this.terminals.delete(id)
     this.wake()
   }
 
@@ -1222,7 +1230,7 @@ export class Game {
       tag.el.classList.toggle('picked', Boolean(!this.designing && tag.pick?.kind === 'place' && same(this.picked, tag.pick)))
       let wanted = tag.where === where && !(this.designing && tag.pick?.kind === 'person')
       if (wanted && where === 'village' && !lit(tag)) {
-        if (tag.pick!.kind === 'person') wanted = tag.pick!.id === 'player' || this.statusOf(tag.pick!.id) === 'alert' || [...this.live].some((m) => m.tag === tag)
+        if (tag.pick!.kind === 'person') wanted = tag.pick!.id === 'player' || this.statusOf(tag.pick!.id) === 'alert' || this.terminals.has(tag.pick!.id) || [...this.live].some((m) => m.tag === tag)
         else wanted = tag.pick!.id in sites || tag.el.classList.contains('meeting') || (this.small || this.designing) && tag.el.classList.contains('shared')
       }
       const p = wanted ? tag.at().project(this.camera) : null
@@ -1246,6 +1254,7 @@ export class Game {
         const note = tag.pick.id === 'player' ? '' : statusText[where === 'room' && !this.jobs.has(tag.pick.id) ? 'talk' : mood]
         if (tag.note.textContent !== note) tag.note.textContent = note
         if (tag.el.dataset.mood !== mood) tag.el.dataset.mood = mood
+        tag.el.classList.toggle('terminal', this.terminals.has(tag.pick.id))
       }
       const [w, h] = [tag.el.offsetWidth, tag.el.offsetHeight]
       let top = y - h

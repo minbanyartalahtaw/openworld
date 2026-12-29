@@ -1,6 +1,7 @@
 import { type AgentKind, type FileKind, times } from '../../../shared/town'
 import type { AgentStatus, Doing, View } from '../../../shared/agent-events'
 import { type Ears, liveOf, waitsFor } from '../state/live'
+import { usesTerminal } from '../state/terminal'
 import { api } from '../state/store'
 import { channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
 import { type Game, type Job, twice } from '../world/game'
@@ -16,6 +17,7 @@ import { icons } from './icons'
 import { makeLibrary } from './library'
 import { makeMessages } from './messages'
 import { makeMind } from './mind'
+import { makeTerminal } from './terminal'
 import { startPlanner } from './planner'
 import { type Section, makeSettings } from './settings'
 import { brains } from '../state/mind'
@@ -77,7 +79,8 @@ export const startUi = (game: Game) => {
   const shelf = makeShelf(shell)
   const mind = makeMind(shell)
   const settings = makeSettings(shell, mind)
-  const agents = makeAgents(shell)
+  const terminal = makeTerminal(shell)
+  const agents = makeAgents(shell, terminal.refresh)
   const planner = startPlanner(game, hud, () => {
     frame()
     tally()
@@ -360,6 +363,7 @@ export const startUi = (game: Game) => {
   document.addEventListener('change', (e) => {
     if (e.target instanceof HTMLInputElement && e.target.id === 'level') return mind.slide(e.target, true)
     const field = e.target as HTMLSelectElement
+    if (field.closest('[data-of=terminal]')) return terminal.change(field)
     if (!field.dataset.mind) return
     if (field.closest('[data-of=town]')) return settings.pick(field.dataset.mind, field.value)
     const { born } = state
@@ -421,6 +425,7 @@ export const startUi = (game: Game) => {
       const live = liveOf(id)
       const where = live?.task?.where
       game.setJob(id, jobs[live?.status ?? 'idle'] ?? null, where?.kind === 'channel' ? where.id : null)
+      game.setTerminal(id, usesTerminal(live))
       const thing = event?.type === 'tool_use' && glows[event.name]
       if (thing) game.glow(id, thing)
       chat.hear(event)

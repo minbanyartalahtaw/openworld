@@ -4,6 +4,7 @@ import { loadInbox } from './state/inbox'
 import { api, loadTown } from './state/store'
 import { startLive } from './state/live'
 import { brains, loadSettings } from './state/mind'
+import { loadTerminals } from './state/terminal'
 import { clock, restore, save, saver } from './state/town'
 import { startUi } from './ui'
 import { makeIcons } from './ui/icons'
@@ -17,6 +18,7 @@ api().on('app:closing', () => { void saver.flush().then(() => api().app.readyToC
 const start = async () => {
   const { saved, problems } = await loadTown()
   await loadSettings()
+  loadTerminals().catch((error: unknown) => console.error('The terminal could not be checked', error))
   if (!restore(saved)) {
     if (saved.town) await api().town.setAside()
     save()

@@ -3,11 +3,12 @@ import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, pro
 import { bare, button, count, face, none, pageFoot, pic, safe, switchRow, toneButtons } from './html'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
+import { terminalFields } from './terminal'
 
 const hats: [AgentKind, string][] = [['coordinator', 'Crown'], ['frontend', 'Beret'], ['logo', 'Pointed hat'], ['build', 'Helmet'], ['research', 'Explorer hat']]
 
 /** The agent list, the page with everything about one agent, and creating and deleting agents. */
-export const makeAgents = ({ game, panel, state, desk, open, close, frame, apply, tell, ask, attempt, status }: Shell) => {
+export const makeAgents = ({ game, panel, state, desk, open, close, keep, applySoon, stored, retitle, frame, apply, tell, ask, attempt, status }: Shell, checkTerminal: () => void) => {
   let word = ''
 
   const drop = (ids: string[], text: string) => attempt(() => dropAgents(ids), (undo) => {
@@ -42,7 +43,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, frame, apply
       <ul class="facts"><li><b>Channels</b><span>${channelsOf(id).map((c) => `<button class="chip" data-channel="${c.id}">${safe(c.name)}</button>`).join('') || 'None yet'}</span></li>
       <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
       <h3>AI</h3>${mindFields(r.mind)}
-      ${looks(r)}
+      <h3>Terminal</h3>${terminalFields(r.terminal)}
       <h3>Rules</h3><ul class="set">${profileOf(r).switches.map(([text, on], i) => switchRow(text, on, `data-rule="${id}:${i}"`)).join('')}</ul>
       <ul class="facts"><li><button data-folder="${id}"><b>Open its folder on this computer</b><i></i></button></li><li><button data-fresh="${id}"><b>Forget our conversation</b><i></i></button></li></ul>
       ${pageFoot(`data-fire="${id}"`, button('Talk', 'go', `data-talk="${id}"`), `data-agent="${id}"`, 'agent')}`)
@@ -60,9 +61,11 @@ export const makeAgents = ({ game, panel, state, desk, open, close, frame, apply
     const next = blankAgent(slot)
     open('shape', 'Create New Agent', `<span id="face">${face(next)}</span>`, `${fields(next)}
       <h3>AI</h3>${mindFields(next.mind)}
+      <h3>Terminal</h3>${terminalFields(next.terminal)}
       ${looks(next)}
       <div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Create New Agent', 'go', 'form="agent"')}</div>`)
     state.born = next
+    checkTerminal()
     panel.querySelector<HTMLElement>('#aname')!.focus()
   }
   const restyle = () => {
