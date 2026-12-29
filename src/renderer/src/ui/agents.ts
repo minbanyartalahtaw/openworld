@@ -5,6 +5,7 @@ import { readSkills } from '../state/shelf'
 import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, tones } from '../state/town'
 import { besideOf, figureOf, houseOf, itemOf } from './icons'
 import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
+import { drawLeft } from './left'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
 import { browserFields } from './surf'
@@ -140,6 +141,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     Object.assign(r, { kind, color, mind, terminal, browser, name: why ? r.name : text, instructions: guide || r.instructions })
     retitle(r.name)
     if (seen() !== before) applySoon()
+    drawLeft()
     stored()
   }
   const settle = (name: string, instructions: string) => {

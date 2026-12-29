@@ -10,6 +10,7 @@ import { type Resident, channels, nameOf, residents } from '../state/town'
 import { computerButton } from './browser'
 import { button, face, pic, safe } from './html'
 import { markdown } from './markdown'
+import { freshLeft, leftBox } from './left'
 import { brainBox, brainButton } from './mind'
 import type { Shell } from './shell'
 import { stopButton } from './terminal'
@@ -351,9 +352,10 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     })
   }
   const chat = (agent: Resident, calm = false) => {
-    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${computerButton(agent)}${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
+    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `${leftBox(agent)}<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${computerButton(agent)}${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
     stage().querySelector('.window')!.insertAdjacentHTML('beforeend', brainBox(agent))
     readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
+    freshLeft()
   }
   /** What two agents wrote to each other. */
   const peek = (id: string) => {

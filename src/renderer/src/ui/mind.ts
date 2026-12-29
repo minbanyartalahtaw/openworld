@@ -4,6 +4,7 @@ import { brains, choiceOf, describe, effective, keyOf, levelsOf, linked, modelOf
 import { readUsage, sumParts } from '../state/records'
 import { type Resident, residents } from '../state/town'
 import { button, face, safe } from './html'
+import { drawLeft } from './left'
 import type { Shell } from './shell'
 
 export const option = (value: string, text: string, now: string, more = '') => `<option value="${safe(value)}" ${value === now ? 'selected' : ''}>${safe(text)}${more}</option>`
@@ -117,6 +118,7 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
     if (!now || !model) return
     keepBrain(now.agent, pickedModel(now.agent.mind, model))
     drawBrain()
+    drawLeft()
   }
   const seen = () => stage().querySelector('#brain [aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   const search = (text: string) => {
@@ -141,6 +143,7 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
   }
   const redraw = () => {
     drawBrain()
+    drawLeft()
     drawFields()
   }
   /** What one agent used so far. */

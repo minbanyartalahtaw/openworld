@@ -19,7 +19,7 @@ const names: Record<Settings['opens' | 'text' | 'picture'], string> = {
 
 const privacyNote = 'What you write to an agent, and the files it reads for you, go to the AI provider of the model you choose for it. Everything else stays on this computer.'
 
-export const makeSettings = ({ panel, state, open, tell, attempt, touch, scroller, tally }: Shell, mind: ReturnType<typeof makeMind>) => {
+export const makeSettings = ({ panel, state, open, tell, attempt, touch, scroller, tally }: Shell, mind: ReturnType<typeof makeMind>, linkedAnew: () => void) => {
   let section: Section = 'ai'
   let report: UsageReport | null = null
   let info: AppInfo | null = null
@@ -89,6 +89,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   }
 
   const refresh = () => loadProviders().then(() => {
+    linkedAnew()
     const off = linked() === 'no'
     const gear = find('#gear')
     gear.classList.toggle('off', off)
@@ -123,6 +124,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     attempt(() => saveSettings(next).finally(() => {
       if (state.showing === 'connect') welcome()
       else redraw(section)
+      mind.redraw()
     }), () => {})
   }
 

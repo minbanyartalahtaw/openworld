@@ -20,6 +20,7 @@ import { makeMessages } from './messages'
 import { makeMind } from './mind'
 import { makeTerminal } from './terminal'
 import { startPlanner } from './planner'
+import { freshLeft, renewLeft, spentLeft } from './left'
 import { type Section, makeSettings } from './settings'
 import { brains } from '../state/mind'
 import { makeShelf } from './shelf'
@@ -81,7 +82,8 @@ export const startUi = (game: Game) => {
   const house = makeHouse(shell)
   const shelf = makeShelf(shell)
   const mind = makeMind(shell)
-  const settings = makeSettings(shell, mind)
+  setInterval(freshLeft, 60_000)
+  const settings = makeSettings(shell, mind, () => void renewLeft())
   const shop = makeShop(shell, (item) => {
     hush()
     if (state.view === 'messages') messages.turn('world')
@@ -461,6 +463,7 @@ export const startUi = (game: Game) => {
       if (thing) game.glow(id, thing)
       chat.hear(event)
       if (event?.type !== 'text_delta') messages.draw()
+      if (event?.type === 'status' && ['idle', 'done', 'error'].includes(event.status)) spentLeft()
     },
     message: (thread, message) => {
       if (thread.kind === 'channel') game.renote(thread.id)
