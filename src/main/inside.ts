@@ -11,7 +11,7 @@ const exists = (path: string): boolean => {
 }
 
 /** The real place of a path, also when its last parts do not exist yet. Null when it leads nowhere. */
-function real(path: string): string | null {
+export function real(path: string): string | null {
   const missing: string[] = []
   let here = path
   while (!exists(here)) {
