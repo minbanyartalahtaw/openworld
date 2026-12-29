@@ -3,7 +3,7 @@ import type { Message } from '../../../shared/town'
 import { hearInbox, inbox, markSeen } from './inbox'
 import { type Resident, channels, residents } from './town'
 
-const said = (id: number, who: string): Message => ({ id, who, name: who, text: 'Hello', at: 0, stopped: false, to: null, use: null })
+const said = (id: number, who: string): Message => ({ id, who, name: who, text: 'Hello', at: 0, stopped: false, to: null, use: null, ran: null })
 const names = (word?: string) => inbox(word).map((chat) => chat.name)
 const newsOf = (id: string) => inbox().find((chat) => chat.id === id)!.news
 

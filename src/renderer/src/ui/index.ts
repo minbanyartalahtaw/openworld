@@ -28,7 +28,7 @@ import { makeShell } from './shell'
 const jobs: Partial<Record<AgentStatus, Job>> = { queued: 'wait', thinking: 'work', tool: 'work', needs_user: 'alert', error: 'stuck' }
 
 /** What an agent does with its memories and skills shows for a moment at the thing in its house. */
-const glows: Partial<Record<Doing, string>> = { recall: 'memory', remember: 'memory', change: 'memory', forget: 'memory', skill: 'skills', learn: 'skills' }
+const glows: Partial<Record<Doing, string>> = { recall: 'memory', remember: 'memory', change: 'memory', forget: 'memory', skill: 'skills', learn: 'skills', unlearn: 'skills' }
 
 const dock = [
   [
@@ -229,8 +229,8 @@ export const startUi = (game: Game) => {
     if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
-    if (chat.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
-    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, settings: section, choice, brain } = hit.dataset
+    if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
+    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, choice, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
     if ((born && (paint ?? hat)) ?? (draft && (paint ?? member ?? lead))) touch()

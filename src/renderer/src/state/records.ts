@@ -14,7 +14,7 @@ export const activityLine = ({ kind, other, channel, why }: Activity) => {
   const who = other?.name ?? 'another agent'
   const what = {
     asked: `Asked ${who}`, was_asked: `Got a question from ${who}`, answered: `Answered ${who}`, got_reply: `Got a reply from ${who}`,
-    remembered: 'Saved a memory', forgot: 'Forgot a memory', used_skill: 'Used a skill', saved_skill: 'Wrote a skill', stopped: (stops[why] ?? (() => 'Stopped'))(who)
+    remembered: 'Saved a memory', forgot: 'Forgot a memory', used_skill: 'Used a skill', saved_skill: 'Wrote a skill', removed_skill: 'Removed a skill', ran: 'Used the terminal', stopped: (stops[why] ?? (() => 'Stopped'))(who)
   }[kind]
   return channel ? `${what} in ${channel}` : what
 }

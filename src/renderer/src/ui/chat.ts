@@ -9,18 +9,24 @@ import { type Resident, channels, nameOf, residents } from '../state/town'
 import { button, face, pic, safe } from './html'
 import { brainBox, brainButton } from './mind'
 import type { Shell } from './shell'
+import { stopButton } from './terminal'
 
+const short = (command: string) => {
+  const line = command.trim().replace(/\s+/g, ' ')
+  return line.length > 90 ? `${line.slice(0, 90)}…` : line
+}
 const doing: Record<Doing, (label: string) => string> = {
   read: (f) => `Reading ${f}`, write: (f) => `Writing ${f}`, edit: (f) => `Changing ${f}`,
   search: (f) => (f ? `Searching in ${f}` : 'Searching its files'), list: (f) => (f ? `Looking into ${f}` : 'Looking at its files'), message: (f) => `Writing to ${f}`,
   recall: () => 'Looking through its memories', remember: () => 'Remembering', change: () => 'Changing a memory', forget: () => 'Forgetting something',
-  rule: () => 'Changing its instructions', skill: (f) => `Using the skill ${f}`, learn: (f) => `Writing the skill ${f}`
+  rule: () => 'Changing its instructions', skill: (f) => `Using the skill ${f}`, learn: (f) => `Writing the skill ${f}`, unlearn: (f) => `Removing the skill ${f}`, run: (f) => `Running ${short(f)}`
 }
 /** What an agent asks for, after its name. The text it wants to write stands below. */
-const wishes: Record<Exclude<Doing, 'read' | 'search' | 'list' | 'recall' | 'skill'>, (label: string) => string> = {
+const wishes: Record<Exclude<Doing, 'recall' | 'skill'>, (label: string) => string> = {
+  run: () => 'wants to run this:', read: (f) => `wants to read ${f}.`, search: (f) => `wants to search in ${f}.`, list: (f) => `wants to look into ${f}.`,
   write: (f) => `wants to replace ${f}.`, edit: (f) => `wants to change ${f}.`, message: (f) => `wants to write to ${f}:`,
   remember: () => 'wants to remember this:', change: () => 'wants to change a memory to this:', forget: () => 'wants to forget this:',
-  rule: () => 'wants to add this to its instructions:', learn: (f) => `wants to save the skill ${f}:`
+  rule: () => 'wants to add this to its instructions:', learn: (f) => `wants to save to its skills: ${f}`, unlearn: (f) => `wants to remove its skill ${f}.`
 }
 /** Several names in a sentence. */
 const all = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
@@ -57,7 +63,14 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const fresh = !lines[i - 1] || dayOf(lines[i - 1].at) !== dayOf(t.at)
     return `${fresh ? `<li class="day"><span>${dayOf(t.at)}</span></li>` : ''}${words(t, fresh ? undefined : lines[i - 1])}`
   }
+  const ranLine = ({ id, name, ran }: Message) => {
+    const { command, output, code } = ran!
+    const who = channels.some((c) => c.id === state.chat) ? `${safe(name)} ran` : 'Ran'
+    const long = short(command) !== command.trim() ? `<pre>${safe(command)}</pre>` : ''
+    return `<li class="ran"><details data-ran="${id}"><summary><span>${who} <code>${safe(short(command))}</code></span>${code ? `<em>Failed (${code})</em>` : ''}</summary>${long}<pre tabindex="0">${output.trim() ? safe(output) : 'No output.'}</pre></details></li>`
+  }
   const words = (t: Message, before: Message | undefined) => {
+    if (t.ran) return ranLine(t)
     if (t.who === 'note') return `<li class="aside"><span>${safe(t.text)}</span></li>`
     const who = residents.find((r) => r.id === t.who)
     const more = before?.who === t.who && before.name === t.name && before.to === t.to
@@ -72,16 +85,17 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   const askCards = (agent: Resident, live: Live) => {
     const who = safe(agent.name)
     const wish = (name: Doing, label: string) => (name in wishes ? wishes[name as keyof typeof wishes](label) : 'asks you for something.')
-    return live.asks.map((a) => `<div class="card"><p><b>${who} ${safe(wish(a.name, a.label))}</b>${a.name === 'write' || a.name === 'edit' ? ` ${who} did not make this file.` : ''}</p>${a.text === undefined ? '' : `<div class="wanted" tabindex="0">${safe(a.text)}</div>`}${a.why ? `<p class="why">${safe(a.why)}</p>` : ''}<div class="ask">${button('Deny', 'stop', `data-deny="${a.request}"`)}${button('Allow once', 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
+    return live.asks.map((a) => `<div class="card"><p><b>${who} ${safe(wish(a.name, a.label))}</b>${!a.why && (a.name === 'write' || a.name === 'edit') ? ` ${who} did not make this file.` : ''}</p>${a.text === undefined ? '' : `<div class="wanted" tabindex="0">${safe(a.text)}</div>`}${a.why ? `<p class="why">${safe(a.why)}</p>` : ''}<div class="ask">${button('Deny', 'stop', `data-deny="${a.request}"`)}${button('Allow once', 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
   }
   const act = (live: Live) => (live.status === 'tool' && live.tool ? safe(doing[live.tool.name](live.tool.label)) : '')
   const doingLine = (text: string) => `<span class="doing"><i></i>${text}</span>`
+  const runningLines = (agent: Resident, live: Live) => live.running.map(({ id, command }) => `<div class="job">${doingLine(`Runs in the background: ${safe(short(command))}`)}${stopButton(agent.id, id)}</div>`).join('')
   /** An agent that writes in this chat right now. */
   const present = (key: string, agent: Resident, live: Live) => {
     const who = safe(agent.name)
     const error = live.error && `<div class="card bad"><p>${safe(live.error.text)}</p><div class="ask">${['signin', 'model', 'billing'].includes(live.error.trouble) ? button('Settings', 'info', `data-settings="${live.error.trouble === 'model' ? 'agents' : 'ai'}"`) : ''}${button('Try again', 'go', `data-again="${key}"`)}</div></div>`
     const now = live.status === 'queued' ? 'Waiting until another agent is done' : live.status === 'tool' ? act(live) : live.status === 'thinking' && !live.text ? 'Thinking' : ''
-    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? `<p class="typing" data-who="${agent.id}"></p>` : ''}${now ? doingLine(now) : ''}${askCards(agent, live)}${error || ''}</div></li>`
+    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? `<p class="typing" data-who="${agent.id}"></p>` : ''}${now ? doingLine(now) : ''}${askCards(agent, live)}${error || ''}${runningLines(agent, live)}</div></li>`
   }
   /** An agent that is busy somewhere else, but because of this chat, or although you wait for it here. */
   const elsewhere = (key: string, agent: Resident, live: Live) => {
@@ -103,7 +117,10 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   /** Draws the messages again, if this chat is still open. */
   const redraw = (key: string) => {
     const lines = showing(key) && stage().querySelector('.said')
-    if (lines) lines.innerHTML = bubbles(key)
+    if (!lines) return
+    const open = [...lines.querySelectorAll<HTMLElement>('details[open]')].map(({ dataset }) => dataset['ran'])
+    lines.innerHTML = bubbles(key)
+    lines.querySelectorAll<HTMLDetailsElement>('details').forEach((one) => { one.open = open.includes(one.dataset['ran']) })
   }
   /** Draws what the agent is doing. The text grows in place, so a part of it can stay selected. */
   const pulse = (key: string) => {
@@ -234,7 +251,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     tell(`${agent.name} forgot your conversation.`)
   }))
   /** The buttons of a chat. */
-  const press = ({ halt, allow, deny, again, fresh: clean, starter }: DOMStringMap) => {
+  const press = ({ halt, allow, deny, again, fresh: clean, starter, kill, id }: DOMStringMap) => {
     if (starter) {
       const area = stage().querySelector<HTMLTextAreaElement>('.write textarea')!
       const old = area.value.trim()
@@ -244,7 +261,8 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
       return true
     }
     const oops = failed('That did not work. Please try again.')
-    if (halt) api().chat.stop({ id: halt }).catch(oops)
+    if (kill && id) api().agents.stopCommand({ id, command: kill }).catch(oops)
+    else if (halt) api().chat.stop({ id: halt }).catch(oops)
     else if (allow ?? deny) api().chat.permissionAnswer({ request: (allow ?? deny)!, allow: Boolean(allow) }).catch(oops)
     else if (again) api().chat.retry({ id: again }).catch(oops)
     else if (clean) fresh(residents.find((r) => r.id === clean)!)
