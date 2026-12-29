@@ -56,11 +56,11 @@ Agents physically walk to each other when they talk.
 - Platforms: **Windows** (`.exe` NSIS installer) and **Linux** (`AppImage` only for now).
   **macOS** (`.dmg`) configured but not built or signed yet. No Android.
 - **Fully local, no server of ours.** All agent data (instructions, memory, skills,
-  workspace, chats) is saved on the user's machine. Talking to Claude still goes over the
-  internet to Anthropic, and only after the user connected Claude Code or the Claude API in
+  workspace, chats) is saved on the user's machine. Talking to an AI still goes over the
+  internet to its provider (Anthropic or OpenCode), and only after the user connected it in
   the app; that is the only network call the app makes.
-- AI goes through the **Claude Agent SDK** (`@anthropic-ai/claude-agent-sdk`), behind a
-  **provider adapter** so other services (Codex, local models via Ollama) can be added.
+- AI goes through the **Claude Agent SDK** (`@anthropic-ai/claude-agent-sdk`) or the
+  **OpenCode engine** (`@opencode/cli-*`), both behind a **provider adapter** so other services (Codex, local models via Ollama) can be added.
 
 **World**
 - **3D with three.js** from day one. Camera high and tilted (a cozy strategy-game view),
@@ -129,7 +129,7 @@ src/
   with its request and response types. Main validates every payload it receives (the
   renderer is treated as untrusted). No generic "run this" or "read any path" channels.
 - **The terminal has three modes per agent** (`terminal` in `agent.json`): `off` (no commands), `own`
-  (Claude's sandbox: only its own folder, `shared/` and the folders the user added) and `full` (no sandbox).
+  (Claude's sandbox, or with OpenCode our own closed space with bubblewrap and socat, Linux only: only its own folder, `shared/` and the folders the user added) and `full` (no sandbox).
   `judge()` in `permissions.ts` checks every command and file call first, and `risky()` in `commands.ts` decides
   what asks with Allow once / Deny. Without a working sandbox, `own` means no commands, never unprotected ones.
   The only web tools are those of the agent's own browser (`browse.ts`). Everything an agent starts carries its mark (`processes.ts`) and ends with Stop, delete or quit.
@@ -164,6 +164,7 @@ agents/<agent-id>/
   memory/           the agent's own memories, one .md file each
   skills/           the agent's own skills (SKILL.md folders)
   workspace/        the agent's working folder; files here show in the Library
+  opencode/         what the OpenCode engine keeps for this agent, such as its conversations
 me/                 the owner's notes/ (one .md file each), skills/ all agents share, me.json (tasks, skills turned off)
 shared/             files for all agents; they show in the Library too
 trash/              deleted agent folders, kept 30 days
@@ -174,6 +175,7 @@ burn.json           Burn, and what was bought
 keys.json           API keys, locked with safeStorage
 Partitions/agent-<id>/  what the browser of an agent keeps: cookies and sign-ins. Never shown to an agent
 connections.json    which AI the user connected (no secrets)
+opencode/           what the OpenCode engine keeps for the app itself, such as the list of models
 logs/
 ```
 
@@ -322,7 +324,7 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-28 — ui polish — an agent's chat has no status line. Under the name is one button with the model it uses. It opens a small box with the models and a line to slide for the thinking level, and saves at once for that agent only. The box is a native popover, so it is not one of the `select` dropdowns. Going back to the default is only in the agent's Settings. There the first choice reads "Default (Medium)", with the model or level that is the default right now.
 - 2026-12-29 — agents — every answer is told the name of the model that writes it, in the system prompt. A conversation keeps a note about the model it started with, so after a switch the agent named the old model, although the new one already answered.
 - 2026-12-29 — ui polish — the side list in Settings has only names, no pictures.
-- 2026-12-29 — agents — no AI is used, looked up or started until the user presses Connect. A provider has ways to connect: Claude Code (the sign-in on this computer) and Claude API (a key). Only one is used at a time. Main keeps the choice in `connections.json`, and the renderer can change it only with connect and disconnect.
+- 2026-12-29 — agents — no AI is used, looked up or started until the user presses Connect. A provider has ways to connect: Claude Code (the sign-in on this computer) and Claude API (a key). Only one way per provider is used at a time. Main keeps the choice in `connections.json`, and the renderer can change it only with connect and disconnect.
 - 2026-12-29 — agents — a missing or lost key never falls back to the Claude Code sign-in. A key saved before this counts as connected. Disconnect keeps the key but does not use it; "Remove the key" deletes it.
 - 2026-12-29 — agents — an API key is checked for free with the list of models before it is saved. A refused key is not saved. Without internet it is saved, and the user is told that it could not be checked.
 - 2026-12-29 — ui polish — the "Connect an AI" page opens by itself at the start while nothing is connected. Models and thinking levels show only after an AI is connected, everywhere in the app.
@@ -373,3 +375,7 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-29 — browser — for an account the agent asks with a card (`ask_sign_in`), and the user signs in by themselves while the agent can see and press nothing. The app refuses to type into sign-in and card fields.
 - 2026-12-29 — browser — a button that may send, post, buy or delete, Enter in such a form, and pages of this computer ask first. Home network addresses are blocked. Downloads wait outside the agent's folder until the user says yes.
 - 2026-12-29 — town — the town wall is closed on all four sides. A street that reaches the wall ends there, and nothing is paved outside. This replaces the rule about 4 cells.
+- 2026-12-30 — agents — **OpenCode is the second provider** (`src/main/agents/opencode/`): "OpenCode" (free models, no account) and "OpenCode API" (a key). Claude and OpenCode can be connected together, and each agent keeps its own model and thinking. The engine ships with the app as optional packages pinned to one version, outside the asar archive.
+- 2026-12-30 — agents — the user's own OpenCode sign-ins, settings and data are never read or used. The engine keeps its data in our own `opencode/` folders (one per agent, beside `workspace/`), and the key never goes into the command line.
+- 2026-12-30 — agents — with OpenCode the app runs every command itself, with the same checks and Allow cards as with Claude. Own folder commands work on Linux only; on other systems they are refused, never run unprotected.
+- 2026-12-30 — agents — the free OpenCode models make no channel summaries. Models and thinking levels come from the engine, not from a list in our code.
