@@ -158,7 +158,7 @@ Everything lives under Electron's `app.getPath('userData')`
 
 ```
 agents/<agent-id>/
-  agent.json        name, look, color, house slot, created/updated, rules, tasks, skills turned off, terminal
+  agent.json        name, look, color, item beside the house, house slot, created/updated, rules, tasks, skills turned off, terminal
   AGENTS.md         the agent's instructions (what the user typed on create)
   memory/           the agent's own memories, one .md file each
   skills/           the agent's own skills (SKILL.md folders)
@@ -169,6 +169,7 @@ trash/              deleted agent folders, kept 30 days
 town.json           map layout, time of day, owner house color
 openworld.sqlite    channels, chats, messages, event log
 settings.json       app settings (no secrets)
+burn.json           Burn, and what was bought
 keys.json           API keys, locked with safeStorage
 connections.json    which AI the user connected (no secrets)
 logs/
@@ -356,3 +357,8 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-29 — ui polish — a long name never pushes a button away. The title of a page takes at most two lines and then ends with …, and hovering shows all of it. A question such as Delete shows the whole name. In a narrow page the buttons of a memory or skill go under its text.
 - 2026-12-29 — ui polish — the page behind the gear is called App Settings. It fills the whole window, in World and in Messages, so nobody takes it for the settings of an agent. The settings of an agent or channel stay beside the chat. Closing goes back to where you were.
 - 2026-12-29 — ui polish — Look and color is now called Appearance. In an agent's Settings the row shows the look and the color, and opens its own page with Back, like Memories. The page shows the agent and its house, the five looks with what each carries, and the name of the color. It saves itself. This replaces the line about opening in place. Create New Agent still shows the choices.
+- 2026-12-29 — town — the item beside an agent's house can be swapped on its Appearance page and in Create New Agent: the five tools, Lamp, Barrel, Campfire or Nothing. `beside` in `agent.json` is `null` while the item goes with the look, so houses from before look the same. What the agent carries still goes with its look. This is the first step before the Burn coin, house levels and mods, in that order.
+- 2026-12-29 — town — Burn is the town's coin, with a flame as its picture. The user has one wallet in `burn.json`; only main changes it. It starts with 50, and a finished answer brings 5, with no limit. It has nothing to do with tokens or money, so it is never shown beside the usage. Prices and amounts are in `src/shared/shop.ts`.
+- 2026-12-29 — town — things are bought only in the Shop (a tile in the town, a button in Messages, the flame counter, and a row on the Appearance page). The things in the `goods` list cost Burn; the five tools and Nothing are free. A thing is bought once and is for every agent. The Appearance page and Create New Agent show only what is free or owned, and main refuses anything else. What already stood beside a house counts as bought.
+- 2026-12-29 — town — the Shop has 11 things for beside the house: Barrel, Flower cart, Mailbox, Fruit crates, Lamp, Star pine, Cat bench, Campfire, Snowman, Wishing well and Fountain. A new one needs two entries: its name and price in `goods` in `src/shared/shop.ts`, and its model and size in `models` in `village/beside.ts`. Everything else follows from those. A key is saved in `agent.json` and `burn.json`, so it never changes.
+- 2026-12-29 — town — the Shop has three categories, House design, Decorations and Channel style, and opens on House design, where all 11 things beside a house are. Decorations shows what the user has for the town (the 10 free ones of Layout and the bought ones) and 10 to buy with Burn. A bought one can be placed in Layout as often as wanted. Layout shows only what the user has, and main refuses a map with one that was not bought. Channel style is empty until the user decides what to sell there. The Burn counter with its "!" is in the title bar of the Shop.
