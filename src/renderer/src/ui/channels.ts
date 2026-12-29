@@ -3,16 +3,18 @@ import { type Resident, channels, dropChannel, most, nameOf, residents, saveChan
 import { now } from '../world/plan'
 import { headcount } from '../world/village'
 import type { Chat } from './chat'
-import { bare, button, face, none, pageFoot, pic, safe, toneButtons } from './html'
+import { bare, button, face, flaw, none, pageEnd, pic, safe, toneButtons } from './html'
 import type { Shell } from './shell'
 
 /** The channel list, a channel's chat, and creating, editing and deleting channels. */
-export const makeChannels = ({ game, panel, state, desk, open, close, frame, apply, tell, ask, attempt }: Shell, { talkbox }: Chat, planner: (on: boolean) => boolean) => {
+export const makeChannels = ({ game, panel, state, desk, open, close, applySoon, retitle, frame, apply, tell, ask, attempt }: Shell, { talkbox }: Chat, planner: (on: boolean) => boolean) => {
   let order: Resident[] = []
   let seek = ''
   let word = ''
+  /** Changes go to main one after the other. */
+  let line: Promise<void> = Promise.resolve()
 
-  const remove = (c: Channel) => ask(`Delete ${safe(c.name)}?`, `<p>The meeting place and ${c.count} ${c.count === 1 ? 'message' : 'messages'} go away. The ${headcount(c)} stay in town.</p>`, 'Delete', () => attempt(() => dropChannel(c.id), (undo) => {
+  const remove = (c: Channel) => ask(`Delete ${safe(c.name)}?`, `<p>The meeting place and ${c.count} ${c.count === 1 ? 'message' : 'messages'} go away. The ${headcount(c)} stay in town.</p>`, 'Delete', () => attempt(() => line.then(() => dropChannel(c.id)), (undo) => {
     apply()
     tell(`${c.name} was deleted.`, undo)
   }))
@@ -83,16 +85,36 @@ export const makeChannels = ({ game, panel, state, desk, open, close, frame, app
     state.draft!.lead = id
     crewDraw()
   }
-  /** Saves the channel that is being edited. */
+  /** Saves the open settings. An empty name stays as it was. */
+  const save = () => {
+    const { draft } = state
+    const old = channels.find((c) => c.id === draft?.id)
+    const field = panel.querySelector<HTMLInputElement>('#cname')
+    if (!draft || !old || !field) return
+    const name = field.value.trim()
+    flaw(field, name ? '' : 'Write a name.')
+    state.lost = name ? '' : `The name stays ${old.name}. It cannot be empty.`
+    const before = { ...old }
+    const { color, lead } = draft
+    const next = { ...old, color, lead, members: [...draft.members], name: name || old.name, about: panel.querySelector<HTMLInputElement>('#cabout')!.value.trim() }
+    if (JSON.stringify(next) === JSON.stringify(before)) return
+    Object.assign(old, next)
+    retitle(old.name)
+    panel.querySelector('.top')!.textContent = headcount(old)
+    applySoon()
+    line = line.then(() => saveChannel(next)).then(applySoon, (error: unknown) => {
+      console.error('Could not save the channel', error)
+      Object.assign(old, before)
+      applySoon()
+      tell('This could not be saved. Please try again.')
+    })
+  }
+  const stored = () => line
+  /** Makes the new channel. */
   const settle = (name: string) => {
     const draft = state.draft!
     const about = panel.querySelector<HTMLInputElement>('#cabout')!.value.trim()
     attempt(() => saveChannel({ ...draft, name, about }), ({ id }) => {
-      if (draft.id) {
-        apply()
-        edit(draft.id)
-        return tell('Saved.')
-      }
       close()
       apply()
       if (!now.plan.spots.has(id)) return tell(`${name} is ready, but the map has no free place. Make room in Layout.`)
@@ -107,5 +129,5 @@ export const makeChannels = ({ game, panel, state, desk, open, close, frame, app
       tell(`${name} is ready.`)
     })
   }
-  return { list, find, show, edit, remove, settle, call, search, toggleMember, setLead }
+  return { list, find, show, edit, remove, save, stored, settle, call, search, toggleMember, setLead }
 }

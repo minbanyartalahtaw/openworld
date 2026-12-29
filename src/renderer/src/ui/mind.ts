@@ -2,7 +2,7 @@ import type { Sum } from '../../../shared/agent-events'
 import type { Mind, Model } from '../../../shared/town'
 import { brains, choiceOf, describe, effective, keyOf, levelsOf, linked, modelOf, nameOfLevel, nameOfModel, pickedModel, withModel } from '../state/mind'
 import { readUsage, sumParts } from '../state/records'
-import { type Resident, residents, save, saver } from '../state/town'
+import { type Resident, residents } from '../state/town'
 import { button, face, safe } from './html'
 import type { Shell } from './shell'
 
@@ -59,7 +59,7 @@ export const costNote = 'Tokens are the pieces of text the AI reads and writes. 
 export const sums = (sum: Sum | undefined) => (sum?.answers ? `<dl class="sums">${sumParts(sum).map(([value, name]) => `<div><dt>${name}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : '<p>Nothing yet.</p>')
 
 /** What agents think with, in their settings and while they are made. */
-export const makeMind = ({ panel, stage, state, open, attempt, tell }: Shell) => {
+export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) => {
   const brain = () => {
     const box = stage().querySelector<HTMLElement>('#brain')
     const agent = residents.find((r) => r.id === box?.dataset.id)
@@ -92,8 +92,7 @@ export const makeMind = ({ panel, stage, state, open, attempt, tell }: Shell) =>
       state.born.mind = mind
       drawFields()
     }
-    save()
-    void saver.flush().then(() => { if (!saver.ok) tell('This could not be saved. It lasts until you close the app.') })
+    stored()
   }
   /** Another model was picked in the chat. */
   const pick = (key: string) => {

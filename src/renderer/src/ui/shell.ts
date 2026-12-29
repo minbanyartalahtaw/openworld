@@ -17,6 +17,9 @@ export const makeShell = (game: Game) => {
   const [town, inside, hour] = ['.town', '.inside', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let timer = 0
   let working = false
+  let [due, painting] = [0, 0]
+  /** Saves the open settings of an agent or channel. */
+  const keeper = { save: () => {} }
   /** What the Messages view does when a page closes, opens or changes. */
   const desk: { home: () => void; turned: () => void; renew: () => void; show: (id: string) => void; leave: () => void } = { home: () => {}, turned: () => {}, renew: () => {}, show: () => {}, leave: () => {} }
   const views = find('#views')
@@ -44,7 +47,10 @@ export const makeShell = (game: Game) => {
     draft: null as ChannelData | null,
     born: null as Resident | null,
     touched: false,
-    warned: false
+    warned: false,
+    /** A change in the open settings is not saved yet, and what to say about one that cannot be saved. */
+    unsaved: false,
+    lost: ''
   }
 
   const tally = () => {
@@ -74,10 +80,10 @@ export const makeShell = (game: Game) => {
     talk.querySelector('header :is([data-agent], [data-edit])')?.setAttribute('aria-expanded', String(open && /^(agent|channel) /.test(state.showing)))
   }
   const shut = () => {
+    finish()
     panel.hidden = !state.follow
     berth()
     if (state.warned) hush()
-    panel.classList.remove('touched')
     Object.assign(state, { showing: '', trail: [], yes: null, draft: null, born: null, touched: false, warned: false })
     mark()
   }
@@ -97,9 +103,26 @@ export const makeShell = (game: Game) => {
     desk.turned()
     ;(talk.querySelector<HTMLElement>('textarea') ?? talk.querySelector<HTMLElement>('.window'))?.focus()
   }
-  const touch = (on = true) => {
-    Object.assign(state, { touched: on, warned: false })
-    panel.classList.toggle('touched', on)
+  /** Saves what is still open in the settings of an agent or channel. */
+  const keep = () => {
+    clearTimeout(due)
+    if (!state.unsaved) return
+    state.unsaved = false
+    keeper.save()
+  }
+  const finish = () => {
+    keep()
+    const { lost } = state
+    state.lost = ''
+    if (lost) tell(lost)
+  }
+  /** Something on the open page changed. Settings of an agent or channel save themselves, after a short pause while you type. */
+  const touch = (on = true, typing = false) => {
+    if (/^(agent|channel) /.test(state.showing)) {
+      state.unsaved = true
+      clearTimeout(due)
+      due = window.setTimeout(keep, typing ? 600 : 0)
+    } else Object.assign(state, { touched: on, warned: false })
   }
   const leaveOpen = () => {
     if (!state.touched || state.warned) return false
@@ -125,6 +148,7 @@ export const makeShell = (game: Game) => {
    * the trail once. Forms have their own Cancel, and are never a place to go back to.
    */
   const turnTo = (key: string) => {
+    finish()
     const [beside, talking] = [texting(), /^chat (.+)$/.exec(key)?.[1] ?? '']
     if (talking && !talking.includes('.')) state.last = talking
     if (talking || !beside) state.chat = talking
@@ -137,7 +161,6 @@ export const makeShell = (game: Game) => {
     else if (state.showing && !forms.has(state.showing)) state.trail.push({ page: state.showing, top: scroller()?.scrollTop ?? 0 })
     state.trail = state.trail.filter((step) => step.page !== key)
     if (state.warned) hush()
-    panel.classList.remove('touched')
     Object.assign(state, { showing: key, touched: false, warned: false })
     hud.inert = true
     views.inert = !beside
@@ -205,6 +228,22 @@ export const makeShell = (game: Game) => {
     desk.renew()
     desk.turned()
   }
+  /** Redraws after the click that is going on, so its button is still there. */
+  const applySoon = () => {
+    clearTimeout(painting)
+    painting = window.setTimeout(apply)
+  }
+  const stored = () => {
+    save()
+    void saver.flush().then(() => { if (!saver.ok) tell('This could not be saved. It lasts until you close the app.') })
+  }
+  /** Shows the new name of the open page. */
+  const retitle = (name: string) => {
+    const head = panel.querySelector<HTMLElement>('.window > header h2')!
+    head.innerHTML = bend(safe(name))
+    head.title = name
+    panel.querySelector('.window')!.ariaLabel = name
+  }
   const tell = (text: string, undo: Undo | null = null) => {
     clearTimeout(timer)
     Object.assign(state, { back: undo, warned: false })
@@ -235,6 +274,6 @@ export const makeShell = (game: Game) => {
   /** Shows which files could not be read at the start. */
   const warn = (problems: string[]) => open('problems', 'Some files could not be read', pic('alert'), `<p>Everything else in your town is still here.</p><ul class="notes gap">${problems.map((p) => `<li><span>${safe(p)}</span></li>`).join('')}</ul>`, '')
 
-  return { game, panel, talk, stage, mark, over, hud, state, desk, modal, hangUp, tally, badge, close, touch, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
+  return { game, panel, talk, stage, mark, over, hud, state, desk, modal, hangUp, tally, badge, close, touch, keep, keeper, applySoon, stored, retitle, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
 }
 export type Shell = ReturnType<typeof makeShell>

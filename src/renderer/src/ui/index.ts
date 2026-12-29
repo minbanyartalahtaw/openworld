@@ -3,7 +3,7 @@ import type { AgentStatus, Doing, View } from '../../../shared/agent-events'
 import { type Ears, liveOf, waitsFor } from '../state/live'
 import { usesTerminal } from '../state/terminal'
 import { api } from '../state/store'
-import { channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save } from '../state/town'
+import { channels, clock, mine, nameTaken, ownerAt, profileOf, residents, save, saver } from '../state/town'
 import { type Game, type Job, twice } from '../world/game'
 import { trayOf } from '../world/homes'
 import { now } from '../world/plan'
@@ -59,7 +59,7 @@ const drawHud = (hud: HTMLElement) => {
 export const startUi = (game: Game) => {
   drawHud(find('#hud'))
   const shell = makeShell(game)
-  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt, touch, leaveOpen, status, stir, hold, over } = shell
+  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt, touch, keep, leaveOpen, status, stir, hold, over } = shell
   const [actions, prompt, hour] = ['.actions', '#prompt', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let calm = 0
 
@@ -99,6 +99,7 @@ export const startUi = (game: Game) => {
     return { icon: face(owner), name: safe(owner.name) }
   })
   const team = makeChannels(shell, chat, planner)
+  shell.keeper.save = () => (state.showing.startsWith('agent ') ? agents.save() : team.save())
   const messages = makeMessages(shell, (on) => game.rest(on), (id, calm) => {
     const agent = residents.find((r) => r.id === id)
     if (agent) chat.chat(agent, calm)
@@ -158,6 +159,7 @@ export const startUi = (game: Game) => {
 
   /** Goes back to the page you came from, or closes the window when there is none. */
   const back = () => {
+    keep()
     const from = state.trail.pop()
     if (!from) return close()
     Object.assign(state, { showing: '', yes: null, draft: null, born: null, touched: false })
@@ -222,12 +224,13 @@ export const startUi = (game: Game) => {
       return
     }
     if (!hit) return
+    keep()
     state.outside = Boolean(hit.closest('#desk, #talk'))
     if (e.detail && (hit === hour || hit.dataset.view || hit.dataset.knob)) hit.blur()
     if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
     const exits = /^(agent|channel) /.test(state.showing) ? ['back', 'channel', 'memories', 'usage', 'by', 'fresh', 'fire', 'scrap'] : state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
-    if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter]') && leaveOpen()) return
+    if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
     if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
@@ -352,7 +355,7 @@ export const startUi = (game: Game) => {
     if (writing) return chat.typed(writing, field.value)
     if (field.id === 'level') return mind.slide(field, false)
     if (field.id === 'seek') return state.draft ? team.search(field.value) : messages.groups.search(field.value)
-    if (['shape', 'edit', 'write', 'notes', 'agent', 'channel', 'group'].includes(state.showing.split(' ')[0])) touch()
+    if (['shape', 'edit', 'write', 'notes', 'agent', 'channel', 'group'].includes(state.showing.split(' ')[0])) touch(true, true)
     if (field.closest('[data-form=key]')) return settings.typed()
     if (field.closest('#panel')) hold()
     if (field.id === 'maker') return library.sift({ who: field.value })
@@ -382,6 +385,7 @@ export const startUi = (game: Game) => {
     const form = e.target as HTMLElement
     if (form.dataset.form === 'chat') return chat.post(form)
     if (shelf.submit(form)) return
+    if (/^(agent|channel) /.test(state.showing) && ['agent', 'draft'].includes(form.dataset.form!)) return keep()
     const input = form.querySelector('input')!
     if (form.dataset.form === 'key') return input.value.trim() ? settings.connect(form.dataset.provider!, 'key', input.value.trim()) : input.focus()
     const text = input.value.trim()
@@ -389,12 +393,11 @@ export const startUi = (game: Game) => {
     if (form.dataset.form === 'task') return house.addTask(text)
     if (form.dataset.form === 'agent') {
       const area = form.querySelector('textarea')!
-      const self = state.born?.id
       const wrong = (field: HTMLInputElement | HTMLTextAreaElement, why: string) => {
         field.setCustomValidity(why)
         field.reportValidity()
       }
-      if (!text || nameTaken(text, self)) return wrong(input, text ? 'Another agent has this name.' : 'Write a name.')
+      if (!text || nameTaken(text)) return wrong(input, text ? 'Another agent has this name.' : 'Write a name.')
       if (!area.value.trim()) return wrong(area, 'Write what this agent should do.')
       return agents.settle(text, area.value.trim())
     }
@@ -461,5 +464,10 @@ export const startUi = (game: Game) => {
   void settings.refresh().then(() => {
     if (brains.providers.length && brains.providers.every((p) => !p.way) && (!state.showing || messages.resting()) && !game.designing) settings.welcome()
   })
-  return { ...shell, ears }
+  /** Saves everything that is still open. Resolves when it is on disk. */
+  const store = async () => {
+    keep()
+    await Promise.all([team.stored(), saver.flush()])
+  }
+  return { ...shell, ears, store }
 }

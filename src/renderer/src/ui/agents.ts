@@ -60,7 +60,8 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
   }
   const heard = (id: string) => {
     if (state.showing !== `agent ${id}`) return
-    if (!state.touched) return show(id)
+    keep()
+    if (!state.lost && !panel.querySelector('#agent')!.contains(document.activeElement)) return show(id)
     const r = residents.find((o) => o.id === id)
     const box = panel.querySelector('[data-memories] span')
     if (r && box) box.innerHTML = memories(r)
@@ -94,15 +95,31 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
       b.setAttribute('aria-pressed', String(b.dataset.hat === state.born!.kind))
     })
   }
+  /** Saves the open settings. A name or instructions that cannot be used stay as they were. */
+  const save = () => {
+    const { born } = state
+    const r = residents.find((o) => o.id === born?.id)
+    const field = panel.querySelector<HTMLInputElement>('#aname')
+    const area = panel.querySelector<HTMLTextAreaElement>('#aguide')
+    if (!born || !r || !field || !area) return
+    const [text, guide] = [field.value.trim(), area.value.trim()]
+    const why = !text ? 'Write a name.' : nameTaken(text, r.id) ? 'Another agent has this name.' : ''
+    const gap = guide ? '' : 'Write what this agent should do.'
+    flaw(field, why)
+    flaw(area, gap)
+    state.lost = why ? `The name stays ${r.name}. ${text ? why : 'It cannot be empty.'}` : gap && 'The instructions stay as they were. They cannot be empty.'
+    const seen = () => JSON.stringify([r.name, r.instructions, r.kind, r.color, r.mind])
+    const before = seen()
+    const { kind, color, mind, terminal } = born
+    Object.assign(r, { kind, color, mind, terminal, name: why ? r.name : text, instructions: guide || r.instructions })
+    retitle(r.name)
+    if (seen() !== before) applySoon()
+    stored()
+  }
   const settle = (name: string, instructions: string) => {
     const draft = Object.assign(state.born!, { name, instructions })
     attempt(() => saveAgent(draft), (look) => {
       if (!look) return tell('The map has no free place for a new house. Make room in Layout.')
-      if (draft.id) {
-        apply()
-        show(draft.id)
-        return tell('Saved.')
-      }
       close()
       apply()
       if (state.view === 'messages') desk.show(look.id)
@@ -123,5 +140,5 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     state.born!.kind = hat
     restyle()
   }
-  return { list, show, heard, create, remove, settle, restyle, wear, search }
+  return { list, show, heard, create, remove, save, settle, unfold, restyle, wear, search }
 }

@@ -13,7 +13,8 @@ import { Game } from './world/game'
 import './world/homes'
 
 // Main waits for this answer before it closes the window, so a change from a moment ago is not lost.
-api().on('app:closing', () => { void saver.flush().then(() => api().app.readyToClose()) })
+let store = () => saver.flush()
+api().on('app:closing', () => { void store().then(() => api().app.readyToClose()) })
 
 const start = async () => {
   const { saved, problems } = await loadTown()
@@ -36,8 +37,9 @@ const start = async () => {
   const game = new Game(document.querySelector<HTMLCanvasElement>('#world')!, document.querySelector<HTMLElement>('#labels')!)
   const shell = startUi(game)
   await startLive(shell.ears)
-  addEventListener('pagehide', () => void saver.flush())
-  document.addEventListener('visibilitychange', () => { if (document.hidden) void saver.flush() })
+  store = shell.store
+  addEventListener('pagehide', () => void store())
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void store() })
   document.querySelector('#opening')!.classList.add('done')
   if (problems.length) shell.warn(problems)
 }
