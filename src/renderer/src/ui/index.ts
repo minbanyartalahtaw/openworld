@@ -99,7 +99,7 @@ export const startUi = (game: Game) => {
     return { icon: face(owner), name: safe(owner.name) }
   })
   const team = makeChannels(shell, chat, planner)
-  shell.keeper.save = () => (state.showing.startsWith('agent ') ? agents.save() : team.save())
+  shell.keeper.save = () => (/^(agent|look) /.test(state.showing) ? agents.save() : team.save())
   const messages = makeMessages(shell, (on) => game.rest(on), (id, calm) => {
     const agent = residents.find((r) => r.id === id)
     if (agent) chat.chat(agent, calm)
@@ -166,6 +166,7 @@ export const startUi = (game: Game) => {
     const [page, id] = from.page.split(' ')
     const agent = residents.find((r) => r.id === id)
     if (page === 'agent') agents.show(id)
+    else if (page === 'look') agents.appearance(id)
     else if (page === 'channel') return channels.some((c) => c.id === id) ? team.edit(id) : close()
     else if (page === 'chat' && agent) chat.chat(agent)
     else if (page === 'chat') (id.includes('.') ? chat.peek : team.show)(id)
@@ -260,7 +261,7 @@ export const startUi = (game: Game) => {
     else if (brain) mind.pick(brain)
     else if ('root' in hit.dataset) attempt(() => api().app.openFolder(), () => {})
     else if (usage) mind.usage(usage)
-    else if ('looks' in hit.dataset) agents.unfold(hit)
+    else if (hit.dataset.looks) agents.appearance(hit.dataset.looks)
     else if (memories) shelf.memory(residents.find((r) => r.id === memories)!)
     else if (skills) shelf.skillPage(skills)
     else if (by) library.reset({ who: by })

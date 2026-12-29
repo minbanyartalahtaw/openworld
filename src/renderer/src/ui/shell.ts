@@ -122,7 +122,7 @@ export const makeShell = (game: Game) => {
   }
   /** Something on the open page changed. Settings of an agent or channel save themselves, after a short pause while you type. */
   const touch = (on = true, typing = false) => {
-    if (/^(agent|channel) /.test(state.showing)) {
+    if (/^(agent|channel|look) /.test(state.showing)) {
       state.unsaved = true
       clearTimeout(due)
       due = window.setTimeout(keep, typing ? 600 : 0)
