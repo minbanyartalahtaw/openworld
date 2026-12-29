@@ -257,6 +257,7 @@ export const startUi = (game: Game) => {
     else if (brain) mind.pick(brain)
     else if ('root' in hit.dataset) attempt(() => api().app.openFolder(), () => {})
     else if (usage) mind.usage(usage)
+    else if ('looks' in hit.dataset) agents.unfold(hit)
     else if (memories) shelf.memory(residents.find((r) => r.id === memories)!)
     else if (skills) shelf.skillPage(skills)
     else if (by) library.reset({ who: by })

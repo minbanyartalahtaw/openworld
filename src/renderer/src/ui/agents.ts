@@ -44,6 +44,8 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
   const show = (id: string) => {
     const r = residents.find((o) => o.id === id)
     if (!r) return
+    const mine = channelsOf(id)
+    const wide = state.showing === `agent ${id}` && panel.querySelector('#looks')?.hasAttribute('hidden') === false
     open(`agent ${id}`, safe(r.name), `<span id="face">${face(r)}</span>`, `<p class="top">House ${r.slot + 1}. ${status(id)}</p>${fields(r)}
       <ul class="facts"><li><button data-looks aria-expanded="${wide}" aria-controls="looks"><b>Look and color</b><span><s style="--c:${r.color}"></s><i></i></span></button><div id="looks" ${wide ? '' : 'hidden'}>${looks(r)}</div></li>
       <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-skills="${id}"><b>Skills</b><span><i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
@@ -76,7 +78,14 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     checkTerminal()
     panel.querySelector<HTMLElement>('#aname')!.focus()
   }
+  const unfold = (opener: HTMLElement) => {
+    const box = panel.querySelector<HTMLElement>('#looks')!
+    box.hidden = !box.hidden
+    opener.setAttribute('aria-expanded', String(!box.hidden))
+    if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }
   const restyle = () => {
+    panel.querySelector<HTMLElement>('[data-looks] s')?.style.setProperty('--c', state.born!.color)
     panel.querySelector('#face')!.innerHTML = face(state.born!)
     panel.querySelectorAll<HTMLElement>('[data-hat]').forEach((b) => {
       const look = { ...state.born! }
