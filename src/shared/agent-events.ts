@@ -10,9 +10,9 @@ export type AgentStatus = 'idle' | 'queued' | 'thinking' | 'tool' | 'needs_user'
 export type FileDoing = 'read' | 'write' | 'edit' | 'search' | 'list'
 /**
  * Everything an agent does: things with files, writing to another agent, looking through its memories, saving,
- * changing or forgetting one, adding a rule to its instructions, using a skill, and writing one.
+ * changing or forgetting one, adding a rule to its instructions, using a skill, and writing or removing one.
  */
-export type Doing = FileDoing | 'message' | 'recall' | 'remember' | 'change' | 'forget' | 'rule' | 'skill' | 'learn'
+export type Doing = FileDoing | 'message' | 'recall' | 'remember' | 'change' | 'forget' | 'rule' | 'skill' | 'learn' | 'unlearn' | 'run'
 
 export type Trouble = 'signin' | 'limit' | 'busy' | 'offline' | 'model' | 'billing' | 'steps' | 'refused' | 'budget' | 'other'
 
@@ -29,7 +29,13 @@ export type AgentEvent =
   /** `text` is what an agent wants to write, and `why` a sentence about why you are asked. */
   | { type: 'permission_request'; request: string; name: Doing; label: string; text?: string; why?: string }
   | { type: 'permission_done'; request: string }
+  | { type: 'command_started'; id: string; command: string }
+  | { type: 'command_done'; id: string; code: number | null }
+  | { type: 'running'; commands: Running[] }
   | { type: 'error'; trouble: Trouble; text: string }
+
+export interface Running { id: string; command: string }
+export interface TerminalReady { own: boolean; full: boolean; why: string }
 
 /** Everything about an agent's turn that is not saved yet. */
 export interface Live {
@@ -39,23 +45,27 @@ export interface Live {
   tool: { name: Doing; label: string } | null
   asks: { request: string; name: Doing; label: string; text?: string; why?: string }[]
   error: { trouble: Trouble; text: string } | null
+  running: Running[]
 }
-const quiet: Live = { task: null, status: 'idle', text: '', tool: null, asks: [], error: null }
+const quiet: Live = { task: null, status: 'idle', text: '', tool: null, asks: [], error: null, running: [] }
 
 /** The turn after one more event. Null when there is nothing left to show. Main and the page both use it. */
 export function follow(live: Live | null | undefined, event: AgentEvent): Live | null {
   const now = live ?? quiet
   switch (event.type) {
-    case 'start': return { ...quiet, task: event.task }
+    case 'start': return { ...quiet, running: now.running, task: event.task }
     case 'status':
-      if (event.status === 'idle' || event.status === 'done') return null
+      if (event.status === 'idle' || event.status === 'done') return now.running.length ? { ...quiet, running: now.running } : null
       return { ...now, status: event.status, tool: event.status === 'thinking' ? null : now.tool, error: event.status === 'error' ? now.error : null }
     case 'text_delta': return { ...now, text: now.text + event.text }
     case 'message_done': return { ...now, text: '', tool: null }
     case 'tool_use': return { ...now, tool: { name: event.name, label: event.label } }
     case 'permission_request': return { ...now, asks: [...now.asks, { request: event.request, name: event.name, label: event.label, ...(event.text !== undefined && { text: event.text }), ...(event.why && { why: event.why }) }] }
     case 'permission_done': return { ...now, asks: now.asks.filter((ask) => ask.request !== event.request) }
-    case 'error': return { ...quiet, task: now.task, status: 'error', error: { trouble: event.trouble, text: event.text } }
+    case 'command_started': return { ...now, tool: { name: 'run', label: event.command } }
+    case 'command_done': return { ...now, tool: now.tool?.name === 'run' ? null : now.tool }
+    case 'running': return event.commands.length || now.status !== 'idle' ? { ...now, running: event.commands } : null
+    case 'error': return { ...quiet, running: now.running, task: now.task, status: 'error', error: { trouble: event.trouble, text: event.text } }
   }
 }
 
@@ -102,7 +112,7 @@ export interface Sum { answers: number; tokens: number; usd: number }
 export interface UsageReport { today: Sum; month: Sum; agents: Record<string, Sum> }
 
 /** One line of an agent's activity list. `other` is another agent, when there is one. */
-export interface Activity { id: number; at: number; kind: 'asked' | 'was_asked' | 'answered' | 'got_reply' | 'stopped' | 'remembered' | 'forgot' | 'used_skill' | 'saved_skill'; other: { id: string; name: string } | null; channel: string | null; why: string }
+export interface Activity { id: number; at: number; kind: 'asked' | 'was_asked' | 'answered' | 'got_reply' | 'stopped' | 'remembered' | 'forgot' | 'used_skill' | 'saved_skill' | 'removed_skill' | 'ran'; other: { id: string; name: string } | null; channel: string | null; why: string }
 
 /** The town's own choices. An agent can have others. `budget` is the most one message of yours may cost, in dollars. */
 export interface Settings { model: Model; thinking: string; atOnce: number; budget: number; opens: 'last' | Time; text: TextSize; picture: Picture; view: View; list: ListSize; shade: Shade; groups: Group[] }

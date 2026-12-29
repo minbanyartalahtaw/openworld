@@ -1,3 +1,4 @@
+import type { Box } from './terminal'
 import type { FileDoing, Fill, ModelChoice, Trouble, WayInfo } from '../../shared/agent-events'
 
 /**
@@ -6,10 +7,14 @@ import type { FileDoing, Fill, ModelChoice, Trouble, WayInfo } from '../../share
  */
 
 /** Something an agent wants to do with a file or folder. */
-export interface Act { kind: FileDoing; path: string; pattern?: string }
+export interface FileAct { kind: FileDoing; path: string; pattern?: string }
+export interface RunAct { kind: 'run'; id: string; command: string; cwd: string; background: boolean }
+export type Act = FileAct | RunAct
+export interface Output { text: string; code: number | null; background: string | null }
+export interface Background { id: string; command: string; stop: () => Promise<void> }
 
 /** The answer to an `Act`. `file` is the real, checked path: a provider must use it instead of what the model wrote. */
-export type Verdict = { go: 'yes' | 'ask'; file: string } | { go: 'no'; why: string }
+export type Verdict = { go: 'yes' | 'ask'; file: string; why?: string } | { go: 'no'; why: string }
 
 /**
  * Something the app itself lets agents do. A provider only passes it on in its own form, and gives the
@@ -46,6 +51,9 @@ export interface Turn {
   steps: number
   key: string | null
   signal: AbortSignal
+  terminal?: Box | null
+  fork?: boolean
+  background?: (running: Background[]) => void
 
   /** A provider must ask this before every single thing an agent does, and obey it. */
   check: (act: Act) => Verdict
@@ -53,7 +61,7 @@ export interface Turn {
   ask: (act: Act) => Promise<boolean>
   started: (act: Act) => void
   /** `ok` is false when it did not work, so nothing was changed. */
-  done: (act: Act, ok: boolean) => void
+  done: (act: Act, ok: boolean, output?: Output) => void
 }
 
 export type Step =

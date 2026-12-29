@@ -21,17 +21,19 @@ after every update of the package. Only `src/main/agents/claude/` may import it;
 | `settingSources: []`, `strictMcpConfig`, `skills: []`, `settings` | Nothing from the user's own Claude Code setup reaches an agent |
 | `plugins: [{ type: 'local', path }]` | Our own small plugin that keeps the account's email address out (see below) |
 | `settingsDelivery: 'initialize'` | Settings do not show on the command line |
-| `tools` | Only Read, Write, Edit, Glob and Grep exist |
+| `tools` | Only Read, Write, Edit, Glob and Grep exist, and Bash when the terminal is on |
 | `hooks.PreToolUse` with `onFailure: 'block'` | Our check runs before every tool call. Needed because reads inside `cwd` never reach `canUseTool` |
 | `canUseTool` | "Allow once / Deny". Checks the path again after the answer |
 | `systemPrompt: { type: 'custom', snapshot: false }` | Changed instructions count from the next message on |
 | `includePartialMessages` | Text appears while it is written |
 | `verbatimPrompts` | What the user types is never read as a command |
-| `model`, `effort`, `maxTurns: 40` | The user's choice; the limit on steps |
+| `model`, `effort`, `maxTurns` | The user's choice; the limit on steps |
 | `mcpServers: { town: createSdkMcpServer({ alwaysLoad: true }) }` | Our own tools (`turn.tools`), made with `tool()` and a `zod` shape. The model sees `mcp__town__message_agent` |
 | `maxBudgetUsd` | What is left of the chain's money. Counts this call only; the result is then `error_max_budget_usd` |
 | `persistSession: false` | Work for a channel or another agent leaves no conversation behind |
 | `settings.autoCompactEnabled`, `autoCompactWindow` | Long conversations are summed up at about 100,000 tokens. The engine keeps 33,000 free, so the window is 133,000 |
+| `sandbox` | Only in Own folders. `failIfUnavailable` and no unsandboxed commands; reads are a list of what is allowed |
+| `spawnClaudeCodeProcess` | Hands the key over through a pipe, so commands do not find it in their environment |
 | `abortController` | Stop |
 | `env` | No `CLAUDE*` variables except sign-in, no statistics or update checks, 4 retries |
 
@@ -63,6 +65,15 @@ after every update of the package. Only `src/main/agents/claude/` may import it;
 - Offline shows as `api_retry` messages with `error_status: null`. We stop at the third one instead of waiting longer.
 - Checked with the real engine: `/etc/passwd`, `../`, a link to a file outside, and searching in a
   linked folder are all refused. `**` patterns do not follow linked folders.
+
+## The terminal
+
+- A background command lives as long as the engine. After an answer the engine stays open while `background_tasks_changed`
+  lists a command, and a new message meanwhile goes on in a copy of the conversation (`forkSession`).
+- Closing the engine does not end what a command moved away with `setsid`. `processes.ts` finds it by its mark.
+- In the sandbox the engine puts empty read-only files such as `.bashrc` into the current folder. `tidy()` removes them.
+  `git add .` fails on them, so agents keep each project in a folder of its own.
+- A program outside `/usr` and similar, such as node from nvm, must be in the list of readable folders (`toolsIn()`).
 
 ## Adding another service (Codex, Hermes, Pi, …)
 

@@ -4,6 +4,7 @@ import { ClaudeProvider } from './agents/claude'
 import type { AgentProvider } from './agents/provider'
 import { Providers } from './agents/providers'
 import { Runner } from './agents/runner'
+import { Terminals } from './agents/terminal'
 import { registerIpc } from './ipc'
 import { keyLock } from './key-lock'
 import { dataRoot } from './paths'
@@ -40,7 +41,7 @@ async function start(): Promise<void> {
   applySecurity()
   const store = openStore(dataRoot(), Date.now(), keyLock)
   const providers = new Providers(await services(), store.keys, store.links)
-  const runner = new Runner(store, providers, announce, app.getName())
+  const runner = new Runner(store, providers, announce, app.getName(), new Terminals(app.getPath('userData')))
   app.on('will-quit', () => {
     runner.close()
     store.close()

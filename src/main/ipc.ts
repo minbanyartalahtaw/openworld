@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { realpathSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { IpcChannel, IpcRequest, IpcResponse, Platform } from '../shared/ipc'
 import { isSamePage } from './app-url'
@@ -6,12 +7,13 @@ import { dataRoot } from './paths'
 import type { Providers } from './agents/providers'
 import type { Runner } from './agents/runner'
 import { secret } from './agents/private'
+import { isSecret, openings } from './agents/secrets'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
 import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
-import { limits } from '../shared/town'
+import { limits, type Terminal } from '../shared/town'
 
 function fromOurPage({ senderFrame }: IpcMainInvokeEvent): boolean {
   return senderFrame !== null && senderFrame.parent === null && isSamePage(senderFrame.url, appUrl)
@@ -74,8 +76,18 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   handle('town:import', (payload) => payload, (old) => store.importOld(old))
 
   handle('agents:list', noPayload, () => store.agents.list())
-  handle('agents:create', newAgent, (agent) => store.agents.create(agent))
-  handle('agents:update', shape({ id: anAgentId, changes: agentChanges }), ({ id, changes }) => store.agents.update(id, changes))
+  const hidden = (path: string): boolean => openings(runner.terminals.guard([]), path).length === 0
+  const visible = (terminal?: Terminal): void => {
+    if (terminal?.see.some(({ path }) => isSecret(runner.terminals.guard([]), path))) throw new Error('This folder is private')
+  }
+  handle('agents:create', newAgent, (agent) => {
+    visible(agent.terminal)
+    return store.agents.create(agent)
+  })
+  handle('agents:update', shape({ id: anAgentId, changes: agentChanges }), ({ id, changes }) => {
+    visible(changes.terminal)
+    store.agents.update(id, changes)
+  })
   handle('agents:delete', shape({ ids: agentIds }), async ({ ids }) => {
     await runner.halt(ids)
     runner.drop(ids)
@@ -83,6 +95,15 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
   })
   handle('agents:restore', shape({ agents: listOf(shape({ id: anAgentId, slot }), limits.agents) }), ({ agents }) => store.restoreAgents(agents))
   handle('agents:openFolder', oneAgent, ({ id }) => openPath(store.agents.folder(id)))
+  handle('agents:terminal', noPayload, () => runner.terminals.ready(true))
+  handle('agents:pickFolder', noPayload, async () => {
+    const window = BrowserWindow.getAllWindows()[0]
+    const { filePaths: [picked] } = await dialog.showOpenDialog(window, { title: 'Choose a folder the agent can see', buttonLabel: 'Choose', properties: ['openDirectory'] })
+    if (!picked) return null
+    const path = realpathSync(picked)
+    return hidden(path) ? { problem: 'This folder is private: it holds saved keys, or belongs to an app or an agent.' } : { path }
+  })
+  handle('agents:stopCommand', shape({ id: anAgentId, command: filled(200) }), async ({ id, command }) => { await runner.stopCommand(id, command) })
 
   handle('me:load', noPayload, () => store.me.load())
   handle('me:save', ownTasks, ({ tasks }) => store.me.save(tasks))

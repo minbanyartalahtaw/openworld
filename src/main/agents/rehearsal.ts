@@ -1,6 +1,6 @@
 import { setTimeout as pause } from 'node:timers/promises'
 import { FakeProvider } from './fake'
-import type { AgentProvider, Step } from './provider'
+import type { AgentProvider, Background, RunAct, Step } from './provider'
 
 const seconds = (least: number, most: number): number => (least + Math.random() * (most - least)) * 1000
 
@@ -21,6 +21,23 @@ export function rehearsal(): AgentProvider {
     const answers = [...turn.prompt.matchAll(/<reply from="([^"]+)"/g)].map((found) => found[1])
     // Only what it is told now counts, not what was said before in a channel.
     const now = /<request[^]*<\/request>/.exec(turn.prompt)?.[0] ?? turn.prompt.split('\n\n').at(-1)!
+    const line = answers.length ? null : /\brun `([^`]+)`/i.exec(now)?.[1]
+    if (line) {
+      const act: RunAct = { kind: 'run', id: `c${++n}`, command: line, cwd: turn.folder, background: /\b(?:dev|serve)\b/.test(line) }
+      const verdict = turn.check(act)
+      const may = verdict.go === 'yes' || (verdict.go === 'ask' && await turn.ask(act))
+      if (may) {
+        turn.started(act)
+        await pause(seconds(3, 5), undefined, { signal: turn.signal })
+        const job: Background = { id: act.id, command: line, stop: () => Promise.resolve(turn.background?.([])) }
+        turn.done(act, true, { text: Array.from({ length: 12 }, (_, i) => `Practice output, line ${i + 1}`).join('\n'), code: act.background ? null : 0, background: act.background ? act.id : null })
+        if (act.background) turn.background?.([job])
+      }
+      const said = may ? 'It ran without a problem.' : verdict.go === 'no' ? verdict.why : 'You said no, so I did not run it.'
+      yield { type: 'text', text: said }
+      yield { type: 'cost', usd: 0.002, total: turn.spent + 0.002, read: 900, cached: 4000, written: 60 }
+      return
+    }
     const names = answers.length ? [] : /\bask ([^.!?\n<]+)/i.exec(now)?.[1].split(/,| and /).map((name) => name.trim()).filter(Boolean) ?? []
     const sent: string[] = []
     if (tool) for (const to of names) if ((await tool.call({ to, text: `Please help me with this, ${to}.` })).ok) sent.push(to)

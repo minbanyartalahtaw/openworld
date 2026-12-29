@@ -1,4 +1,4 @@
-import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
+import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, TerminalReady, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
@@ -38,6 +38,9 @@ export interface IpcContract {
   'agents:delete': { req: { ids: string[] }; res: Channel[] }
   'agents:restore': { req: { agents: { id: string; slot: number }[] }; res: { agents: Agent[]; channels: Channel[] } }
   'agents:openFolder': { req: { id: string }; res: void }
+  'agents:terminal': { req: void; res: TerminalReady }
+  'agents:pickFolder': { req: void; res: { path: string } | { problem: string } | null }
+  'agents:stopCommand': { req: { id: string; command: string }; res: void }
 
   'me:load': { req: void; res: Mine }
   'me:save': { req: Omit<Mine, 'notes'>; res: void }
@@ -158,6 +161,9 @@ export interface OpenWorldApi {
     delete: Call<'agents:delete'>
     restore: Call<'agents:restore'>
     openFolder: Call<'agents:openFolder'>
+    terminal: Call<'agents:terminal'>
+    pickFolder: Call<'agents:pickFolder'>
+    stopCommand: Call<'agents:stopCommand'>
   }
   me: { load: Call<'me:load'>; save: Call<'me:save'> }
   notes: { add: Call<'notes:add'>; update: Call<'notes:update'>; remove: Call<'notes:remove'>; restore: Call<'notes:restore'> }

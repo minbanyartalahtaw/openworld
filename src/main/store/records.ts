@@ -8,12 +8,12 @@ export interface Used {
 }
 /** Something agents did together. Never what was said. `reply` tells an answer from a question. */
 export interface Happened {
-  agent: string; kind: 'message_sent' | 'message_received' | 'chain_stopped' | 'memory_saved' | 'memory_forgotten' | 'skill_used' | 'skill_saved'
+  agent: string; kind: 'message_sent' | 'message_received' | 'chain_stopped' | 'memory_saved' | 'memory_forgotten' | 'skill_used' | 'skill_saved' | 'skill_removed'
   other?: string | null; chain?: string | null; channel?: string | null; reply?: boolean; why?: string
 }
 
 /** What an event is called in an agent's activity list. A message is named by which way it went. */
-const shown: Partial<Record<string, Activity['kind']>> = { chain_stopped: 'stopped', memory_saved: 'remembered', memory_forgotten: 'forgot', skill_used: 'used_skill', skill_saved: 'saved_skill' }
+const shown: Partial<Record<string, Activity['kind']>> = { chain_stopped: 'stopped', memory_saved: 'remembered', memory_forgotten: 'forgot', skill_used: 'used_skill', skill_saved: 'saved_skill', skill_removed: 'removed_skill', command_ran: 'ran' }
 
 const sums = 'count(*) AS answers, coalesce(sum(tokens_in + tokens_out), 0) AS tokens, coalesce(sum(cost_usd), 0) AS usd'
 const toSum = (row: Record<string, unknown> | undefined): Sum => ({ answers: row!['answers'] as number, tokens: row!['tokens'] as number, usd: row!['usd'] as number })

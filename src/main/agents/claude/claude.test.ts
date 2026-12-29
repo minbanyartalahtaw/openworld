@@ -60,7 +60,8 @@ test('tool calls become acts, and unknown tools do not', () => {
   expect(actOf('Read', { file_path: '/x' })).toEqual({ kind: 'read', path: '/x' })
   expect(actOf('Glob', { pattern: '**/*' })).toEqual({ kind: 'list', path: '.', pattern: '**/*' })
   expect(actOf('Grep', { pattern: '../', path: 'a', glob: '*.md' })).toEqual({ kind: 'search', path: 'a', pattern: '*.md' })
-  for (const [tool, input] of [['Bash', { command: 'ls' }], ['WebFetch', { url: 'x' }], ['Read', {}], ['Write', { file_path: 7 }], ['constructor', {}], ['mcp__x__y', {}]] as const) expect(actOf(tool, input), tool).toBeNull()
+  expect(actOf('Bash', { command: 'ls', run_in_background: true }, 'c1', '/x')).toEqual({ kind: 'run', id: 'c1', command: 'ls', cwd: '/x', background: true })
+  for (const [tool, input] of [['Bash', {}], ['Bash', { command: 7 }], ['BashOutput', { bash_id: 'x' }], ['WebFetch', { url: 'x' }], ['Read', {}], ['Write', { file_path: 7 }], ['constructor', {}], ['mcp__x__y', {}]] as const) expect(actOf(tool, input), tool).toBeNull()
 })
 
 const guarded = (verdict: Verdict, yes = false) => {
@@ -81,7 +82,9 @@ test('every call is checked first, and runs on the checked path', async () => {
   expect(matcher.matcher).toBeUndefined()
   expect(await before('Read', { file_path: 'link', limit: 5 })).toMatchObject({ permissionDecision: 'allow', updatedInput: { file_path: '/real/notes.txt', limit: 5 } })
   expect(host.started).toHaveBeenCalledOnce()
-  expect(await before('Bash', { command: 'ls' })).toMatchObject({ permissionDecision: 'deny' })
+  expect(await before('Bash', { command: 'ls', timeout: 9_999_999, dangerouslyDisableSandbox: true })).toMatchObject({ permissionDecision: 'allow', updatedInput: { command: 'ls', timeout: 600_000 } })
+  expect((await before('Bash', { command: 'ls', dangerouslyDisableSandbox: true })).updatedInput).not.toHaveProperty('dangerouslyDisableSandbox', true)
+  expect(await before('WebFetch', { url: 'x' })).toMatchObject({ permissionDecision: 'deny' })
   // Only our own tools, by their full name.
   expect(await before('mcp__town__message_agent', { to: 'Bo' })).toMatchObject({ permissionDecision: 'allow' })
   for (const other of ['message_agent', 'mcp__other__message_agent', 'mcp__town__x']) expect(await before(other, {})).toMatchObject({ permissionDecision: 'deny' })

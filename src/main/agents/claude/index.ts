@@ -1,12 +1,15 @@
+import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
-import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
+import { delimiter, join } from 'node:path'
+import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import type { Choice, WayInfo } from '../../../shared/agent-events'
-import type { Act, AgentProvider, ProviderState, Step, Tool, Turn } from '../provider'
+import { markName } from '../processes'
+import type { Act, AgentProvider, Background, Output, ProviderState, RunAct, Step, Tool, Turn } from '../provider'
 import { ProviderTrouble } from '../provider'
+import type { Box } from '../terminal'
 import { troubleOf } from './trouble'
 
 /** Loaded on first use, so the app starts without it. */
@@ -44,38 +47,91 @@ export async function* withPrivacy(messages: AsyncIterable<SDKMessage>): AsyncGe
 /** The only settings of the user's own Claude that count here: where it is signed in, and through which service. */
 const signIn = /^CLAUDE_(CONFIG_DIR|CODE_(USE_\w+|OAUTH_TOKEN|SKIP_\w+_AUTH|GIT_BASH_PATH|CLIENT_\w+))$/
 
-function environment(key: string | null): Record<string, string | undefined> {
+const secretName = /TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL|_AUTH$|COOKIE/i
+const needed = /^(?:ANTHROPIC_|CLAUDE_)/
+const cloud = /^(?:AWS_|GOOGLE_|GCLOUD_|AZURE_|ANTHROPIC_|CLAUDE_)/
+
+interface Door { env: Record<string, string | undefined>; hidden: string | null; secrets: string[] }
+
+function environment(key: string | null, box: Box | null = null): Door {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || signIn.test(name)))
   if (key) {
     for (const other of ['ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN']) delete env[other]
     env['ANTHROPIC_API_KEY'] = key
   }
+  const mounted = env['APPDIR']
+  if (box) {
+    const keep = Object.keys(env).some((name) => name.startsWith('CLAUDE_CODE_USE_')) ? cloud : needed
+    for (const name of Object.keys(env)) if (secretName.test(name) && !keep.test(name)) delete env[name]
+    for (const name of ['APPDIR', 'APPIMAGE', 'ARGV0', 'OWD', 'ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'BASH_ENV', 'ENV']) delete env[name]
+    if (mounted) for (const name of ['LD_LIBRARY_PATH', 'XDG_DATA_DIRS', 'GSETTINGS_SCHEMA_DIR']) env[name] = env[name]?.split(':').filter((part) => part && !part.startsWith(mounted)).join(':') || undefined
+    env['PATH'] = box.path.split(delimiter).filter((part) => !mounted || !part.startsWith(mounted)).join(delimiter)
+    env[markName] = box.mark
+    env['CLAUDE_CODE_TMPDIR'] = box.temp
+    if (box.mode === 'own') {
+      for (const name of ['SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'GPG_AGENT_INFO', 'XAUTHORITY']) delete env[name]
+      Object.assign(env, { TMPDIR: box.temp, XDG_CACHE_HOME: join(box.temp, 'cache'), npm_config_cache: join(box.temp, 'npm') })
+    }
+  }
+  const [name, pipe] = env['ANTHROPIC_API_KEY'] ? ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR'] : ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR']
+  let hidden: string | null = null
+  if (process.platform !== 'win32' && env[name]) {
+    hidden = env[name]
+    delete env[name]
+    env[pipe] = '3'
+  }
   return {
-    ...env,
-    CLAUDE_AGENT_SDK_CLIENT_APP: 'openworld',
-    // The app itself only ever talks to the model: no update checks, statistics or error reports.
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-    CLAUDE_CODE_MAX_RETRIES: '4'
+    hidden, secrets: Object.keys(env).filter((one) => secretName.test(one) && !one.endsWith('FILE_DESCRIPTOR')),
+    env: {
+      ...env,
+      CLAUDE_AGENT_SDK_CLIENT_APP: 'openworld',
+      // The app itself only ever talks to the model: no update checks, statistics or error reports.
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+      CLAUDE_CODE_MAX_RETRIES: '4'
+    }
   }
 }
+
+const throughPipe = (hidden: string): NonNullable<Options['spawnClaudeCodeProcess']> => ({ command, args, cwd, env, signal }) => {
+  const child = spawn(command, args, { cwd, env, signal, stdio: ['pipe', 'pipe', 'pipe', 'pipe'], windowsHide: true })
+  const pipe = child.stdio[3]
+  if (pipe && 'end' in pipe) {
+    pipe.on('error', () => {})
+    pipe.end(hidden)
+  }
+  child.stderr.resume()
+  return child
+}
+
+const sandbox = (box: Box, secrets: string[]): NonNullable<Options['sandbox']> => ({
+  enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+  network: { allowedDomains: ['*'], allowAllUnixSockets: true },
+  credentials: { files: [], envVars: secrets.map((name) => ({ name, mode: 'deny' })) },
+  filesystem: { allowWrite: box.write, denyRead: ['/'], allowRead: box.read }
+})
 
 /** A conversation is summed up at about this many tokens. The engine starts `reserve` tokens before its window is full. */
 const roomFor = 100_000
 const reserve = 33_000
 
 /** Every option that keeps the user's own Claude Code set-up out: settings, hooks, skills, tools and CLAUDE.md. */
-const apart = (key: string | null, cwd: string): Options => ({
-  cwd,
-  env: environment(key),
-  pathToClaudeCodeExecutable: program(),
-  settingSources: [],
-  strictMcpConfig: true,
-  skills: [],
-  plugins: [{ type: 'local', path: privacyPlugin() }],
-  settings: { disableBundledSkills: true, autoMemoryEnabled: false, disableClaudeAiConnectors: true, disableWorkflows: true, autoCompactEnabled: true, autoCompactWindow: roomFor + reserve },
-  settingsDelivery: 'initialize',
-  permissionMode: 'default'
-})
+const apart = (key: string | null, cwd: string, box: Box | null = null): Options => {
+  const { env, hidden, secrets } = environment(key, box)
+  return {
+    cwd,
+    env,
+    ...(hidden && { spawnClaudeCodeProcess: throughPipe(hidden) }),
+    ...(box?.mode === 'own' && { sandbox: sandbox(box, secrets) }),
+    pathToClaudeCodeExecutable: program(),
+    settingSources: [],
+    strictMcpConfig: true,
+    skills: [],
+    plugins: [{ type: 'local', path: privacyPlugin() }],
+    settings: { disableBundledSkills: true, autoMemoryEnabled: false, disableClaudeAiConnectors: true, disableWorkflows: true, autoCompactEnabled: true, autoCompactWindow: roomFor + reserve, attribution: { commit: '', pr: '' } },
+    settingsDelivery: 'initialize',
+    permissionMode: 'default'
+  }
+}
 
 /** The full name comes first in the description when the name alone is short, such as “Haiku”. */
 export function title({ displayName, description }: Pick<ModelInfo, 'displayName' | 'description'>): { name: string; about: string } {
@@ -87,11 +143,17 @@ const levels: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'Hi
 const level = (id: string): Choice => ({ id, name: levels[id] ?? id })
 
 const tools = { Read: 'read', Write: 'write', Edit: 'edit', Glob: 'list', Grep: 'search' } as const
+const command = 'Bash'
+const longest = 600_000
 const isTool = (name: string): name is keyof typeof tools => name in tools
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
 /** What a tool call wants, in our words. Null for a tool that agents do not have. */
-export function actOf(tool: string, input: Record<string, unknown>): Act | null {
+export function actOf(tool: string, input: Record<string, unknown>, id = '', cwd = ''): Act | null {
+  if (tool === command) {
+    const line = text(input['command'])
+    return line?.trim() ? { kind: 'run', id, command: line, cwd, background: input['run_in_background'] === true } : null
+  }
   if (!isTool(tool)) return null
   const kind = tools[tool]
   if (kind !== 'list' && kind !== 'search') {
@@ -103,8 +165,13 @@ export function actOf(tool: string, input: Record<string, unknown>): Act | null 
 }
 
 /** The same call with the path that was really checked, so nothing can mean two things. */
-const pinned = (act: Act, input: Record<string, unknown>, file: string): Record<string, unknown> =>
-  ({ ...input, [act.kind === 'list' || act.kind === 'search' ? 'path' : 'file_path']: file })
+const pinned = (act: Act, input: Record<string, unknown>, file: string): Record<string, unknown> => act.kind === 'run'
+  ? {
+      command: act.command, run_in_background: act.background,
+      ...(typeof input['timeout'] === 'number' && { timeout: Math.min(longest, Math.max(1, input['timeout'])) }),
+      ...(typeof input['description'] === 'string' && { description: input['description'] })
+    }
+  : ({ ...input, [act.kind === 'list' || act.kind === 'search' ? 'path' : 'file_path']: file })
 
 /** Our own tools reach Claude through a server inside the app. Claude sees them under this name. */
 const server = 'town'
@@ -123,20 +190,33 @@ async function serve(ours: Tool[]): Promise<NonNullable<Options['mcpServers']>> 
   }
 }
 
+const noCommand = 'The user said no to this command. Do not try it again or do the same in another way; say that it was not done and ask what they want instead.'
 const noTool = 'You do not have this tool.'
 const fields = (input: unknown): Record<string, unknown> => (typeof input === 'object' && input !== null ? input as Record<string, unknown> : {})
+
+function outputOf(event: { tool_response?: unknown; error?: unknown }): Output {
+  if (typeof event.error === 'string') {
+    const code = /^Exit code (\d+)\n?/.exec(event.error)
+    return { text: code ? event.error.slice(code[0].length) : event.error, code: code ? Number(code[1]) : null, background: null }
+  }
+  const said = fields(event.tool_response)
+  const background = text(said['backgroundTaskId']) ?? null
+  return { text: [text(said['stdout']), text(said['stderr'])].filter(Boolean).join('\n'), code: background || said['interrupted'] === true ? null : 0, background }
+}
 
 /** Puts our own check in front of every tool call. It fails closed: an error in here blocks the call. */
 export function guards({ check, ask, started, done, tools: ours }: Pick<Turn, 'check' | 'ask' | 'started' | 'done' | 'tools'>): Pick<Options, 'hooks' | 'canUseTool'> {
   const decide = (permissionDecision: 'allow' | 'deny' | 'ask', permissionDecisionReason: string, updatedInput?: Record<string, unknown>): HookJSONOutput =>
     ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason, ...(updatedInput && { updatedInput }) } })
+  const seen = new Map<string, string>()
   const before: HookCallback = (event) => {
     if (event.hook_event_name !== 'PreToolUse') return Promise.resolve({})
     const input = fields(event.tool_input)
     // Our own tools check everything themselves.
     if (ours.some((tool) => ourName(tool) === event.tool_name)) return Promise.resolve(decide('allow', 'A tool of the app'))
-    const act = actOf(event.tool_name, input)
+    const act = actOf(event.tool_name, input, event.tool_use_id, event.cwd)
     if (!act) return Promise.resolve(decide('deny', noTool))
+    if (act.kind === 'run') seen.set(act.id, act.cwd)
     const verdict = check(act)
     if (verdict.go === 'no') return Promise.resolve(decide('deny', verdict.why))
     if (verdict.go === 'yes') started(act)
@@ -144,19 +224,20 @@ export function guards({ check, ask, started, done, tools: ours }: Pick<Turn, 'c
   }
   const after: HookCallback = (event) => {
     if (event.hook_event_name === 'PostToolUse' || event.hook_event_name === 'PostToolUseFailure') {
-      const act = actOf(event.tool_name, fields(event.tool_input))
-      if (act) done(act, event.hook_event_name === 'PostToolUse')
+      const act = actOf(event.tool_name, fields(event.tool_input), event.tool_use_id, event.cwd)
+      if (act) done(act, event.hook_event_name === 'PostToolUse', ...(act.kind === 'run' ? [outputOf(event)] : []))
     }
     return Promise.resolve({})
   }
   return {
     hooks: { PreToolUse: [{ hooks: [before], onFailure: 'block' }], PostToolUse: [{ hooks: [after] }], PostToolUseFailure: [{ hooks: [after] }] },
-    canUseTool: async (tool, input) => {
-      const act = actOf(tool, input)
+    canUseTool: async (tool, input, about) => {
+      const id = about?.toolUseID ?? ''
+      const act = actOf(tool, input, id, seen.get(id) ?? '/')
       if (!act) return { behavior: 'deny', message: noTool }
       const first = check(act)
       if (first.go === 'no') return { behavior: 'deny', message: first.why }
-      if (first.go === 'ask' && !await ask(act)) return { behavior: 'deny', message: 'The user said no to this change. Do not try it again; ask what they want instead.' }
+      if (first.go === 'ask' && !await ask(act)) return { behavior: 'deny', message: act.kind === 'run' ? noCommand : 'The user said no to this change. Do not try it again; ask what they want instead.' }
       // The folder may have changed while the question was open.
       const now = check(act)
       if (now.go === 'no') return { behavior: 'deny', message: now.why }
@@ -173,6 +254,8 @@ function costOf({ usage, total_cost_usd: total }: SDKResultMessage, spent: numbe
     cached: usage.cache_read_input_tokens ?? 0, written: usage.output_tokens
   }
 }
+
+const isEmpty = (message: SDKResultMessage): boolean => message.num_turns === 0 && message.subtype === 'success' && !message.is_error
 
 /** Turns Claude's messages into ours, and its failures into `ProviderTrouble`. */
 export async function* steps(messages: AsyncIterable<SDKMessage>, spent = 0): AsyncGenerator<Step> {
@@ -202,7 +285,8 @@ export async function* steps(messages: AsyncIterable<SDKMessage>, spent = 0): As
         yield { type: 'text', text: event.delta.text }
       } else if (message.type === 'assistant' && message.error) {
         wrong = troubleOf(message.error, message.message.content.map((part) => (part.type === 'text' ? part.text : '')).join(' '), limit)
-      } else if (message.type === 'result') {
+      } else if (message.type === 'result' && isEmpty(message)) continue
+      else if (message.type === 'result') {
         yield costOf(message, spent)
         if (held) yield { type: 'fill', fill: { used: held, size: roomFor } }
         if (message.subtype === 'error_max_budget_usd') throw new ProviderTrouble('budget', 'This reached the most that one message may cost.')
@@ -269,33 +353,103 @@ export class ClaudeProvider implements AgentProvider {
 
   async *run(turn: Turn): AsyncGenerator<Step> {
     const { query } = await sdk()
+    const box = turn.terminal ?? null
     const stop = new AbortController()
     const abort = (): void => stop.abort()
     if (turn.signal.aborted) return
     turn.signal.addEventListener('abort', abort, { once: true })
-    try {
-      yield* steps(withPrivacy(query({
-        prompt: turn.prompt,
-        options: {
-          ...apart(turn.key, turn.folder),
-          ...guards(turn),
-          abortController: stop,
-          tools: turn.files ? Object.keys(tools) : [],
-          mcpServers: await serve(turn.tools),
-          persistSession: turn.keep,
-          maxBudgetUsd: turn.budget,
-          model: turn.model,
-          ...(turn.thinking && { effort: turn.thinking as NonNullable<Options['effort']> }),
-          ...(turn.session && { resume: turn.session }),
-          maxTurns: turn.steps,
-          // Not recorded, so changed instructions count from the next message on.
-          systemPrompt: { type: 'custom', prompt: turn.system, snapshot: false },
-          includePartialMessages: true,
-          verbatimPrompts: true
+    const { hooks, canUseTool } = guards({
+      check: turn.check, ask: turn.ask, started: turn.started, tools: turn.tools,
+      done: (act, ok, output) => {
+        if (act.kind === 'run' && output?.background) later(act, output.background)
+        turn.done(act, ok, output)
+      }
+    })
+    const names = new Map<string, string>()
+    let live: string[] = []
+    let resting = false
+    let finish = (): void => {}
+    const held = new Promise<void>((resolve) => { finish = resolve })
+    const prompt = (async function* (): AsyncGenerator<SDKUserMessage> {
+      yield { type: 'user', message: { role: 'user', content: turn.prompt }, parent_tool_use_id: null }
+      await held
+    })()
+    const session = query({
+      prompt,
+      options: {
+        ...apart(turn.key, turn.folder, box),
+        hooks: { ...hooks, UserPromptSubmit: [{ hooks: [() => Promise.resolve(resting ? { continue: false, stopReason: 'The answer is over.', decision: 'block' as const, reason: 'The answer is over.' } : {})] }] },
+        ...(canUseTool && { canUseTool }),
+        abortController: stop,
+        tools: turn.files ? [...Object.keys(tools), ...(box ? [command] : [])] : [],
+        mcpServers: await serve(turn.tools),
+        persistSession: turn.keep,
+        maxBudgetUsd: turn.budget,
+        model: turn.model,
+        ...(turn.thinking && { effort: turn.thinking as NonNullable<Options['effort']> }),
+        ...(turn.session && { resume: turn.session, ...(turn.fork && { forkSession: true }) }),
+        maxTurns: turn.steps,
+        // Not recorded, so changed instructions count from the next message on.
+        systemPrompt: { type: 'custom', prompt: turn.system, snapshot: false },
+        includePartialMessages: true,
+        verbatimPrompts: true
+      }
+    })
+    const tell = (): void => turn.background?.(live.map((id): Background => ({ id, command: names.get(id) ?? 'a command', stop: () => session.stopTask(id).catch(() => {}) })))
+    const later = ({ command: line }: RunAct, id: string): void => {
+      names.set(id, line)
+      if (!live.includes(id)) live = [...live, id]
+      tell()
+    }
+    const notice = (message: SDKMessage): void => {
+      if (message.type !== 'system' || message.subtype !== 'background_tasks_changed') return
+      live = message.tasks.map(({ task_id }) => task_id)
+      tell()
+    }
+    const rest = async (messages: AsyncIterator<SDKMessage>): Promise<void> => {
+      try {
+        while (live.length) {
+          const next = await messages.next()
+          if (next.done) break
+          notice(next.value)
         }
-      })), turn.spent)
+      } catch {
+        live = []
+      } finally {
+        live = []
+        finish()
+        session.close()
+        tell()
+      }
+    }
+    const messages = session[Symbol.asyncIterator]()
+    const answer = async function* (): AsyncGenerator<SDKMessage> {
+      for (;;) {
+        const { done, value } = await messages.next()
+        if (done) return
+        notice(value)
+        const last = value.type === 'result' && !isEmpty(value)
+        if (last) resting = true
+        yield value
+        if (last && live.length) return
+        if (last) finish()
+      }
+    }
+    let whole = false
+    try {
+      yield* steps(withPrivacy(answer()), turn.spent)
+      whole = true
     } finally {
       turn.signal.removeEventListener('abort', abort)
+      if (whole && live.length && !turn.signal.aborted) void rest(messages)
+      else {
+        finish()
+        session.close()
+        if (live.length) {
+          live = []
+          tell()
+        }
+      }
     }
   }
 

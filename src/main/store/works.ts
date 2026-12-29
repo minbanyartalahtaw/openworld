@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { isMissing } from './files'
@@ -38,4 +38,36 @@ export class Works {
   knows(owner: string, path: string): boolean {
     return Boolean(this.db.prepare('SELECT 1 FROM agent_files WHERE agent_id = ? AND path = ?').get(owner, path))
   }
+
+  yours(owner: string, folder: string): Set<string> | null {
+    const files = filesIn(folder)
+    return files && new Set(files.filter((path) => this.isYours(owner, folder, path)))
+  }
+
+  keepNew(owner: string, folder: string, yours: Set<string> | null, by = owner): void {
+    if (!yours) return
+    for (const path of filesIn(folder) ?? []) if (!yours.has(path) && this.isYours(owner, folder, path)) this.keep(owner, folder, path, by)
+  }
+}
+
+const skipped = new Set(['node_modules', '.git', '.venv', 'target'])
+const mostFiles = 5000
+
+function filesIn(folder: string): string[] | null {
+  const files: string[] = []
+  const open = ['']
+  for (let at = open.pop(); at !== undefined; at = open.pop()) {
+    try {
+      for (const one of readdirSync(join(folder, at), { withFileTypes: true })) {
+        const path = at ? `${at}/${one.name}` : one.name
+        if (one.isDirectory()) {
+          if (!skipped.has(one.name)) open.push(path)
+        } else if (one.isFile()) files.push(path)
+        if (files.length > mostFiles) return null
+      }
+    } catch {
+      continue
+    }
+  }
+  return files
 }

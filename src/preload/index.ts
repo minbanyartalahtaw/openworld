@@ -18,7 +18,10 @@ const api: OpenWorldApi = {
     update: send('agents:update'),
     delete: send('agents:delete'),
     restore: send('agents:restore'),
-    openFolder: send('agents:openFolder')
+    openFolder: send('agents:openFolder'),
+    terminal: ask('agents:terminal'),
+    pickFolder: ask('agents:pickFolder'),
+    stopCommand: send('agents:stopCommand')
   },
   me: { load: ask('me:load'), save: send('me:save') },
   notes: { add: send('notes:add'), update: send('notes:update'), remove: send('notes:remove'), restore: send('notes:restore') },

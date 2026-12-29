@@ -1,21 +1,23 @@
 import { randomUUID } from 'node:crypto'
 import { type AgentEvent, type ChainView, type Doing, type Fill, type Live, follow } from '../../shared/agent-events'
 import type { IpcEvent, IpcEvents } from '../../shared/ipc'
-import { type Message, type Thread, limits, pairOf } from '../../shared/town'
+import { type Message, type Terminal, type Thread, limits, pairOf, stepsOf } from '../../shared/town'
 import { type Store, shared } from '../store'
 import { newTalk, talkVersion } from '../store/checks'
 import { Chain, type Job, type Why, limitNote, refusal } from './chains'
 import { leadOf, room } from './channels'
+import { secret } from './private'
 import { type Reach, type Spot, judge, spotOf } from './permissions'
 import { againPrompt, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt } from './prompt'
-import { type Act, type AgentProvider, ProviderTrouble, type Step, type Tool } from './provider'
+import { endFamily, endFamilyNow } from './processes'
+import { type Act, type AgentProvider, type Background, type Output, ProviderTrouble, type RunAct, type Step, type Tool } from './provider'
 import type { Providers } from './providers'
 import { Slots } from './slots'
 import { Summaries } from './summary'
-import { messageTool, ownTools } from './tools'
+import { type Access, Terminals, tidy } from './terminal'
+import { messageTool, ownTools, stopTool } from './tools'
 
-/** How often the model may be called for one answer, so an agent never runs forever. */
-export const maxSteps = 40
+const lastLines = 200
 /** How many of the newest messages a new conversation can look back on. */
 const lookBack = 60
 /** Text is sent to the page in pieces of this many milliseconds. */
@@ -46,9 +48,19 @@ interface Run {
   /** True while it takes one of the places for working agents. */
   placed: boolean
   asks: number
+  commands: Map<string, { from: number; yours: [string, string, Set<string> | null][] }>
   /** Saved and finished. Whatever still arrives is ignored. */
   closed: boolean
   over: Promise<void>
+}
+
+const kept = ({ place }: Spot): boolean => place === 'own' || place === 'shared'
+
+function lastOf(text: string): string {
+  const lines = stripVTControlCharacters(text).split('\n').map((line) => line.slice(line.trimEnd().lastIndexOf('\r') + 1).trimEnd())
+  while (lines.length && !lines[0]) lines.shift()
+  while (lines.length && !lines.at(-1)) lines.pop()
+  return lines.slice(-lastLines).join('\n').slice(-limits.output)
 }
 
 /** Your own chat with an agent is one long conversation. All other work gets only the text it needs. */
@@ -71,8 +83,11 @@ export class Runner {
   private slots: Slots
   private summaries: Summaries
   private closing = false
+  private running = new Map<string, Map<object, Background[]>>()
+  private readonly start = randomUUID()
+  private marked = new Set<string>()
 
-  constructor(private store: Store, private providers: Providers, private emit: Emit, private app: string) {
+  constructor(private store: Store, private providers: Providers, private emit: Emit, private app: string, readonly terminals = new Terminals(dirname(store.shared))) {
     this.slots = new Slots(store.settings.load().atOnce)
     this.summaries = new Summaries(store, providers)
   }
@@ -108,6 +123,8 @@ export class Runner {
 
   /** Ends everything you started in this chat, and what the agent is doing for others right now. */
   stop(id: string): void {
+    const busy = [...this.runs.values()].filter((run) => run.job.chain.root.id === id).map((run) => run.job.agent)
+    for (const agent of new Set([id, ...busy])) void this.sweep(agent)
     for (const chain of [...this.chains]) {
       if (chain.root.id !== id) continue
       const silent = ![...this.runs.values()].some((run) => run.job.chain === chain && !run.job.parent)
@@ -116,6 +133,22 @@ export class Runner {
     }
     const job = this.runs.get(id)?.job
     if (job) this.cancel(job, `The user stopped ${this.nameOf(id)}.`)
+  }
+
+  async stopCommand(agent: string, id: string): Promise<boolean> {
+    const found = this.background(agent).find((one) => one.id === id)
+    await found?.stop()
+    return Boolean(found)
+  }
+
+  private background(agent: string): Background[] {
+    return [...this.running.get(agent)?.values() ?? []].flat()
+  }
+
+  private mark = (agent: string): string => `${agent}.${this.start}`
+
+  private async sweep(agent: string): Promise<void> {
+    if (this.marked.has(agent)) await endFamily(this.mark(agent))
   }
 
   answer(request: string, allow: boolean): void {
@@ -175,6 +208,9 @@ export class Runner {
       chain.end()
     }
     this.closing = true
+    for (const agent of this.marked) endFamilyNow(this.mark(agent))
+    for (const agent of this.marked) if (this.store.agents.has(agent)) tidy(this.store.agents.workspace(agent))
+    this.terminals.close()
     this.summaries.close()
   }
 
@@ -225,7 +261,7 @@ export class Runner {
     this.queues.set(agent, queue.filter((one) => one !== job))
     const run: Run = {
       job, stop: new AbortController(), text: '', unsent: '', timer: null, session: null, last: 0, cost: null, fill: null,
-      used: { provider: '', model: '' }, from: Date.now(), mixed: false, forgot: [], placed: false, asks: 0, closed: false, over: Promise.resolve()
+      used: { provider: '', model: '' }, from: Date.now(), mixed: false, forgot: [], placed: false, asks: 0, commands: new Map(), closed: false, over: Promise.resolve()
     }
     this.runs.set(agent, run)
     run.over = this.work(run)
@@ -317,11 +353,13 @@ export class Runner {
   /** Stops an agent for good: its chat, and what it does for others. */
   private async quit(agent: string, why: string): Promise<void> {
     const over = this.runs.get(agent)?.over
+    const swept = this.sweep(agent)
     for (const chain of [...this.chains]) {
       if (chain.root.id === agent) this.endChain(chain)
       for (const job of [...chain.jobs]) if (job.agent === agent) this.cancel(job, why)
     }
-    await over
+    await Promise.all([over, swept])
+    await this.sweep(agent)
   }
 
   /** The time is over: whoever has not answered is stopped, and the first agent finishes with what it has. */
@@ -483,7 +521,7 @@ export class Runner {
     chain.start()
     job.began = true
     try {
-      const { name, instructions, mind, saves } = store.agents.brief(agent)
+      const { name, instructions, mind, terminal, saves } = store.agents.brief(agent)
       const settings = store.settings.load()
       const model = mind.model ?? settings.model
       const provider = providers.get(model.provider)
@@ -496,29 +534,47 @@ export class Runner {
       if (!asked) return this.tell(agent, { type: 'status', status: 'idle' })
       const others = this.others(job)
       run.mixed = !isChat(job) || been > 0 || read.replies.length > 0
+      const access = await this.access(agent, terminal)
+      const own = folder
+      clean = () => {
+        gatherLoose(own)
+        if (access.mode === 'own') tidy(own)
+      }
+      if (access.mode !== 'off') this.marked.add(agent)
+      if (!this.background(agent).length) clean()
+      const box = access.mode === 'off' ? null : await this.terminals.box(access.mode, this.mark(agent), access.seen, access.guard, access.temp, [own, store.shared], access.guard.mine)
+      const fork = asked.session !== null && this.background(agent).length > 0
+      const token = {}
       const reach = (): Reach => ({
-        own: folder, shared: store.shared,
+        own, shared: store.shared, terminal: this.current(agent, terminal, access),
         skills: store.listSkills(agent).filter((one) => one.on).map(({ place, id }) => ({ id, folder: store.skills(place).folder(id) }))
       })
       const steps = provider.run({
-        folder, prompt: asked.text, model: model.id, session: asked.session, spent: asked.spent, keep: isChat(job), files: true,
-        budget: Math.max(0.01, chain.budget - chain.spent), steps: maxSteps, key, signal,
+        folder, prompt: asked.text, model: model.id, session: asked.session, spent: fork ? 0 : asked.spent, fork, terminal: box, keep: isChat(job), files: true,
+        budget: Math.max(0.01, chain.budget - chain.spent), steps: stepsOf(terminal), key, signal,
+        background: (list) => this.keepRunning(agent, token, list, provider, folder, () => run.session?.id ?? null, clean),
         system: systemPrompt({
-          name, instructions, app: this.app, model: await providers.nameOf(model), others, inChannel: chain.root.kind === 'channel', saves, forOther: job.parent !== null, shared: store.shared,
+          name, instructions, app: this.app, model: await providers.nameOf(model), others, inChannel: chain.root.kind === 'channel', saves, access, running: this.background(agent), forOther: job.parent !== null, shared: store.shared,
           memories: store.agents.memory(agent).essential(), skills: store.listSkills(agent).filter((one) => one.on),
           today: new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         }),
-        tools: [...(others.length ? [messageTool((to, text) => this.hand(run, to, text))] : []), ...this.ownTools(run)],
+        tools: [...(others.length ? [messageTool((to, text) => this.hand(run, to, text))] : []), ...(box ? [stopTool((id) => this.stopCommand(agent, id))] : []), ...this.ownTools(run)],
         thinking: await providers.thinking(model, mind.thinking ?? settings.thinking),
-        check: (act) => judge(reach(), act, (spot) => store.works.isYours(this.ownerOf(agent, spot), spot.root, spot.path)),
-        ask: (act) => this.ask(run, act.kind, this.label(reach(), act)),
+        check: (act) => judge(reach(), act, (spot) => kept(spot) && store.works.isYours(this.ownerOf(agent, spot), spot.root, spot.path)),
+        ask: (act) => {
+          const verdict = judge(reach(), act, () => true)
+          const why = verdict.go === 'no' ? undefined : verdict.why
+          return this.ask(run, act.kind, this.label(reach(), act), { ...(act.kind === 'run' && { text: act.command }), ...(why && { why }) })
+        },
         started: (act) => {
+          if (act.kind === 'run') return this.commandStarted(run, act)
           if (act.kind === 'read' || act.kind === 'search') run.mixed = true
           this.tell(agent, { type: 'tool_use', name: act.kind, label: this.label(reach(), act) })
           this.tell(agent, { type: 'status', status: 'tool' })
           this.claim(run, reach(), act)
         },
-        done: (act, ok) => {
+        done: (act, ok, output) => {
+          if (act.kind === 'run') return this.commandDone(run, act, terminal, output)
           this.settle(run, reach(), act, ok)
           this.tell(agent, { type: 'status', status: 'thinking' })
         }
@@ -555,6 +611,69 @@ export class Runner {
     } finally {
       if (!run.closed) store.logEvent(agent, 'turn', { ms: Date.now() - run.from, end })
     }
+  }
+
+  private async access(agent: string, { mode, see }: Terminal): Promise<Access> {
+    const { store, terminals } = this
+    const skills = store.listSkills(agent).filter((one) => one.on).map(({ place, id }) => store.skills(place).folder(id))
+    const temp = mode === 'off' ? '' : terminals.temp(agent)
+    const guard = terminals.guard([store.agents.workspace(agent), store.shared, ...skills, ...(temp ? [temp] : [])])
+    if (mode === 'off') return { mode, why: '', seen: [], guard, temp }
+    const ready = await terminals.ready()
+    if (!ready[mode]) return { mode: 'off', why: `You cannot use the terminal: it does not work on this computer yet. Tell the user this: ${ready.why}`, seen: [], guard, temp }
+    return { mode, why: '', seen: mode === 'own' ? see : [], guard, temp }
+  }
+
+  private current(agent: string, before: Terminal, access: Access): Access {
+    if (!this.store.agents.has(agent)) return { ...access, mode: 'off' }
+    const { mode, see } = this.store.agents.brief(agent).terminal
+    return mode === before.mode && isDeepStrictEqual(see, before.see) ? access : { ...access, mode: 'off', why: 'The user has just changed what you may do in the terminal. Stop here; the change counts from the next message on.' }
+  }
+
+  private keepRunning(agent: string, token: object, list: Background[], provider: AgentProvider, folder: string, session: () => string | null, clean: () => void): void {
+    const all = this.running.get(agent) ?? new Map<object, Background[]>()
+    if (list.length) all.set(token, list)
+    else all.delete(token)
+    if (all.size) this.running.set(agent, all)
+    else this.running.delete(agent)
+    if (this.closing) return
+    this.pass(agent, { type: 'running', commands: this.background(agent).map(({ id, command }) => ({ id, command })) })
+    if (list.length || !this.store.agents.has(agent)) return
+    if (!all.size && !this.runs.has(agent)) clean()
+    const old = session()
+    const now = this.store.agents.brief(agent).talk.session?.id
+    if (old && now && old !== now && !this.runs.has(agent)) void provider.forget(old, folder).catch(() => {})
+  }
+
+  private commandStarted(run: Run, act: RunAct): void {
+    const { agent } = run.job
+    const { works, agents } = this.store
+    const own = agents.workspace(agent)
+    run.commands.set(act.id, { from: Date.now(), yours: [[agent, own, works.yours(agent, own)], [shared, this.store.shared, works.yours(shared, this.store.shared)]] })
+    this.tell(agent, { type: 'command_started', id: act.id, command: act.command })
+    this.tell(agent, { type: 'status', status: 'tool' })
+  }
+
+  private commandDone(run: Run, act: RunAct, { mode }: Terminal, output: Output = { text: '', code: null, background: null }): void {
+    const { job, commands } = run
+    const { agent, where, chain } = job
+    const { store } = this
+    const mine = commands.get(act.id)
+    if (!mine || run.closed) return
+    commands.delete(act.id)
+    run.mixed = true
+    for (const [owner, folder, yours] of mine.yours) store.works.keepNew(owner, folder, yours, agent)
+    const ms = Date.now() - mine.from
+    const { code } = output
+    const hosts = [...new Set([...act.command.matchAll(/\bhttps?:\/\/(?:[^\s/@]*@)?([\w.-]+)/g)].map(([, host]) => host ?? ''))].slice(0, 10).join(' ')
+    store.logEvent(agent, 'command_ran', { from: mine.from, ms, mode, ...(code !== null && { code }), ...(output.background && { background: 1 }), ...(hosts && { hosts }) })
+    const ran = { command: act.command.slice(0, limits.command), output: lastOf(output.text), code, ms }
+    const thread = where
+    if (thread.kind !== 'channel' || store.channels.has(thread.id)) {
+      this.emit('message:added', { thread, message: store.addMessage(thread, { who: 'note', name: this.nameOf(agent), text: `Ran ${act.command.slice(0, limits.line)}` }, { chain: chain.id, ran }) })
+    }
+    this.tell(agent, { type: 'command_done', id: act.id, code })
+    this.tell(agent, { type: 'status', status: 'thinking' })
   }
 
   private failure(job: Job, { trouble, message }: ProviderTrouble): void {
@@ -711,6 +830,7 @@ export class Runner {
   /** Files in the shared folder belong to all agents together. */
   private ownerOf = (agent: string, { place }: Spot): string => (place === 'shared' ? shared : agent)
   private label(reach: Reach, act: Act): string {
+    if (act.kind === 'run') return ''
     const label = spotOf(reach, act.path)?.label ?? ''
     return act.kind === 'search' || act.kind === 'list' ? label : label || act.path
   }
@@ -719,13 +839,13 @@ export class Runner {
   private making = new Set<string>()
   private claim({ job: { agent } }: Run, reach: Reach, act: Act): void {
     const spot = act.kind === 'write' || act.kind === 'edit' ? spotOf(reach, act.path) : null
-    if (!spot) return
+    if (!spot || !kept(spot)) return
     const owner = this.ownerOf(agent, spot)
     if (this.store.works.knows(owner, spot.path) || !this.store.works.isYours(owner, spot.root, spot.path)) this.making.add(`${agent} ${owner}/${spot.path}`)
   }
   private settle({ job: { agent }, closed }: Run, reach: Reach, act: Act, ok: boolean): void {
-    const spot = spotOf(reach, act.path)
-    if (!spot) return
+    const spot = act.kind === 'run' ? null : spotOf(reach, act.path)
+    if (!spot || !kept(spot)) return
     const owner = this.ownerOf(agent, spot)
     if (this.making.delete(`${agent} ${owner}/${spot.path}`) && ok && !closed) this.store.works.keep(owner, spot.root, spot.path, agent)
   }

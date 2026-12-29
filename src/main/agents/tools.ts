@@ -27,6 +27,15 @@ export function messageTool(send: (to: string, text: string) => Promise<Answer>)
   }
 }
 
+export function stopTool(stop: (id: string) => Promise<boolean>): Tool {
+  return {
+    name: 'stop_command',
+    about: 'Ends one of your own commands that runs in the background, such as a server.',
+    fields: { id: 'The id that you got when the command started' },
+    call: async ({ id }) => await stop(word(id)) ? yes('It was ended.') : no('No command of yours with this id is running.')
+  }
+}
+
 /** One agent in one turn, as its tools see it. */
 export interface Desk {
   store: Store
