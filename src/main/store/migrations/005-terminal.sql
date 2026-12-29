@@ -1,0 +1,4 @@
+ALTER TABLE messages ADD COLUMN command TEXT;
+ALTER TABLE messages ADD COLUMN output TEXT;
+ALTER TABLE messages ADD COLUMN exit_code INTEGER;
+ALTER TABLE messages ADD COLUMN command_ms INTEGER;

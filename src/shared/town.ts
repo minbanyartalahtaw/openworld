@@ -51,12 +51,13 @@ export interface LibraryFile { id: number; place: string; path: string; by: stri
 /** What the app can show of a file: the beginning of a text, or a picture as a `data:` address. */
 export type Peek = { text: string; cut: boolean } | { picture: string }
 
+export interface Ran { command: string; output: string; code: number | null; ms: number }
 /** Something said in a chat. `who` is `player`, an agent's id, `note` for the app itself, or empty when that agent is long gone. */
 export interface Line { who: string; name: string; text: string }
 /** What one answer used. The money is an estimate: with a plan you do not pay it. */
 export interface Use { model: string; tokens: number; usd: number; ms: number }
 /** `stopped` marks an answer that was cut off. `to` is the agent it was sent to, when another agent wrote it. */
-export interface Message extends Line { id: number; at: number; stopped: boolean; to: string | null; use: Use | null }
+export interface Message extends Line { id: number; at: number; stopped: boolean; to: string | null; use: Use | null; ran: Ran | null }
 /** A chat: yours with an agent, a channel, or what two agents write to each other. */
 export interface Thread { kind: 'agent' | 'channel' | 'pair'; id: string }
 export const pairOf = (a: string, b: string): Thread => ({ kind: 'pair', id: [a, b].sort().join('.') })
