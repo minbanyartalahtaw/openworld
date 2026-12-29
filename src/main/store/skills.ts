@@ -1,7 +1,8 @@
-import { randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { type SkillInside, type SkillText, limits } from '../../shared/town'
+import { real } from '../inside'
 import { stamp, writeSafe } from './files'
 import { emptyBin, tick } from './notes'
 
@@ -104,11 +105,100 @@ function warningsOf(root: string, files: Found[]): string[] {
     if (/(^|\/)hooks(\/|\.json$)/i.test(path)) hooks = true
   }
   return [
-    ...(scripts.length ? [`It has scripts or programs: ${named(scripts)}. Agents cannot run them.`] : []),
+    ...(scripts.length ? [`It has scripts or programs: ${named(scripts)}. An agent with a terminal can run them.`] : []),
     ...(hooks ? ['It has hooks: commands that would run on their own. They are ignored here.'] : []),
-    ...(commands.length ? [`It tells agents to run commands: ${named(commands)}. Agents cannot do that here.`] : []),
-    ...(loads.length ? [`It has web addresses or downloads: ${named(loads)}. Agents have no internet here.`] : [])
+    ...(commands.length ? [`It tells agents to run commands: ${named(commands)}.`] : []),
+    ...(loads.length ? [`It has web addresses or downloads: ${named(loads)}.`] : [])
   ]
+}
+
+export interface Loose extends SkillText { folder: string; print: string; count: number; warnings: string[] }
+const isFolder = (path: string): boolean => {
+  try {
+    return lstatSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+const isSkill = (folder: string): boolean => {
+  try {
+    return isFolder(folder) && lstatSync(join(folder, 'SKILL.md')).isFile() && statSync(join(folder, 'SKILL.md')).size <= mostText
+  } catch {
+    return false
+  }
+}
+function printOf(root: string, files: Found[]): string {
+  const hash = createHash('sha256')
+  for (const { path } of files) hash.update(`${path}\0`).update(createHash('sha256').update(readFileSync(join(root, path))).digest())
+  return hash.digest('hex')
+}
+
+const installed = ['.agents', '.claude']
+const shelvesOf = (workspace: string): string[] => {
+  const home = real(workspace)
+  return home ? installed.map((name) => join(home, name, 'skills')).filter((path) => isFolder(path) && real(path) === path) : []
+}
+
+export function looseIn(workspace: string): string[] {
+  return shelvesOf(workspace).flatMap((shelf) => readdirSync(shelf).sort().map((name) => join(shelf, name)).filter(isSkill))
+}
+
+export function lookAt(folder: string): Loose {
+  const files = walk(folder)
+  return { ...readLoose(folder), folder, print: printOf(folder, files), count: files.length, warnings: warningsOf(folder, files) }
+}
+
+const plainName = (name: string): string => oneLine(name).toLowerCase().replace(/[\s_-]+/g, '-')
+
+export const readLoose = (folder: string): SkillText => readSkill(readFileSync(join(folder, 'SKILL.md'), 'utf8'), basename(folder))
+
+export function looseNamed(workspace: string, name: string): string[] {
+  const wanted = plainName(name)
+  return looseIn(workspace).filter((folder) => [basename(folder), readLoose(folder).name].some((one) => plainName(one) === wanted))
+}
+
+export function clearLoose(workspace: string): void {
+  for (const shelf of shelvesOf(workspace)) {
+    for (const name of readdirSync(shelf)) if (lstatSync(join(shelf, name)).isSymbolicLink() && !existsSync(join(shelf, name))) unlinkSync(join(shelf, name))
+    for (const folder of [shelf, dirname(shelf)]) if (!readdirSync(folder).length) rmdirSync(folder)
+  }
+}
+
+export function gatherLoose(workspace: string): void {
+  try {
+    const home = real(workspace)
+    if (!home) return
+    const [to, from] = installed.map((name) => join(home, name, 'skills'))
+    if (!shelvesOf(workspace).includes(from)) return
+    mkdirSync(to, { recursive: true })
+    if (real(to) !== to) return
+    for (const name of readdirSync(from)) {
+      const old = join(from, name)
+      if (lstatSync(old).isSymbolicLink()) {
+        if (real(old)?.startsWith(join(to, '/'))) unlinkSync(old)
+        continue
+      }
+      if (!isSkill(old)) continue
+      if (existsSync(join(to, name)) && sameFiles(old, join(to, name))) {
+        rmSync(old, { recursive: true })
+        continue
+      }
+      let fresh = join(to, name)
+      for (let n = 2; existsSync(fresh); n++) fresh = join(to, `${name}-${n}`)
+      renameSync(old, fresh)
+    }
+    clearLoose(workspace)
+  } catch (error) {
+    console.error('Skills could not be gathered', error instanceof Error ? error.name : '')
+  }
+}
+
+function sameFiles(one: string, other: string): boolean {
+  try {
+    return printOf(one, walk(one)) === printOf(other, walk(other))
+  } catch {
+    return false
+  }
 }
 
 /** One place with skills, each a folder with a SKILL.md. Read from disk every time, so changes by hand count at once. */
@@ -175,6 +265,28 @@ export class Skills {
       }
     })
     return id
+  }
+
+  take({ folder, name, print }: Loose): string | null {
+    const old = this.find(name)
+    if (!old && this.list().length >= limits.skills) throw new BadSkill('There are too many skills here already.')
+    if (!isSkill(folder)) return null
+    const temp = join(this.root, `.new-${randomBytes(6).toString('hex')}`)
+    mkdirSync(this.root, { recursive: true })
+    renameSync(folder, temp)
+    try {
+      if (!isSkill(temp) || printOf(temp, walk(temp)) !== print) {
+        renameSync(temp, folder)
+        return null
+      }
+      if (old) this.remove(old)
+      const id = old ?? this.free(slug(name))
+      renameSync(temp, join(this.root, id))
+      return id
+    } catch (error) {
+      if (existsSync(temp) && !existsSync(folder)) renameSync(temp, folder)
+      throw error
+    }
   }
 
   inspect(id: string): SkillInside {

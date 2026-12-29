@@ -2,9 +2,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { limits } from '../../shared/town'
+import { limits, type NewAgent } from '../../shared/town'
 import { type Store, openStore } from './index'
-import { Skills, readSkill } from './skills'
+import { Skills, gatherLoose, lookAt, looseIn, readSkill } from './skills'
 
 let root: string
 let skills: Skills
@@ -101,7 +101,7 @@ const inStore = (work: (store: Store) => void) => {
     store.close()
   }
 }
-const ann = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: '', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null } } as const
+const ann = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: '', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } } satisfies NewAgent
 
 test('skill lines from before become skills once, for an agent and for everybody', () => {
   let id = ''
@@ -141,3 +141,71 @@ test('skills are turned off for one agent or for everybody, and at most 20 are o
   const copied = store.copySkill('me', source)
   expect(store.listSkills('me').find((one) => one.id === copied)?.on).toBe(false)
 }))
+
+test('a skill that changed after it was shown is not taken', () => {
+  const folder = join(root, 'work', '.claude', 'skills', 'letters')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'SKILL.md'), 'One')
+  expect(looseIn(join(root, 'work'))).toEqual([folder])
+  const shown = lookAt(folder)
+  writeFileSync(join(folder, 'SKILL.md'), 'Two')
+  expect(skills.take(shown)).toBeNull()
+  expect(readFileSync(join(folder, 'SKILL.md'), 'utf8')).toBe('Two')
+  expect(skills.list()).toEqual([])
+  expect(skills.take(lookAt(folder))).toBe('letters')
+  expect(looseIn(join(root, 'work'))).toEqual([])
+})
+
+test('skills an installer left are gathered in one place', () => {
+  const work = join(root, 'work')
+  const put = (shelf: string, name: string, text: string) => {
+    mkdirSync(join(work, shelf, 'skills', name), { recursive: true })
+    writeFileSync(join(work, shelf, 'skills', name, 'SKILL.md'), text)
+  }
+  put('.claude', 'one', 'One')
+  put('.claude', 'two', 'Two')
+  put('.agents', 'two', 'Two')
+  put('.claude', 'three', 'New')
+  put('.agents', 'three', 'Old')
+  put('.agents', 'four', 'Four')
+  symlinkSync(join('..', '..', '.agents', 'skills', 'four'), join(work, '.claude', 'skills', 'four'))
+  gatherLoose(work)
+  expect(existsSync(join(work, '.claude'))).toBe(false)
+  expect(readdirSync(join(work, '.agents', 'skills')).sort()).toEqual(['four', 'one', 'three', 'three-2', 'two'])
+  expect(readFileSync(join(work, '.agents', 'skills', 'three-2', 'SKILL.md'), 'utf8')).toBe('New')
+})
+
+test('gathering never follows a link to another place, and keeps what is no skill', () => {
+  const [work, away] = [join(root, 'work'), join(root, 'away')]
+  mkdirSync(join(work, '.claude', 'skills', 'one'), { recursive: true })
+  mkdirSync(join(away, 'skills'), { recursive: true })
+  writeFileSync(join(work, '.claude', 'skills', 'one', 'SKILL.md'), 'One')
+  writeFileSync(join(work, '.claude', 'settings.json'), '{}')
+  symlinkSync(away, join(work, '.agents'))
+  gatherLoose(work)
+  expect(readdirSync(join(away, 'skills'))).toEqual([])
+  expect(existsSync(join(work, '.claude', 'skills', 'one', 'SKILL.md'))).toBe(true)
+  rmSync(join(work, '.agents'))
+  gatherLoose(work)
+  expect(readdirSync(join(work, '.agents', 'skills'))).toEqual(['one'])
+  expect(readdirSync(join(work, '.claude'))).toEqual(['settings.json'])
+})
+
+test('a shelf that is a link to another place is not looked at', () => {
+  mkdirSync(join(root, 'home', 'skills', 'letters'), { recursive: true })
+  writeFileSync(join(root, 'home', 'skills', 'letters', 'SKILL.md'), 'One')
+  mkdirSync(join(root, 'work'))
+  symlinkSync(join(root, 'home'), join(root, 'work', '.claude'))
+  expect(looseIn(join(root, 'work'))).toEqual([])
+})
+
+test('a removed skill of an agent comes back', () => {
+  const store = openStore(join(root, 'data'), Date.now())
+  const { id } = store.agents.create({ kind: 'logo', name: 'Ann', color: '#f0503f', trait: '', slot: 0, instructions: 'Hi', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } })
+  const skill = store.skills(id).save(null, letters)
+  store.skills(id).remove(skill)
+  expect(store.skills(id).list()).toEqual([])
+  store.skills(id).restore(skill)
+  expect(store.skills(id).list()).toHaveLength(1)
+  store.close()
+})

@@ -1,12 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { type AgentEvent, newSettings } from '../../shared/agent-events'
 import type { IpcEvents } from '../../shared/ipc'
 import { type Store, openStore } from '../store'
 import { FakeProvider } from './fake'
-import { type Act, ProviderTrouble, type Step, type Turn } from './provider'
+import { type Act, type Background, ProviderTrouble, type Step, type Turn } from './provider'
 import { Providers } from './providers'
 import { type Emit, Runner } from './runner'
 
@@ -38,7 +39,7 @@ afterEach(() => {
 })
 
 let count = 0
-const agent = (name = `Agent ${++count}`) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null } }).id
+const agent = (name = `Agent ${++count}`) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }).id
 const chat = (id: string) => store.readMessages({ kind: 'agent', id }, null).messages.map((m) => [m.who === id ? 'agent' : m.who, m.text, m.stopped])
 const statuses = (id: string) => events.flatMap(([who, e]) => (who === id && e.type === 'status' ? [e.status] : []))
 const idle = async () => {
@@ -342,4 +343,94 @@ test('without a connection nothing is sent, and trying again works after connect
   runner.retry(id)
   await vi.waitFor(() => expect(chat(id)).toHaveLength(2))
   expect(fake.turns[0].prompt).toBe('Hello')
+})
+
+const coder = (mode: 'own' | 'full', steps: number | null = null) => store.agents.create({ kind: 'logo', name: `Coder ${++count}`, color: '#f0503f', trait: '', slot: store.agents.list().length, instructions: 'I code.', mind: { model: null, thinking: null }, terminal: { mode, see: [], steps } })
+const command = (turn: Turn, line: string, background = false): Act => ({ kind: 'run', id: 'c1', command: line, cwd: turn.folder, background })
+const lines = (id: string) => store.readMessages({ kind: 'agent', id }, null).messages.flatMap(({ ran }) => (ran ? [ran] : []))
+
+test('a command and its output are kept in the chat, and only its bare facts in the log', async () => {
+  start(async function* (turn) {
+    expect(turn.check(command(turn, 'echo hi')).go).toBe('yes')
+    turn.started(command(turn, 'echo hi'))
+    turn.done(command(turn, 'echo hi'), true, { text: 'top secret output', code: 0, background: null })
+    yield { type: 'text', text: 'Ran it.' }
+    await Promise.resolve()
+  })
+  const { id } = coder('full')
+  runner.send(id, 'Run it')
+  await idle()
+  expect(fake.turns[0]?.terminal).toMatchObject({ mode: 'full' })
+  expect(fake.turns[0]?.steps).toBe(100)
+  expect(lines(id)).toMatchObject([{ command: 'echo hi', output: 'top secret output', code: 0 }])
+  expect(events.map(([, e]) => e.type)).toEqual(expect.arrayContaining(['command_started', 'command_done']))
+  expect(store.records.activity(id).some(({ kind }) => kind === 'ran')).toBe(true)
+  store.close()
+  const db = new DatabaseSync(join(root, readdirSync(root).find((name) => /\.(?:db|sqlite)$/.test(name))!))
+  const logged = JSON.stringify(db.prepare('SELECT * FROM events').all())
+  db.close()
+  store = openStore(root)
+  expect(logged).toContain('command_ran')
+  expect(logged).not.toMatch(/top secret|echo hi/)
+})
+
+test('a risky command waits for the user, with the whole command and the reason', async () => {
+  const said: boolean[] = []
+  start(async function* (turn) {
+    const act = command(turn, 'git push origin main')
+    expect(turn.check(act).go).toBe('ask')
+    said.push(await turn.ask(act))
+    yield { type: 'text', text: 'ok' }
+  })
+  const { id } = coder('full')
+  for (const allow of [false, true]) {
+    events = []
+    runner.send(id, 'Push')
+    await vi.waitFor(() => expect(seen(id, 'permission_request')).toBe(true))
+    const wish = events.flatMap(([, e]) => (e.type === 'permission_request' ? [e] : []))[0]
+    expect(wish).toMatchObject({ name: 'run', text: 'git push origin main' })
+    expect(wish.why).toBeTruthy()
+    runner.answer(wish.request, allow)
+    await idle()
+  }
+  expect(said).toEqual([false, true])
+})
+
+test('without a terminal no box is given, and the step limit follows the settings', async () => {
+  start(async function* (turn) {
+    expect(turn.check(command(turn, 'ls')).go).toBe('no')
+    yield { type: 'text', text: 'No.' }
+    await Promise.resolve()
+  })
+  const id = agent()
+  runner.send(id, 'Run ls')
+  runner.send(coder('full', 25).id, 'Run ls')
+  await idle()
+  const [off, own] = [...fake.turns].sort((a, b) => a.steps - b.steps).reverse()
+  expect([off?.terminal ?? null, off?.steps, own?.steps]).toEqual([null, 40, 25])
+})
+
+test('a command in the background goes on after the answer, and Stop, one stop, and deleting end it', async () => {
+  const stopped = vi.fn()
+  start(async function* (turn) {
+    const stop = () => {
+      stopped()
+      turn.background?.([])
+      return Promise.resolve()
+    }
+    const list: Background[] = [{ id: 'c1', command: 'npm run dev', stop }]
+    turn.started(command(turn, 'npm run dev', true))
+    turn.done(command(turn, 'npm run dev', true), true, { text: '', code: null, background: 'c1' })
+    turn.background?.(list)
+    yield { type: 'text', text: 'It runs.' }
+    await Promise.resolve()
+  })
+  const { id } = coder('full')
+  const running = () => runner.live().agents.find(([who]) => who === id)?.[1].running ?? []
+  runner.send(id, 'Start it')
+  await vi.waitFor(() => expect([running().length, chat(id).some(([, text]) => text === 'It runs.')]).toEqual([1, true]))
+  expect(await runner.stopCommand(id, 'nothing')).toBe(false)
+  expect(await runner.stopCommand(id, 'c1')).toBe(true)
+  await vi.waitFor(() => expect(running()).toEqual([]))
+  expect(stopped).toHaveBeenCalledOnce()
 })

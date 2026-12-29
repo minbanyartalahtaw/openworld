@@ -29,6 +29,7 @@ const trashed = /^(a_[0-9a-hjkmnp-tv-z]{10})-(\d{4})-(\d\d)-(\d\d)-\d{9}$/
 
 /** Agents as folders on disk. Everything is read once at the start; later reads come from memory. */
 export class Agents {
+  private shelves = new Map<string, Skills>()
   private entries = new Map<string, Entry>()
 
   constructor(private paths: StorePaths, private report: Report) {
@@ -68,7 +69,10 @@ export class Agents {
 
   /** The agent's own skills. */
   skills(id: string): Skills {
-    return new Skills(join(this.folder(id), 'skills'))
+    const root = join(this.folder(id), 'skills')
+    const skills = this.shelves.get(root) ?? new Skills(root)
+    this.shelves.set(root, skills)
+    return skills
   }
 
   /** What is turned off for this agent: its own skills, and shared ones that only it does not use. */

@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
+import { basename, dirname } from 'node:path'
+import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util'
 import { type AgentEvent, type ChainView, type Doing, type Fill, type Live, follow } from '../../shared/agent-events'
 import type { IpcEvent, IpcEvents } from '../../shared/ipc'
 import { type Message, type Terminal, type Thread, limits, pairOf, stepsOf } from '../../shared/town'
 import { type Store, shared } from '../store'
 import { newTalk, talkVersion } from '../store/checks'
+import { BadSkill, type Loose, clearLoose, gatherLoose, lookAt, looseIn } from '../store/skills'
 import { Chain, type Job, type Why, limitNote, refusal } from './chains'
 import { leadOf, room } from './channels'
 import { secret } from './private'
@@ -80,6 +83,7 @@ export class Runner {
   private failed = new Map<string, Job>()
   private lives = new Map<string, Live>()
   private asks = new Map<string, (yes: boolean) => void>()
+  private declined = new Map<string, Set<string>>()
   private slots: Slots
   private summaries: Summaries
   private closing = false
@@ -584,6 +588,8 @@ export class Runner {
         if (signal.aborted) break
         this.take(run, provider.id, step)
       }
+      if (isChat(job)) await this.keepSkills(run)
+      if (run.closed) return
       if (signal.aborted) throw new Error('Stopped')
       if (read.replies.length || read.missing.length) job.past.splice(been, 0, repliesPrompt(read.replies, read.missing))
       this.finish(run, false)
@@ -788,6 +794,59 @@ export class Runner {
     if (!await this.enter(run)) return false
     this.tell(agent, { type: 'status', status: 'thinking' })
     return yes
+  }
+
+  private async keepSkills(run: Run): Promise<void> {
+    const { job: { agent, where, chain }, stop: { signal } } = run
+    const { store } = this
+    if (signal.aborted || !store.agents.has(agent)) return
+    const workspace = store.agents.workspace(agent)
+    const own = store.skills(agent)
+    const seen = this.declined.get(agent) ?? new Set<string>()
+    this.declined.set(agent, seen)
+    const failed = (name: string, why: string): void => this.note(where, `The skill “${name}” was not saved. ${why}`)
+    const found: Loose[] = []
+    try {
+      for (const folder of looseIn(workspace)) {
+        try {
+          const one = lookAt(folder)
+          if (seen.has(one.print) || found.some(({ print }) => print === one.print)) continue
+          if (!secret([one.name, one.about, one.text].join('\n'))) found.push(one)
+          else {
+            seen.add(one.print)
+            failed(one.name, 'It seems to have a password or a key in it.')
+          }
+        } catch (error) {
+          if (!(error instanceof BadSkill)) throw error
+          if (!seen.has(folder)) failed(basename(folder), error.message)
+          seen.add(folder)
+        }
+      }
+      if (!found.length) return
+      const text = found.map(({ name, about, text }) => `${found.length > 1 ? `${name}\n` : ''}${about}\n\n${text}`).join('\n\n———\n\n')
+      const why = found.flatMap(({ name, warnings }) => [...(own.find(name) ? ['It replaces the version it has now.'] : []), ...warnings].map((line) => (found.length > 1 ? `${name}: ${line}` : line))).join(' ')
+      const yes = await this.ask(run, 'learn', found.map(({ name }) => name).join(', '), { text, ...(why && { why }) })
+      if (run.closed || signal.aborted || !store.agents.has(agent)) return
+      if (!yes) return found.forEach(({ print }) => seen.add(print))
+      const saved = found.filter((one) => {
+        try {
+          const id = own.take(one)
+          if (id) store.toggleSkill(agent, agent, id, true)
+          return id !== null
+        } catch (error) {
+          failed(one.name, error instanceof BadSkill ? error.message : 'That did not work.')
+          seen.add(one.print)
+          return false
+        }
+      })
+      clearLoose(workspace)
+      if (!saved.length) return
+      for (let n = 0; n < saved.length; n++) store.records.add({ agent, kind: 'skill_saved', chain: chain.id })
+      this.note(where, `Saved ${saved.length > 1 ? 'the skills' : 'the skill'} ${saved.map(({ name }) => `“${name}”`).join(', ')}.`)
+      this.emit('skills:changed', { owner: agent })
+    } catch (error) {
+      console.error('Skills could not be saved', agent, error instanceof Error ? error.name : '')
+    }
   }
 
   /** What a run lets the agent do about itself: its memories, its rules and its skills. */
