@@ -278,6 +278,6 @@ export const makeShell = (game: Game) => {
   /** Shows which files could not be read at the start. */
   const warn = (problems: string[]) => open('problems', 'Some files could not be read', pic('alert'), `<p>Everything else in your town is still here.</p><ul class="notes gap">${problems.map((p) => `<li><span>${safe(p)}</span></li>`).join('')}</ul>`, '')
 
-  return { game, panel, talk, stage, mark, over, hud, state, desk, modal, hangUp, tally, badge, close, touch, keep, keeper, applySoon, stored, retitle, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
+  return { game, panel, talk, toast, stage, mark, over, hud, state, desk, modal, hangUp, tally, badge, close, touch, keep, keeper, applySoon, stored, retitle, leaveOpen, status, stir, hold, open, turnTo, berth, scroller, enter, leave, frame, apply, tell, hush, ask, attempt, warn }
 }
 export type Shell = ReturnType<typeof makeShell>

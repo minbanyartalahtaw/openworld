@@ -1,4 +1,5 @@
 import { type AgentEvent, type AgentStatus, type ChainView, type Fill, type Live, type Walk, follow } from '../../../shared/agent-events'
+import type { Browsing } from '../../../shared/browser'
 import type { Message, Thread } from '../../../shared/town'
 import { hearMessage } from './chats'
 import { hearPurse } from './purse'
@@ -61,6 +62,7 @@ export interface Ears {
   shelf: (id: string) => void
   files: () => void
   burn: () => void
+  pages: (now: Browsing) => void
 }
 
 /** Listens to the agents from now on. */
@@ -96,6 +98,7 @@ export const startLive = async (ears: Ears) => {
     hearPurse(wallet)
     ears.burn()
   })
+  api().on('browser:changed', ears.pages)
   const now = await api().chat.live()
   // Main answers and tells in order, so events after this answer are also newer than it.
   lives.clear()

@@ -3,10 +3,11 @@ import { type Attached, type Message, type Thread, limits } from '../../../share
 import { allReady, attach, detach, letGo, photoNow, piecesOf, putBack, readPhoto, takePieces } from '../state/attach'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
 import { dayOf, sizeOf } from '../state/files'
-import { emptied, isBusy, nowIn, readFill, usedOf } from '../state/live'
+import { emptied, isBusy, liveOf, nowIn, readFill, usedOf } from '../state/live'
 import { clockOf } from '../state/records'
 import { api } from '../state/store'
 import { type Resident, channels, nameOf, residents } from '../state/town'
+import { computerButton } from './browser'
 import { button, face, pic, safe } from './html'
 import { markdown } from './markdown'
 import { brainBox, brainButton } from './mind'
@@ -350,7 +351,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     })
   }
   const chat = (agent: Resident, calm = false) => {
-    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
+    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${computerButton(agent)}${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
     stage().querySelector('.window')!.insertAdjacentHTML('beforeend', brainBox(agent))
     readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
   }
@@ -460,6 +461,6 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
       if (lines.matches('.lines') && lines.scrollHeight - lines.clientHeight + lines.scrollTop < 300) older()
     }, true)
   }
-  return { talkbox, post, chat, peek, typed, hear, added, press }
+  return { talkbox, post, chat, peek, typed, hear, added, press, askCards: (agent: Resident) => { const live = liveOf(agent.id); return live ? askCards(agent, live) : '' } }
 }
 export type Chat = ReturnType<typeof makeChat>

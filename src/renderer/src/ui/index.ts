@@ -9,6 +9,7 @@ import { trayOf } from '../world/homes'
 import { now } from '../world/plan'
 import { timeNames } from '../world/time'
 import { makeAgents } from './agents'
+import { makeBrowser } from './browser'
 import { makeChannels } from './channels'
 import { makeChat } from './chat'
 import { makeHouse } from './house'
@@ -89,6 +90,7 @@ export const startUi = (game: Game) => {
     planner(true, item)
   })
   const terminal = makeTerminal(shell)
+  const browser = makeBrowser(shell, chat.askCards)
   const agents = makeAgents(shell, terminal.refresh)
   const planner = startPlanner(game, hud, () => {
     frame()
@@ -230,12 +232,13 @@ export const startUi = (game: Game) => {
     const hit = (e.target as HTMLElement).closest<HTMLButtonElement>('button')
     if (e.target === panel) return state.touched || state.view === 'messages' ? undefined : close()
     const beside = state.view === 'messages' && !panel.hidden
-    if (beside && over.matches && (e.target as HTMLElement).closest('#talk')) {
+    if (beside && over.matches && (e.target as HTMLElement).closest('#talk') && !hit?.matches('.pc')) {
       if (!leaveOpen()) close()
       return
     }
     if (!hit) return
     keep()
+    if (browser.press(hit.dataset)) return
     state.outside = Boolean(hit.closest('#desk, #talk'))
     if (e.detail && (hit === hour || hit.dataset.view || hit.dataset.knob)) hit.blur()
     if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
@@ -271,7 +274,11 @@ export const startUi = (game: Game) => {
     else if (brain) mind.pick(brain)
     else if ('root' in hit.dataset) attempt(() => api().app.openFolder(), () => {})
     else if (usage) mind.usage(usage)
-    else if (hit.dataset.looks) agents.appearance(hit.dataset.looks)
+    else if (hit.dataset.wipe) browser.wipe(hit.dataset.wipe)
+    else if ('surf' in hit.dataset && born) {
+      born.browser = !born.browser
+      touch()
+    } else if (hit.dataset.looks) agents.appearance(hit.dataset.looks)
     else if (memories) shelf.memory(residents.find((r) => r.id === memories)!)
     else if (skills) shelf.skillPage(skills)
     else if (by) library.reset({ who: by })
@@ -396,6 +403,7 @@ export const startUi = (game: Game) => {
     e.preventDefault()
     const form = e.target as HTMLElement
     if (form.dataset.form === 'chat') return chat.post(form)
+    if (form.dataset.form === 'visit') return browser.visit(form.querySelector('input')!.value.trim())
     if (shelf.submit(form)) return
     if (/^(agent|channel) /.test(state.showing) && ['agent', 'draft'].includes(form.dataset.form!)) return keep()
     const input = form.querySelector('input')!
@@ -472,7 +480,8 @@ export const startUi = (game: Game) => {
       agents.heard(id)
     },
     files: library.heard,
-    burn: shop.renew
+    burn: shop.renew,
+    pages: browser.hear
   }
   void settings.refresh().then(() => {
     if (brains.providers.length && brains.providers.every((p) => !p.way) && (!state.showing || messages.resting()) && !game.designing) settings.welcome()

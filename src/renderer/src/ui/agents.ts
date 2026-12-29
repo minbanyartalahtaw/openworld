@@ -7,6 +7,7 @@ import { besideOf, figureOf, houseOf, itemOf } from './icons'
 import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
+import { browserFields } from './surf'
 import { terminalFields } from './terminal'
 
 const hats: [AgentKind, string, string][] = [['coordinator', 'Crown', 'Banner'], ['frontend', 'Beret', 'Paintbrush'], ['logo', 'Pointed hat', 'Pencil'], ['build', 'Helmet', 'Hammer'], ['research', 'Explorer hat', 'Magnifying glass']]
@@ -66,6 +67,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
       <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-skills="${id}"><b>Skills</b><span><i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
       <h3>AI</h3>${mindFields(r.mind)}
       ${terminalFields(r.terminal)}
+      ${browserFields(r)}<ul class="facts wipe"><li><button data-wipe="${id}"><b>Clear its browser</b><i></i></button></li></ul>
       <h3>Rules</h3><ul class="set">${profileOf(r).switches.map(([text, on], i) => switchRow(text, on, `data-rule="${id}:${i}"`)).join('')}</ul>
       <ul class="facts"><li><button data-folder="${id}"><b>Open its folder on this computer</b><i></i></button></li><li><button data-fresh="${id}"><b>Forget our conversation</b><i></i></button></li></ul>
       <h3>Channels</h3>${mine.length ? `<ul class="facts">${mine.map((c) => `<li><button data-channel="${c.id}"><b>${safe(c.name)}</b><i></i></button></li>`).join('')}</ul>` : '<p>Not in a channel yet.</p>'}
@@ -89,6 +91,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     open('shape', 'Create New Agent', `<span id="face">${face(next)}</span>`, `${fields(next)}
       <h3>AI</h3>${mindFields(next.mind)}
       ${terminalFields(next.terminal)}
+      ${browserFields(next)}
       ${looks(next)}
       <div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Create New Agent', 'go', 'form="agent"')}</div>`)
     state.born = next
@@ -133,8 +136,8 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     state.lost = why ? `The name stays ${r.name}. ${text ? why : 'It cannot be empty.'}` : gap && 'The instructions stay as they were. They cannot be empty.'
     const seen = () => JSON.stringify([r.name, r.instructions, r.kind, r.color, r.mind])
     const before = seen()
-    const { kind, color, mind, terminal } = born
-    Object.assign(r, { kind, color, mind, terminal, name: why ? r.name : text, instructions: guide || r.instructions })
+    const { kind, color, mind, terminal, browser } = born
+    Object.assign(r, { kind, color, mind, terminal, browser, name: why ? r.name : text, instructions: guide || r.instructions })
     retitle(r.name)
     if (seen() !== before) applySoon()
     stored()
