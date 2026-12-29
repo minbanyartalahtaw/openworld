@@ -2,11 +2,11 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 import type { HookCallback, HookJSONOutput, ModelInfo, Options, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import type { Choice, WayInfo } from '../../../shared/agent-events'
-import { markName } from '../processes'
+import { cleaned, secretName } from '../environment'
 import type { Act, AgentProvider, Background, Output, ProviderState, RunAct, Step, Tool, Turn } from '../provider'
 import { ProviderTrouble } from '../provider'
 import type { Box } from '../terminal'
@@ -56,32 +56,18 @@ export async function* withPrivacy(messages: AsyncIterable<SDKMessage>): AsyncGe
 /** The only settings of the user's own Claude that count here: where it is signed in, and through which service. */
 const signIn = /^CLAUDE_(CONFIG_DIR|CODE_(USE_\w+|OAUTH_TOKEN|SKIP_\w+_AUTH|GIT_BASH_PATH|CLIENT_\w+))$/
 
-const secretName = /TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL|_AUTH$|COOKIE/i
 const needed = /^(?:ANTHROPIC_|CLAUDE_)/
 const cloud = /^(?:AWS_|GOOGLE_|GCLOUD_|AZURE_|ANTHROPIC_|CLAUDE_)/
 
 interface Door { env: Record<string, string | undefined>; hidden: string | null; secrets: string[] }
 
 function environment(key: string | null, box: Box | null = null): Door {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || signIn.test(name)))
+  let env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('CLAUDE') || signIn.test(name)))
   if (key) {
     for (const other of ['ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN']) delete env[other]
     env['ANTHROPIC_API_KEY'] = key
   }
-  const mounted = env['APPDIR']
-  if (box) {
-    const keep = Object.keys(env).some((name) => name.startsWith('CLAUDE_CODE_USE_')) ? cloud : needed
-    for (const name of Object.keys(env)) if (secretName.test(name) && !keep.test(name)) delete env[name]
-    for (const name of ['APPDIR', 'APPIMAGE', 'ARGV0', 'OWD', 'ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'BASH_ENV', 'ENV']) delete env[name]
-    if (mounted) for (const name of ['LD_LIBRARY_PATH', 'XDG_DATA_DIRS', 'GSETTINGS_SCHEMA_DIR']) env[name] = env[name]?.split(':').filter((part) => part && !part.startsWith(mounted)).join(':') || undefined
-    env['PATH'] = box.path.split(delimiter).filter((part) => !mounted || !part.startsWith(mounted)).join(delimiter)
-    env[markName] = box.mark
-    env['CLAUDE_CODE_TMPDIR'] = box.temp
-    if (box.mode === 'own') {
-      for (const name of ['SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'GPG_AGENT_INFO', 'XAUTHORITY']) delete env[name]
-      Object.assign(env, { TMPDIR: box.temp, XDG_CACHE_HOME: join(box.temp, 'cache'), npm_config_cache: join(box.temp, 'npm') })
-    }
-  }
+  if (box) env = { ...cleaned(env, box, Object.keys(env).some((name) => name.startsWith('CLAUDE_CODE_USE_')) ? cloud : needed), CLAUDE_CODE_TMPDIR: box.temp }
   const [name, pipe] = env['ANTHROPIC_API_KEY'] ? ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR'] : ['CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR']
   let hidden: string | null = null
   if (process.platform !== 'win32' && env[name]) {
