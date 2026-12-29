@@ -153,7 +153,7 @@ test('a removed note comes back in its old place', async () => {
 test('a saved town comes back, and a map that makes no sense is refused but keeps the rest', async () => {
   const [a] = await addAgents('Ann')
   const town: Town = { map: structuredClone(pack(now.plan)), time: 'evening', color: '#20b978' }
-  const agent: Agent = { id: a.id, kind: 'logo', name: 'Ann', color: a.color, beside: null, trait: a.trait, slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, profile: newProfile() }
+  const agent: Agent = { id: a.id, kind: 'logo', name: 'Ann', color: a.color, beside: null, trait: a.trait, slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false, profile: newProfile() }
   expect(restore({ ...structuredClone(empty), town, agents: [agent] })).toBe(true)
   expect(pack(now.plan)).toEqual(town.map)
   expect(residents.map((r) => r.name)).toEqual(['Ann'])

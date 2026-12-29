@@ -39,7 +39,7 @@ afterEach(() => {
 })
 
 let count = 0
-const agent = (name = `Agent ${++count}`) => store.agents.create({ kind: 'logo', name, color: '#f0503f', beside: null, trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }).id
+const agent = (name = `Agent ${++count}`) => store.agents.create({ kind: 'logo', name, color: '#f0503f', beside: null, trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false }).id
 const chat = (id: string) => store.readMessages({ kind: 'agent', id }, null).messages.map((m) => [m.who === id ? 'agent' : m.who, m.text, m.stopped])
 const statuses = (id: string) => events.flatMap(([who, e]) => (who === id && e.type === 'status' ? [e.status] : []))
 const idle = async () => {
@@ -345,7 +345,7 @@ test('without a connection nothing is sent, and trying again works after connect
   expect(fake.turns[0].prompt).toBe('Hello')
 })
 
-const coder = (mode: 'own' | 'full', steps: number | null = null) => store.agents.create({ kind: 'logo', name: `Coder ${++count}`, color: '#f0503f', beside: null, trait: '', slot: store.agents.list().length, instructions: 'I code.', mind: { model: null, thinking: null }, terminal: { mode, see: [], steps } })
+const coder = (mode: 'own' | 'full', steps: number | null = null) => store.agents.create({ kind: 'logo', name: `Coder ${++count}`, color: '#f0503f', beside: null, trait: '', slot: store.agents.list().length, instructions: 'I code.', mind: { model: null, thinking: null }, terminal: { mode, see: [], steps }, browser: false })
 const command = (turn: Turn, line: string, background = false): Act => ({ kind: 'run', id: 'c1', command: line, cwd: turn.folder, background })
 const lines = (id: string) => store.readMessages({ kind: 'agent', id }, null).messages.flatMap(({ ran }) => (ran ? [ran] : []))
 

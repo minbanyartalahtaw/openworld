@@ -56,7 +56,7 @@ afterEach(() => {
   rmSync(root, { recursive: true })
 })
 
-const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', beside: null, trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }).id
+const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', beside: null, trait: 'Your agent', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false }).id
 const names = () => new Map(store.agents.people().map((one) => [one.id, one.name]))
 const said = (thread: Thread) => store.readMessages(thread, null).messages.map((m) => [names().get(m.who) ?? m.who, m.text])
 const chat = (id: string) => said({ kind: 'agent', id })

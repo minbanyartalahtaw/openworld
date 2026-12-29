@@ -118,6 +118,8 @@ export interface NewAgent {
   instructions: string
   mind: Mind
   terminal: Terminal
+  /** Whether it has a browser of its own. */
+  browser: boolean
 }
 export interface Agent extends NewAgent { id: string; profile: Profile }
 /** What can change about an agent. Memories and skills are added and removed one by one. */

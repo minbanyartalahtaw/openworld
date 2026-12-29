@@ -101,7 +101,7 @@ const inStore = (work: (store: Store) => void) => {
     store.close()
   }
 }
-const ann = { kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: '', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } } satisfies NewAgent
+const ann = { kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: '', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false } satisfies NewAgent
 
 test('skill lines from before become skills once, for an agent and for everybody', () => {
   let id = ''
@@ -201,7 +201,7 @@ test('a shelf that is a link to another place is not looked at', () => {
 
 test('a removed skill of an agent comes back', () => {
   const store = openStore(join(root, 'data'), Date.now())
-  const { id } = store.agents.create({ kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: '', slot: 0, instructions: 'Hi', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } })
+  const { id } = store.agents.create({ kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: '', slot: 0, instructions: 'Hi', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false })
   const skill = store.skills(id).save(null, letters)
   store.skills(id).remove(skill)
   expect(store.skills(id).list()).toEqual([])

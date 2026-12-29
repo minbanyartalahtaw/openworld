@@ -4,7 +4,7 @@ import { type Saved, api } from './store'
 import { newTerminal } from './terminal'
 
 export const tones = ['#f0503f', '#ffb21e', '#20b978', '#2f9df4', '#9b5cf0', '#ff7fb6', '#22b8c4', '#8a5cd8', '#e8792b', '#7ba82a']
-export interface Resident extends Look { kind: AgentKind; beside: Beside | null; slot: number; instructions: string; mind: Mind; terminal: Terminal }
+export interface Resident extends Look { kind: AgentKind; beside: Beside | null; slot: number; instructions: string; mind: Mind; terminal: Terminal; browser: boolean }
 export const limit = limits.agents
 export const residents: Resident[] = []
 export const channels: Channel[] = []
@@ -42,15 +42,15 @@ export const blankAgent = (slot: number): Resident => {
   const count = (test: (r: Resident) => boolean) => residents.filter(test).length
   const kind = [...agentKinds].sort((a, b) => count((r) => r.kind === a) - count((r) => r.kind === b))[0]
   const color = [...tones].sort((a, b) => count((r) => r.color === a) - count((r) => r.color === b))[0]
-  return { kind, id: '', name: '', trait: 'Your agent', color, beside: null, slot, instructions: '', mind: townMind(), terminal: newTerminal() }
+  return { kind, id: '', name: '', trait: 'Your agent', color, beside: null, slot, instructions: '', mind: townMind(), terminal: newTerminal(), browser: false }
 }
 const profiles = new Map<string, Profile>()
 export const profileOf = (look: Look) => {
   if (!profiles.has(look.id)) profiles.set(look.id, newProfile())
   return profiles.get(look.id)!
 }
-const moveIn = ({ id, kind, name, color, beside, trait, slot, instructions, mind, terminal, profile }: Agent) => {
-  const resident: Resident = { kind, id, name, color, beside, trait, slot, instructions, mind, terminal }
+const moveIn = ({ id, kind, name, color, beside, trait, slot, instructions, mind, terminal, browser, profile }: Agent) => {
+  const resident: Resident = { kind, id, name, color, beside, trait, slot, instructions, mind, terminal, browser }
   residents.push(resident)
   residents.sort((a, b) => a.slot - b.slot)
   profiles.set(id, profile)
@@ -59,12 +59,12 @@ const moveIn = ({ id, kind, name, color, beside, trait, slot, instructions, mind
 
 /** Saves a changed agent, or makes a new one. Null when the map or the town has no room for it. */
 export const saveAgent = async (draft: Resident): Promise<Resident | null> => {
-  const { kind, name, color, beside, trait, slot, instructions, mind, terminal } = draft
+  const { kind, name, color, beside, trait, slot, instructions, mind, terminal, browser } = draft
   if (ownerAt(slot) || residents.length >= limit) return null
   const shut = land.open(slot)
   if (!shut) return null
   try {
-    const fresh = moveIn(await api().agents.create({ kind, name, color, beside, trait, slot, instructions, mind, terminal }))
+    const fresh = moveIn(await api().agents.create({ kind, name, color, beside, trait, slot, instructions, mind, terminal, browser }))
     land.settle()
     return fresh
   } catch (error) {
@@ -180,7 +180,7 @@ export const saver = new Saver(() => [
   part('me', { tasks: mine.tasks }, (_, lists) => api().me.save(lists)),
   ...residents.map((r) => {
     const { switches, tasks, routines } = profileOf(r)
-    return part(r.id, { kind: r.kind, name: r.name, color: r.color, beside: r.beside, trait: r.trait, instructions: r.instructions, mind: r.mind, terminal: r.terminal, switches, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))
+    return part(r.id, { kind: r.kind, name: r.name, color: r.color, beside: r.beside, trait: r.trait, instructions: r.instructions, mind: r.mind, terminal: r.terminal, browser: r.browser, switches, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))
   })
 ])
 export const save = () => saver.save()
