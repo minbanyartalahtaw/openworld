@@ -11,6 +11,20 @@ const names = [
   ...(process.platform === 'darwin' ? ['Library'] : process.platform === 'win32' ? ['AppData'] : ['snap'])
 ]
 
+const under = (folder: string, found: string): string[] => found.split(' ').map((name) => `${folder}/${name.replace(/_/g, ' ')}`)
+
+const browsers = process.platform === 'darwin'
+  ? [...under('Library', 'Safari Cookies Keychains Mozilla WebKit HTTPStorages Containers/com.apple.Safari Group_Containers/group.com.apple.Safari'),
+    ...under('Library/Application Support', 'Google Chromium BraveSoftware Microsoft_Edge Firefox Mozilla Vivaldi com.operasoftware.Opera Arc Zen LibreWolf')]
+  : process.platform === 'win32'
+    ? [...under('AppData/Local', 'Google Chromium BraveSoftware Microsoft/Edge Mozilla Vivaldi Opera_Software Microsoft/Credentials Microsoft/Vault'),
+      ...under('AppData/Roaming', 'Mozilla Opera_Software zen LibreWolf Waterfox Microsoft/Credentials Microsoft/Protect')]
+    : [...under('.config', 'google-chrome google-chrome-beta google-chrome-unstable google-chrome-for-testing chromium BraveSoftware microsoft-edge microsoft-edge-beta microsoft-edge-dev opera opera-beta opera-developer vivaldi vivaldi-snapshot mozilla zen epiphany falkon'),
+      ...under('.cache', 'google-chrome google-chrome-beta google-chrome-unstable chromium BraveSoftware microsoft-edge microsoft-edge-beta microsoft-edge-dev opera vivaldi mozilla zen librewolf'),
+      ...under('snap', 'firefox chromium brave opera opera-beta vivaldi microsoft-edge'),
+      ...under('.var/app', 'com.google.Chrome com.google.ChromeDev org.chromium.Chromium com.brave.Browser com.microsoft.Edge org.mozilla.firefox io.gitlab.librewolf-community net.waterfox.waterfox com.opera.Opera com.vivaldi.Vivaldi org.gnome.Epiphany com.github.Eloston.UngoogledChromium'),
+      ...under('.local/share', 'keyrings kwalletd epiphany'), '.var/app/app.zen_browser.zen', '.mozilla', '.librewolf', '.waterfox', '.zen', '.floorp']
+
 const covers = (folder: string, path: string): boolean => {
   const way = relative(folder, path)
   return way === '' || !(way === '..' || way.startsWith(`..${sep}`) || isAbsolute(way))
@@ -22,6 +36,15 @@ const forms = (path: string): string[] => {
 }
 
 export const secretPlaces = ({ home, app }: Guard): string[] => [...names.map((name) => join(home, name)), app]
+
+/** Where the user's own browsers keep their sign-ins, and where the browser of this app does. No agent gets these, not even with a yes. */
+export const browserPlaces = ({ home, app }: Guard): string[] => [...browsers.map((name) => join(home, name)), join(app, 'Partitions')]
+
+export const isBrowser = (guard: Guard, path: string): boolean =>
+  forms(path).some((form) => browserPlaces(guard).flatMap(forms).some((place) => covers(place, form)))
+
+export const holdsBrowser = (guard: Guard, path: string): boolean =>
+  forms(path).some((form) => browserPlaces(guard).flatMap(forms).some((place) => covers(form, place)))
 
 export function isSecret(guard: Guard, path: string): boolean {
   const mine = guard.mine.flatMap(forms)

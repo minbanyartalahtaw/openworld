@@ -4,7 +4,7 @@ import { inside, real, shortPath } from '../inside'
 import { shared } from '../store/library'
 import { risky } from './commands'
 import type { Act, FileAct, RunAct, Verdict } from './provider'
-import { holdsSecret, isSecret } from './secrets'
+import { holdsBrowser, holdsSecret, isBrowser, isSecret } from './secrets'
 import type { Access } from './terminal'
 
 export { inside, shortPath }
@@ -43,6 +43,9 @@ function farther(own: string, terminal: Access | undefined, path: string): Spot 
   return null
 }
 
+/** Said for the browsers of the user and their sign-ins, in every mode. There is no yes for it. */
+export const notTheirs = 'This would use the browser of the user or its saved sign-ins. That is never allowed, and you cannot ask for it. Do not try another way. If you have your own browser, use its tools, and when a site needs an account, use ask_sign_in so the user signs in there themselves. If you have none, tell the user they can turn on Browser in your settings.'
+
 /** A search pattern that could climb out of the folder. */
 const climbs = (pattern: string): boolean =>
   isAbsolute(pattern) || /^[~/\\]|\.\.|[{,]\.[,}]|\0/.test(pattern) || /^[a-z]:/i.test(pattern)
@@ -60,6 +63,7 @@ function judgeCommand({ own, shared: common, terminal }: Reach, act: RunAct): Ve
   const { mode, guard, temp, seen } = terminal
   const risk = risky(act.command, { cwd: act.cwd, guard, scratch: mode === 'full' ? [tmpdir()] : [], own: [own, common, temp, ...(mode === 'own' ? seen.filter(({ write }) => write).map(({ path }) => path) : [])] })
   if (!risk) return { go: 'yes', file: '' }
+  if (risk.never) return { go: 'no', why: notTheirs }
   if (risk.secret && mode === 'own') return { go: 'no', why: 'This touches a private place, such as saved keys or the folder of another agent. You cannot use it. Tell the user.' }
   return { go: 'ask', file: '', why: risk.why }
 }
@@ -72,7 +76,9 @@ function judgeFile(reach: Reach, act: FileAct, isYours: (spot: Spot) => boolean)
   if (changes && spot.place === 'skill') return { go: 'no', why: 'The files of a skill can only be read. To improve a skill of your own, use save_skill.' }
   if (spot.place === 'computer' || spot.place === 'seen') {
     const guard = reach.terminal?.guard
-    const secret = !guard || isSecret(guard, spot.file) || ((act.kind === 'search' || act.kind === 'list') && holdsSecret(guard, spot.file))
+    const searches = act.kind === 'search' || act.kind === 'list'
+    if (guard && spot.place === 'computer' && (isBrowser(guard, spot.file) || (act.kind === 'search' && holdsBrowser(guard, spot.file)))) return { go: 'no', why: notTheirs }
+    const secret = !guard || isSecret(guard, spot.file) || (searches && holdsSecret(guard, spot.file))
     if (spot.place === 'computer') return secret ? { go: 'ask', file: spot.file, why: 'It is a private place, such as saved keys or app settings, or a folder that holds one.' } : changes ? { go: 'ask', file: spot.file, why: 'This file is outside its own folders.' } : { go: 'yes', file: spot.file }
     if (secret) return { go: 'no', why: 'There are private places in this folder. Look in one of the folders inside it instead.' }
     const mayChange = reach.terminal?.seen.some(({ path, write }) => write && inside(path, spot.file) !== null)

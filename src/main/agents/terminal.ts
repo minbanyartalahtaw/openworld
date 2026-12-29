@@ -1,13 +1,13 @@
 import { execFile } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, rmdirSync, unlinkSync } from 'node:fs'
+import { existsSync, realpathSync, statSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, rmdirSync, unlinkSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import type { Seen, TerminalMode } from '../../shared/town'
 import type { TerminalReady } from '../../shared/agent-events'
-import { openings, type Guard } from './secrets'
+import { browserPlaces, openings, type Guard } from './secrets'
 
 export interface Access { mode: TerminalMode; why: string; seen: Seen[]; guard: Guard; temp: string }
-export interface Box { mode: 'own' | 'full'; read: string[]; write: string[]; temp: string; path: string; mark: string }
+export interface Box { mode: 'own' | 'full'; read: string[]; write: string[]; temp: string; path: string; mark: string; veil: string[] }
 
 const run = (file: string, args: string[], env: NodeJS.ProcessEnv, timeout: number): Promise<string | null> =>
   new Promise((resolve) => {
@@ -73,13 +73,23 @@ export class Terminals {
 
   async box(mode: 'own' | 'full', mark: string, seen: Seen[], guard: Guard, temp: string, own: string[], extra: string[]): Promise<Box> {
     const path = await this.path()
-    if (mode === 'full') return { mode, read: [], write: [], temp, path, mark }
+    if (mode === 'full') return { mode, read: [], write: [], temp, path, mark, veil: await this.veil(guard) }
     const opened = seen.map((one) => ({ write: one.write, paths: openings(guard, one.path) }))
     return {
-      mode, temp, path, mark,
+      mode, temp, path, mark, veil: [],
       write: [...own, temp, ...opened.filter(({ write }) => write).flatMap(({ paths }) => paths)],
       read: [...new Set([...own, temp, ...extra, ...opened.flatMap(({ paths }) => paths), ...system, ...toolsIn(path, this.home)])]
     }
+  }
+
+  /** What goes before a command so the folders of the user's browsers are empty for it and all it starts. */
+  async veil(guard: Guard): Promise<string[]> {
+    if (process.platform !== 'linux') return []
+    const places = [...new Set(browserPlaces(guard).filter((path) => existsSync(path) && statSync(path).isDirectory()).map((path) => realpathSync(path)))]
+    const bwrap = places.length ? findIn(await this.path(), 'bwrap') : null
+    if (!bwrap) return []
+    const before = [bwrap, '--dev-bind', '/', '/', ...places.flatMap((path) => ['--tmpfs', path]), '--die-with-parent', '--']
+    return await run(bwrap, [...before.slice(1), '/bin/true'], this.env, 5000) === null ? [] : before
   }
 
   close(): void {

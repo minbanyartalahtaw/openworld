@@ -101,12 +101,13 @@ function environment(key: string | null, box: Box | null = null): Door {
   }
 }
 
-const throughPipe = (hidden: string): NonNullable<Options['spawnClaudeCodeProcess']> => ({ command, args, cwd, env, signal }) => {
-  const child = spawn(command, args, { cwd, env, signal, stdio: ['pipe', 'pipe', 'pipe', 'pipe'], windowsHide: true })
+const throughPipe = (hidden: string | null, veil: string[] = []): NonNullable<Options['spawnClaudeCodeProcess']> => ({ command, args, cwd, env, signal }) => {
+  const [file = command, ...rest] = [...veil, command, ...args]
+  const child = spawn(file, rest, { cwd, env, signal, stdio: ['pipe', 'pipe', 'pipe', 'pipe'], windowsHide: true })
   const pipe = child.stdio[3]
   if (pipe && 'end' in pipe) {
     pipe.on('error', () => {})
-    pipe.end(hidden)
+    pipe.end(hidden ?? '')
   }
   child.stderr.resume()
   return child
@@ -129,7 +130,7 @@ const apart = (key: string | null, cwd: string, box: Box | null = null): Options
   return {
     cwd,
     env,
-    ...(hidden && { spawnClaudeCodeProcess: throughPipe(hidden) }),
+    ...((hidden || box?.veil.length) && { spawnClaudeCodeProcess: throughPipe(hidden, box?.veil) }),
     ...(box?.mode === 'own' && { sandbox: sandbox(box, secrets) }),
     pathToClaudeCodeExecutable: program(),
     settingSources: [],

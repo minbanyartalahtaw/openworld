@@ -122,6 +122,6 @@ test('Full computer reads everywhere, and asks before it changes something or op
   const at = withTerminal('full')
   expect([file(at, 'read', join(base, 'home/Pictures/a.png')), file(at, 'write', join(base, 'home/Pictures/a.png')), file(at, 'write', 'mine.txt')]).toEqual(['yes', 'ask', 'yes'])
   for (const path of ['~/.ssh/id_rsa', join(base, 'home/.config/Open World/agents/other/a')]) expect(file(at, 'read', path), path).toBe('ask')
-  expect(file(at, 'search', join(base, 'home'))).toBe('ask')
+  expect([file(at, 'search', join(base, 'home/.ssh')), file(at, 'search', join(base, 'home'))]).toEqual(['ask', 'no'])
   expect([go(at, 'ls ~/Pictures'), go(at, 'rm -rf ~/Pictures'), go(at, 'sudo reboot'), go(at, 'cat ~/.ssh/id_rsa')]).toEqual(['yes', 'ask', 'ask', 'ask'])
 })

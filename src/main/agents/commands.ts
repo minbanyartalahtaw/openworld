@@ -1,9 +1,9 @@
 import { basename, join, resolve } from 'node:path'
-import { holdsSecret, isSecret, isWithin, secretPlaces, type Guard } from './secrets'
+import { browserPlaces, holdsBrowser, holdsSecret, isBrowser, isSecret, isWithin, secretPlaces, type Guard } from './secrets'
 import { parse, type Script, type Simple, type Word } from './shell'
 
 export interface Where { cwd: string; own: string[]; guard: Guard; scratch?: string[] }
-export interface Risk { why: string; secret: boolean }
+export interface Risk { why: string; secret: boolean; never: boolean }
 
 const manyFiles = 10
 
@@ -28,7 +28,8 @@ const why = {
   secret: 'It touches a private place, such as saved keys, app settings or the folder of another agent.',
   write: 'It changes files outside its own folders.',
   hidden: 'The app cannot tell what this command really runs.',
-  settings: 'It changes your own settings for git.'
+  settings: 'It changes your own settings for git.',
+  browser: 'It uses your own browser or its sign-ins.'
 } as const
 type Reason = keyof typeof why
 
@@ -46,6 +47,9 @@ const online = set('aws gcloud az heroku vercel netlify firebase wrangler fly fl
 const remote = set('ssh scp sftp ftp lftp mosh telnet rsh rcp')
 const mails = set('mail mailx sendmail mutt neomutt msmtp swaks')
 const killers = set('pkill killall xkill taskkill skill kill-port fkill')
+const theirs = /^(?:google[- ]chrome|chrome$|chromium|brave|firefox|librewolf|waterfox|floorp|zen(?:-browser)?$|msedge|microsoft[- ]edge|opera(?:-|$)|vivaldi|safari$|epiphany|falkon|iexplore|x-www-browser|www-browser|sensible-browser|gnome-www-browser)/i
+const launchers = set('xdg-open open start gio explorer flatpak snap gtk-launch wslview cygstart Start-Process kde-open kioclient')
+const borrowed = /--(?:remote-debugging-(?:port|pipe|address)|user-data-dir|cookies-from-browser)\b|\bbrowser_?cookie3?\b|\bpycookiecheat\b|\bchrome-cookies-secure\b|\bSafe Storage\b/i
 const starters = set('if then else elif do while until ! { } time coproc')
 const wrappers: Record<string, RegExp> = {
   env: /^(?:-u|--unset|-C|--chdir|-S)$/, nohup: /^$/, setsid: /^$/, time: /^(?:-f|-o)$/, nice: /^-n$/, ionice: /^-[cnp]$/, timeout: /^(?:-s|-k|--signal|--kill-after)$/,
@@ -53,11 +57,17 @@ const wrappers: Record<string, RegExp> = {
   unbuffer: /^$/, caffeinate: /^-[tw]$/, winpty: /^$/, strace: /^-[oepsu]$/, chronic: /^$/
 }
 
-export function risky(command: string, where: Where): Risk | null {
+export const risky = (command: string, where: Where): Risk | null => check(command, where, true) ?? check(command, where, false)
+
+/** `strict` looks only for the user's own browsers, through every other finding, because no yes makes those fine. */
+function check(command: string, where: Where, strict: boolean): Risk | null {
   const { guard } = where
+  const [isPrivate, holdsPrivate, places] = strict ? [isBrowser, holdsBrowser, browserPlaces(guard)] : [isSecret, holdsSecret, secretPlaces(guard)]
   let cwd: string | null = where.cwd
   const fetched = new Set<string>()
-  const found = (reason: Reason): Risk => ({ why: why[reason], secret: reason === 'secret' })
+  const found = (reason: Reason): Risk | null => strict
+    ? reason === 'secret' || reason === 'browser' ? { why: why.browser, secret: true, never: true } : null
+    : { why: why[reason], secret: reason === 'secret', never: false }
   const variables = (): Map<string, string> => new Map([['HOME', guard.home], ['PWD', '.'], ['USERPROFILE', guard.home]])
 
   const place = (text: string): string | null => {
@@ -77,8 +87,8 @@ export function risky(command: string, where: Where): Risk | null {
       if (!part || /^[a-z][a-z+.-]*:\/\//i.test(part) || /^\/\//.test(part)) return false
       const path = place(part)
       if (!path) return false
-      if (isSecret(guard, path)) return true
-      return word.glob && secretPlaces(guard).some((secret) => matches(path, secret)) && !isWithin(where.own, path.replace(/[*?[{].*$/, ''))
+      if (isPrivate(guard, path)) return true
+      return word.glob && places.some((secret) => matches(path, secret)) && !isWithin(where.own, path.replace(/[*?[{].*$/, ''))
     })
   }
 
@@ -86,10 +96,10 @@ export function risky(command: string, where: Where): Risk | null {
     let rest = text
     for (const folder of [...guard.mine, ...where.own]) for (const form of [folder, folder.replace(/ /g, '\\ ')]) rest = rest.split(form).join(' ')
     const home = escaped(guard.home)
-    const places = secretPlaces(guard).map((path) => path.startsWith(guard.home) ? `(?:~|\\$HOME|\\$\\{HOME\\}|${home})${escaped(path.slice(guard.home.length))}` : escaped(path))
-    return new RegExp(`(?:${places.join('|')})(?![\\w-])`).test(rest)
-      || /\/proc\/[^/\s]+\/environ/.test(rest)
-      || /(?:^|[\s"'`=(,/])\.(?:ssh|gnupg|aws|password-store)(?:[/"'`\s),]|$)|\.credentials\.json|\bid_(?:rsa|ed25519|ecdsa)\b/.test(rest)
+    const told = places.map((path) => path.startsWith(guard.home) ? `(?:~|\\$HOME|\\$\\{HOME\\}|${home})${escaped(path.slice(guard.home.length))}` : escaped(path))
+    return new RegExp(`(?:${told.join('|')})(?![\\w-])`).test(rest)
+      || (strict ? borrowed : /\/proc\/[^/\s]+\/environ/).test(rest)
+      || !strict && /(?:^|[\s"'`=(,/])\.(?:ssh|gnupg|aws|password-store)(?:[/"'`\s),]|$)|\.credentials\.json|\bid_(?:rsa|ed25519|ecdsa)\b/.test(rest)
   }
 
   const every = (script: Script, before = false): Risk | null => {
@@ -108,6 +118,7 @@ export function risky(command: string, where: Where): Risk | null {
   const simple = (one: Simple, line: boolean): Risk | null => {
     const { words, redirects, inner } = one
     for (const word of [...words, ...redirects.filter(({ op }) => !op.startsWith('<<')).map(({ to }) => to)]) if (secretWord(word)) return found('secret')
+    if (words.some(({ text }) => borrowed.test(text)) && strict) return found('browser')
     for (const script of inner) {
       const risk = every(script)
       if (risk) return risk
@@ -133,7 +144,9 @@ export function risky(command: string, where: Where): Risk | null {
     const verb = plain[0]?.text ?? ''
     const fetching = fromNet(one)
 
-    if (admin.has(name)) return found('admin')
+    if (strict && (theirs.test(name) || (name === 'secret-tool' && verb !== 'store'))) return has('--version', '--help') ? null : found('browser')
+    if (strict && launchers.has(name) && texts.some((text) => /^https?:|\.html?$/i.test(text) || (['open', 'flatpak', 'snap', 'gtk-launch', 'start', 'Start-Process'].includes(name) && theirs.test(text.replace(/^(?:com|org|io|net)\.\w+\./, '')) && !reads.has(verb) && !['install', 'remove'].includes(verb)))) return found('browser')
+    if (admin.has(name)) return found('admin') ?? run(rest.slice(texts.findIndex((text) => !text.startsWith('-'))), one, line)
     if (machine.has(name) || name.startsWith('mkfs.')) return name === 'mount' && !rest.length ? null : found('machine')
     if (services.has(name)) return reads.has(verb) || has('-l', '-a', '--version') || verb === 'read' || (name === 'sysctl' && !has('-w', '-p') && !texts.some((text) => text.includes('='))) ? null : found('machine')
 
@@ -178,7 +191,7 @@ export function risky(command: string, where: Where): Risk | null {
 
     const code = [...texts, one.body ?? ''].join('\n')
     if (interpreters.has(name) || secretly(name)) {
-      if (secretText(code)) return found('secret')
+      if (secretText(code) || (strict && /\bwebbrowser\b/.test(code) && name.startsWith('python'))) return found('secret')
       if (interpreters.has(name)) {
         if (fetching || (line && !texts.some((text) => /^-(?:[a-zA-Z]*[cempr]|-eval|-print)$/.test(text)) && !plain.length)) return found('download')
         if (verb && fetched.has(basename(verb)) && !letter(/[cem]/)) return found('download')
@@ -279,7 +292,7 @@ export function risky(command: string, where: Where): Risk | null {
   const secretly = (name: string): boolean => ['awk', 'gawk', 'sqlite3', 'xxd', 'jq', 'sed'].includes(name)
   const roams = (words: Word[]): boolean => (words.length ? words : [{ text: '.', loose: false, glob: false, quoted: false }]).some((word) => {
     const path = place(word.text)
-    return path !== null && holdsSecret(guard, path)
+    return path !== null && holdsPrivate(guard, path)
   })
 
   const getting = (name: string, rest: Word[]): Risk | null => {
