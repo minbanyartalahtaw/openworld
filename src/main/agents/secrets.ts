@@ -6,7 +6,7 @@ export interface Guard { home: string; app: string; mine: string[] }
 
 const names = [
   '.ssh', '.gnupg', '.config', '.claude', '.claude.json', '.aws', '.azure', '.kube', '.docker', '.netrc', '.npmrc', '.pypirc', '.git-credentials',
-  '.password-store', '.mozilla', '.thunderbird', '.local/share/keyrings', '.local/share/kwalletd', '.bash_history', '.zsh_history', '.python_history', '.node_repl_history',
+  '.password-store', '.mozilla', '.thunderbird', '.local/share/keyrings', '.local/share/kwalletd', '.local/share/opencode', '.bash_history', '.zsh_history', '.python_history', '.node_repl_history',
   '.cargo/credentials', '.cargo/credentials.toml', '.codex', '.gemini', '.copilot', '.grok', '.var',
   ...(process.platform === 'darwin' ? ['Library'] : process.platform === 'win32' ? ['AppData'] : ['snap'])
 ]
