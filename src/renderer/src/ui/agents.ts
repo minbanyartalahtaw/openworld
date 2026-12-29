@@ -65,7 +65,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
       <ul class="facts"><li><button data-looks="${id}"><b>Appearance</b><span>${hatName(r)}<s style="--c:${r.color}"></s><i></i></span></button></li>
       <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-skills="${id}"><b>Skills</b><span><i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
       <h3>AI</h3>${mindFields(r.mind)}
-      <h3>Terminal</h3>${terminalFields(r.terminal)}
+      ${terminalFields(r.terminal)}
       <h3>Rules</h3><ul class="set">${profileOf(r).switches.map(([text, on], i) => switchRow(text, on, `data-rule="${id}:${i}"`)).join('')}</ul>
       <ul class="facts"><li><button data-folder="${id}"><b>Open its folder on this computer</b><i></i></button></li><li><button data-fresh="${id}"><b>Forget our conversation</b><i></i></button></li></ul>
       <h3>Channels</h3>${mine.length ? `<ul class="facts">${mine.map((c) => `<li><button data-channel="${c.id}"><b>${safe(c.name)}</b><i></i></button></li>`).join('')}</ul>` : '<p>Not in a channel yet.</p>'}
@@ -88,7 +88,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     const next = blankAgent(slot)
     open('shape', 'Create New Agent', `<span id="face">${face(next)}</span>`, `${fields(next)}
       <h3>AI</h3>${mindFields(next.mind)}
-      <h3>Terminal</h3>${terminalFields(next.terminal)}
+      ${terminalFields(next.terminal)}
       ${looks(next)}
       <div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Create New Agent', 'go', 'form="agent"')}</div>`)
     state.born = next

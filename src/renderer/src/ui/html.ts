@@ -20,6 +20,9 @@ const toneNames: Record<string, string> = {
 export const toneName = (tone: string) => toneNames[tone] ?? tone
 export const toneButtons = (tones: string[], now: string, attr: string) => `<div class="tones">${tones.map((t) => `<button type="button" style="background:${t}" title="${toneName(t)}" aria-label="${toneName(t)}" aria-pressed="${t === now}" data-${attr}="${t}"></button>`).join('')}</div>`
 export const switchRow = (text: string, on: boolean, attrs: string) => `<li><span>${text}</span><button class="switch" role="switch" aria-checked="${on}" aria-label="${text}" ${attrs}></button></li>`
+/** A small round button that says more while the mouse or the keyboard is on it. */
+export const why = (id: string, title: string, text: string) => `<button type="button" class="why" aria-label="${title}" aria-describedby="tip-${id}">!<small class="tip" id="tip-${id}" role="tooltip"><strong>${title}</strong>${text}</small></button>`
+export const topic = (name: string, more: string) => `<div class="topic"><h3>${name}</h3>${more}</div>`
 export const pageEnd = (drop: string, next: string) => `<div class="ask end">${button('Delete', 'stop', drop)}${next}</div>`
 /** Says under a field why it is not saved. An empty `why` takes that away. */
 export const flaw = (field: HTMLElement, why: string) => {

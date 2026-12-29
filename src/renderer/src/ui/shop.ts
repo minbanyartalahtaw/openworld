@@ -3,7 +3,7 @@ import { type Decor, type Look, decorNames } from '../../../shared/town'
 import { buy, loadPurse, mayPlace, purse } from '../state/purse'
 import { residents } from '../state/town'
 import { decors } from '../world/plan'
-import { bare, pic, safe } from './html'
+import { bare, pic, safe, why } from './html'
 import { gardenOf, houseOf, icons, itemOf } from './icons'
 import type { Shell } from './shell'
 
@@ -23,7 +23,7 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
   const photo = (src: string) => `<img src="${src}" alt="" draggable="false">`
   const scene = (...views: [string, string][]) => `<div class="scene">${views.map(([src, text]) => `<figure>${photo(src)}<figcaption>${text}</figcaption></figure>`).join('')}</div>`
   const itemPic = (item: Priced) => photo(itemOf({ ...(host() ?? model), beside: item }))
-  const wallet = () => `${pic('flame')}<b>${purse.burn} Burn</b><button class="why" aria-label="How to get Burn" aria-describedby="tip-burn">!<small class="tip" id="tip-burn" role="tooltip"><strong>How to get Burn</strong>Just talk to your agents. The more you talk, the more Burn you earn. Each finished answer brings ${burnRules.answer}.</small></button>`
+  const wallet = () => `${pic('flame')}<b>${purse.burn} Burn</b>${why('burn', 'How to get Burn', `Just talk to your agents. The more you talk, the more Burn you earn. Each finished answer brings ${burnRules.answer}.`)}`
   const look = (item: string, name: string, image: string, on: boolean) => `<button class="try" data-try="${item}" aria-pressed="${on}" aria-label="Look at ${name}">${image}<b>${name}</b></button>`
   const card = (item: Good, image: string, on: boolean) => {
     const { name, price } = offers[item]

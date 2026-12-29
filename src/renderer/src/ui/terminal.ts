@@ -2,13 +2,13 @@ import type { Seen, Terminal, TerminalMode } from '../../../shared/town'
 import { limits, terminalModes, usualSteps } from '../../../shared/town'
 import { api } from '../state/store'
 import { canUse, folderName, loadTerminals, modeNames, stepChoices, terminals, withFolder, withWriting, withoutFolder } from '../state/terminal'
-import { button, safe } from './html'
+import { button, safe, topic, why } from './html'
 import type { Shell } from './shell'
 
 const about: Record<TerminalMode, string> = {
-  off: '<p>This agent cannot run commands.</p>',
-  own: '<p>It can run commands, but only in these folders.</p>',
-  full: '<p class="care">This agent can see and use everything on this computer, as you can. It asks you before risky commands.</p>'
+  off: '',
+  own: '',
+  full: '<p class="care">It can use everything on this computer. It asks before risky commands.</p>'
 }
 const always = (name: string) => `<li><b>${name}</b><span>Can change</span></li>`
 
@@ -19,14 +19,14 @@ const folders = (see: Seen[]) => `<h4 id="sees">Folders it can use</h4><ul class
 
 const body = (terminal: Terminal) => {
   const { mode, see, steps } = terminal
-  const { why } = terminals.ready
   const modes = terminalModes.map((one) => `<button type="button" data-access="${one}" aria-pressed="${one === mode}" ${canUse(one) || one === mode ? '' : 'disabled'}>${modeNames[one]}</button>`).join('')
   const most = `<option value="">Default (${usualSteps(mode)})</option>${stepChoices(terminal).map((n) => `<option value="${n}" ${n === steps ? 'selected' : ''}>${n}</option>`).join('')}`
-  return `<div class="seg" role="group" aria-label="Terminal">${modes}</div>${about[mode]}${why && !(canUse('own') && canUse('full')) ? `<p>${safe(why)}</p>` : ''}
+  return `<div class="seg" role="group" aria-label="Terminal">${modes}</div>${about[mode]}${terminals.ready.why && !(canUse('own') && canUse('full')) ? `<p>${safe(terminals.ready.why)}</p>` : ''}
     ${mode === 'own' ? folders(see) : ''}
-    <div class="most"><label for="pick-steps">Step limit</label><select class="field" id="pick-steps" data-mind="steps" aria-describedby="most">${most}</select><p id="most">How many commands and other steps fit in one answer.</p></div>`
+    <div class="most"><label for="pick-steps">Step limit</label><select class="field" id="pick-steps" data-mind="steps" aria-describedby="tip-terminal">${most}</select></div>`
 }
-export const terminalFields = (terminal: Terminal) => `<div class="reach" data-of="terminal">${body(terminal)}</div>`
+const more = why('terminal', 'What it can use', '<b>Off:</b> no commands.<br><b>Own folders:</b> only folders you choose.<br><b>Full computer:</b> everything, but it asks before risky commands.<br><b>Step limit:</b> how many steps fit in one answer.')
+export const terminalFields = (terminal: Terminal) => `${topic('Terminal', more)}<div class="reach" data-of="terminal">${body(terminal)}</div>`
 
 export const makeTerminal = ({ panel, state, attempt, tell, touch }: Shell) => {
   const draw = (focus?: string) => {

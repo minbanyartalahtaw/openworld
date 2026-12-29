@@ -12,19 +12,19 @@ export const select = (what: string, title: string, options: string) => `<label>
 const same = (now: string, name: string | undefined) => option('', name ? `Default (${name})` : 'Default', now)
 
 /** The lists of models and thinking levels. */
-export const lists = (model: Model | null, thinking: string | null, real: Model, uses = '') => {
+export const lists = (model: Model | null, thinking: string | null, real: Model, own = false) => {
   const now = model ? keyOf(model) : ''
   const known = brains.providers.some((p) => p.models.some((m) => keyOf({ provider: p.id, id: m.id }) === now))
   const models = brains.providers.map((p) => `<optgroup label="${safe(p.name)}">${p.models.map((m) => option(keyOf({ provider: p.id, id: m.id }), m.name, now)).join('')}</optgroup>`).join('')
   const levels = levelsOf(real)
   const about = choiceOf(real)?.about
   const lost = thinking && !levels.some((l) => l.id === thinking) ? option(thinking, nameOfLevel(real, thinking), thinking) : ''
-  return select('model', uses ? 'Model' : 'Default model', `${uses ? same(now, nameOfModel(brains.settings.model)) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`)
-    + select('thinking', uses ? 'Thinking' : 'Default thinking level', `${uses ? same(thinking ?? '', levels.find((l) => l.id === brains.settings.thinking)?.name) : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
-    + (about || uses ? `<p>${uses ? `Uses ${safe(uses)}.` : `${safe(nameOfModel(real))}:`} ${about ? `${safe(about)}.` : ''}</p>` : '')
+  return select('model', own ? 'Model' : 'Default model', `${own ? same(now, nameOfModel(brains.settings.model)) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`)
+    + select('thinking', own ? 'Thinking' : 'Default thinking level', `${own ? same(thinking ?? '', levels.find((l) => l.id === brains.settings.thinking)?.name) : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
+    + (about && !own ? `<p>${safe(nameOfModel(real))}: ${safe(about)}.</p>` : '')
 }
 
-const mindLists = (mind: Mind) => linked() === 'no' ? '<p>No AI is connected. Connect one in App Settings, under AI Provider. Then you can choose a model here.</p>' : lists(mind.model, mind.thinking, effective(mind).model, describe(mind))
+const mindLists = (mind: Mind) => linked() === 'no' ? '<p>No AI is connected. Connect one in App Settings, under AI Provider. Then you can choose a model here.</p>' : lists(mind.model, mind.thinking, effective(mind).model, true)
 /** The model and thinking level of one agent, inside its settings or while it is being made. */
 export const mindFields = (mind: Mind) => `<div class="mind" data-of="agent">${mindLists(mind)}</div>`
 
