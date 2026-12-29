@@ -6,7 +6,7 @@ import { type Game, type Pick, statusText } from '../world/game'
 import { seatAll } from '../world/homes'
 import { now, room } from '../world/plan'
 import type { Place } from '../world/village'
-import { button, face, find, pic, safe } from './html'
+import { bend, button, face, find, pic, safe } from './html'
 
 /** Pages where something is made, changed or asked. */
 const forms = new Set(['shape', 'edit', 'ask', 'write', 'group'])
@@ -175,7 +175,7 @@ export const makeShell = (game: Game) => {
     const [was, away] = [!panel.hidden, texting() && again && !panel.contains(document.activeElement)]
     const typing = again && panel.contains(document.activeElement) ? document.activeElement!.id : ''
     const back = turnTo(key)
-    panel.innerHTML = `<div class="window${was && !again ? ' turn' : ''}" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<h2>${title}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}</div></div>`
+    panel.innerHTML = `<div class="window${was && !again ? ' turn' : ''}" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<h2 title="${title}">${bend(title)}</h2><button class="btn stop x" aria-label="Close" data-close>✕</button></header><div class="body">${body}</div></div>`
     const notes = [note, saver.ok ? '' : 'Saving does not work right now, so changes last until you close the app.'].filter(Boolean).map((text) => `<p class="note">${text}</p>`).join('')
     const foot = panel.querySelector('.body .foot')
     if (foot) foot.insertAdjacentHTML('beforebegin', notes)

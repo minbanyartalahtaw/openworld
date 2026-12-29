@@ -1,7 +1,7 @@
 import type { FileKind, LibraryFile } from '../../../shared/town'
 import { type Sift, cells, dayOf, downloadFile, files, kinds, makerOf, nameOfFile, openShared, peekFile, readFiles, shared, sifted, sizeOf } from '../state/files'
 import { residents } from '../state/town'
-import { bare, button, face, find, none, pic, safe } from './html'
+import { bare, bend, button, face, find, none, pic, safe } from './html'
 import type { Shell } from './shell'
 
 /** So many rows are drawn at once, however many files there are. */
@@ -13,7 +13,7 @@ export const makeLibrary = ({ panel, state, open, tell }: Shell) => {
   let want = { ...all }
   let shown = page
 
-  const row = (f: LibraryFile) => `<li class="agent file" style="--team:${kinds[f.kind].tone}" data-row="${f.id}">${pic(kinds[f.kind].icon)}<div><b>${safe(nameOfFile(f))}</b><span>By ${safe(makerOf(f))}. ${dayOf(f.at)}${f.place === shared ? '. Shared' : ''}</span></div><span class="pair">${button('Open', 'go', `data-file="${f.id}" aria-label="Open ${safe(nameOfFile(f))}"`)}</span></li>`
+  const row = (f: LibraryFile) => `<li class="agent file" style="--team:${kinds[f.kind].tone}" data-row="${f.id}">${pic(kinds[f.kind].icon)}<div><b title="${safe(nameOfFile(f))}">${bend(safe(nameOfFile(f)))}</b><span>By ${safe(makerOf(f))}. ${dayOf(f.at)}${f.place === shared ? '. Shared' : ''}</span></div><span class="pair">${button('Open', 'go', `data-file="${f.id}" aria-label="Open ${safe(nameOfFile(f))}"`)}</span></li>`
   const rows = () => {
     const some = sifted(want)
     const rest = some.length - shown
