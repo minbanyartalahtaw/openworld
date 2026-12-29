@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot, instructions: `Help with ${name}.`, mind: { model: null, thinking: null } })
+const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot, instructions: `Help with ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } })
 const map: MapSnapshot = {
   kind: 'open-world-map', version: 2, auto: true, own: false, fed: [], away: [], roads: [[3, 'sand']], decor: [], homes: [],
   sites: { mine: { x: 0, z: 0, turn: 0 }, library: { x: 8, z: 0, turn: 1 } }, spots: []
@@ -236,7 +236,7 @@ test('an agent from before Phase 4 opens as before, and thinks like the town', (
   writeFileSync(file, JSON.stringify({ ...before, mind: undefined, talk: undefined }))
   reopen()
   expect(store.problems()).toEqual([])
-  expect(store.agents.brief(id)).toEqual({ name: 'Ann', instructions: 'Help with Ann.', mind: { model: null, thinking: null }, talk: { session: null, heard: 0, since: 0, cost: 0, fill: null, forgot: [], version: 2 }, asksFirst: false, saves: true })
+  expect(store.agents.brief(id)).toEqual({ name: 'Ann', instructions: 'Help with Ann.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, talk: { session: null, heard: 0, since: 0, cost: 0, fill: null, forgot: [], version: 2 }, asksFirst: false, saves: true })
 })
 
 test('a model, a conversation and settings are still there after a restart', () => {

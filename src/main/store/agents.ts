@@ -94,10 +94,10 @@ export class Agents {
   }
 
   /** What an answer needs to know about the agent. */
-  brief(id: string): Pick<NewAgent, 'name' | 'instructions' | 'mind'> & { talk: Talk; asksFirst: boolean; saves: boolean } {
+  brief(id: string): Pick<NewAgent, 'name' | 'instructions' | 'mind' | 'terminal'> & { talk: Talk; asksFirst: boolean; saves: boolean } {
     const { file, instructions } = this.get(id)
     const has = (wanted: string): boolean => file.rules.some(([rule, on]) => on && rule === wanted)
-    return structuredClone({ name: file.name, instructions, mind: file.mind, talk: file.talk, asksFirst: has(askFirst), saves: has(saveMemories) })
+    return structuredClone({ name: file.name, instructions, mind: file.mind, terminal: file.terminal, talk: file.talk, asksFirst: has(askFirst), saves: has(saveMemories) })
   }
 
   /** Everybody in town, with the first line of what they are for. */
@@ -239,8 +239,8 @@ export class Agents {
   }
 
   private show({ id, file, instructions, memory }: Entry): Agent {
-    const { kind, name, color, trait, slot, mind, tasks, routines } = file
-    return structuredClone({ id, kind, name, color, trait, slot, instructions, mind, profile: { switches: file.rules, memory: memory.list(), tasks, routines } })
+    const { kind, name, color, trait, slot, mind, terminal, tasks, routines } = file
+    return structuredClone({ id, kind, name, color, trait, slot, instructions, mind, terminal, profile: { switches: file.rules, memory: memory.list(), tasks, routines } })
   }
 
   private get(id: string): Entry {

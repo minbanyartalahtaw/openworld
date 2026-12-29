@@ -22,7 +22,8 @@ export const limits = {
   /** Memories: letters in one, how many, and how many bytes of essential ones go with every message. */
   memory: 2000, memories: 256, essential: 4096,
   /** Skills: letters in the name, the description and the text, and how many are on for one agent. */
-  skillName: 60, skillAbout: 200, skill: 20_000, skillsOn: 20, skills: 200
+  skillName: 60, skillAbout: 200, skill: 20_000, skillsOn: 20, skills: 200,
+  seen: 20, path: 1000, command: 20_000, output: 40_000
 }
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */
@@ -81,6 +82,15 @@ export interface Model { provider: string; id: string }
 export interface Mind { model: Model | null; thinking: string | null }
 export const townMind = (): Mind => ({ model: null, thinking: null })
 
+export const terminalModes = ['off', 'own', 'full'] as const
+export type TerminalMode = (typeof terminalModes)[number]
+export interface Seen { path: string; write: boolean }
+export interface Terminal { mode: TerminalMode; see: Seen[]; steps: number | null }
+export const ownTerminal = (): Terminal => ({ mode: 'own', see: [], steps: null })
+export const stepLimits = { least: 10, most: 300, off: 40, on: 100 }
+export const usualSteps = (mode: TerminalMode): number => mode === 'off' ? stepLimits.off : stepLimits.on
+export const stepsOf = ({ mode, steps }: Terminal): number => steps ?? usualSteps(mode)
+
 /** What you type and pick when you make an agent. The rest of its look comes from the style pack, by `kind`. */
 export interface NewAgent {
   kind: AgentKind
@@ -90,6 +100,7 @@ export interface NewAgent {
   slot: number
   instructions: string
   mind: Mind
+  terminal: Terminal
 }
 export interface Agent extends NewAgent { id: string; profile: Profile }
 /** What can change about an agent. Memories and skills are added and removed one by one. */

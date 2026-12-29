@@ -3,7 +3,7 @@ import { limits } from '../../shared/town'
 import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
-const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null } }
+const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }
 const channel = { name: 'Team', about: '', color: '#f0503f', members: [], lead: null }
 
 test('only ids made by the app are accepted', () => {

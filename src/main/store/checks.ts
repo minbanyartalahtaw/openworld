@@ -1,6 +1,7 @@
+import { isAbsolute } from 'node:path'
 import {
-  type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type SkillText, type Spot, type Thread, type Town,
-  agentKinds, decorNames, limits, pairOf, streetNames, times, townMind
+  type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type SkillText, type Spot, type Terminal, type Thread, type Town,
+  agentKinds, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, shades, textNames, views, ways } from '../../shared/agent-events'
 import { agentId, channelId } from './ids'
@@ -96,6 +97,18 @@ export const providerId = match(/^[a-z][a-z0-9-]{0,30}$/, 'the name of an AI pro
 const model = shape<Model>({ provider: providerId, id: match(/^[\w.:/@[\]-]{1,100}$/, 'the name of a model') })
 const thinking = match(/^[a-z0-9_-]{1,20}$/i, 'a thinking level')
 export const mind = shape<Mind>({ model: maybe(model), thinking: maybe(thinking) })
+export const fullPath: Check<string> = (value, at = 'value') => {
+  const path = filled(limits.path)(value, at)
+  return isAbsolute(path) && !/\p{Cc}/u.test(path) ? path : fail(at, 'a full path')
+}
+const seen = listOf(shape<Seen>({ path: fullPath, write: flag }), limits.seen)
+export const terminal = shape<Terminal>({
+  mode: oneOf(terminalModes), steps: maybe(whole(stepLimits.least, stepLimits.most)),
+  see: (value, at = 'value') => {
+    const list = seen(value, at)
+    return new Set(list.map(({ path }) => path)).size === list.length ? list : fail(at, 'without repeats')
+  }
+})
 const group = shape<Group>({ name: line(limits.name), chats: unique(listOf(aChatId, groupLimits.chats)), shut: flag })
 export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most), budget: orElse(amount(budgetLimits.least, budgetLimits.most), () => newSettings().budget), opens: orElse(oneOf(['last', ...times]), () => newSettings().opens), text: orElse(oneOf(textNames), () => newSettings().text), picture: orElse(oneOf(pictures), () => newSettings().picture), view: orElse(oneOf(views), () => newSettings().view), list: orElse(oneOf(listSizes), () => newSettings().list), shade: orElse(oneOf(shades), () => newSettings().shade), groups: orElse(listOf(group, groupLimits.groups), () => newSettings().groups) })
 export const apiKey = match(new RegExp(`^[\\x21-\\x7e]{8,${limits.key}}$`), 'an API key')
@@ -127,7 +140,7 @@ export const linkFile = shape<{ ways: Record<string, Way | null> }>({
 
 /** The parts of an agent that live in `agent.json`. Lengths are free here: a person may have edited the file. */
 export const agentFields = {
-  kind: oneOf(agentKinds), name: line(200), color, trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind),
+  kind: oneOf(agentKinds), name: line(200), color, trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind), terminal: orElse(terminal, ownTerminal),
   switches: taskList, tasks: taskList,
   routines: listOf(tuple<[string, string]>(text(), text()))
 }
@@ -136,7 +149,7 @@ export const skillLines = orElse(listOf(tuple<[string, number]>(text(), whole(0,
 /** Skills that are turned off. */
 export const offList = orElse(listOf(text()), () => [])
 
-const typed = { kind: agentFields.kind, name: line(limits.name), color, trait: text(limits.line), instructions: filled(limits.instructions), mind }
+const typed = { kind: agentFields.kind, name: line(limits.name), color, trait: text(limits.line), instructions: filled(limits.instructions), mind, terminal }
 export const newAgent = shape<NewAgent>({ ...typed, slot })
 const shortTasks = listOf(tuple<[string, boolean]>(text(limits.message), flag), 1000)
 export const agentChanges: Check<AgentChanges> = partial<Required<AgentChanges>>({
@@ -184,7 +197,7 @@ export interface OldTown {
   map: MapSnapshot
   time: Town['time']
   mine: { notes: string[]; skills: string[]; tasks: [string, boolean][]; color: string }
-  residents: (Omit<NewAgent, 'mind'> & { id: string })[]
+  residents: (Omit<NewAgent, 'mind' | 'terminal'> & { id: string })[]
   channels: { id: string; name: string; about: string; color: string; members: string[]; lead: string | null; talk: Line[] }[]
   profiles: [string, OldProfile][]
 }
