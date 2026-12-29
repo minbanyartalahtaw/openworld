@@ -1,4 +1,5 @@
 import type { PlanLimit } from '../../../shared/agent-events'
+import { usedOf } from '../state/live'
 import { brains, effective } from '../state/mind'
 import { clockOf } from '../state/records'
 import { api } from '../state/store'
@@ -54,3 +55,14 @@ export const spentLeft = () => {
 }
 /** Asks again when the numbers on the page are old. */
 export const freshLeft = () => { if (!document.hidden && boxNow() && Date.now() - asked >= often) void renewLeft() }
+
+const contextText = (id: string) => {
+  const used = usedOf(id)
+  return used === null ? 'Nothing yet' : `${used}% used<b class="ring" data-fill="${used >= 90 ? 'full' : used >= 70 ? 'high' : ''}" style="--used:${used}%" aria-hidden="true"></b>`
+}
+/** How full the conversation of an agent is, in its settings. */
+export const contextRow = (id: string) => `<ul class="facts"><li><div><b>Context window</b><p>It will auto compact for you.</p></div><span data-context="${id}">${contextText(id)}</span></li></ul>`
+export const drawContext = (id: string) => {
+  const box = document.querySelector(`#panel [data-context="${id}"]`)
+  if (box) box.innerHTML = contextText(id)
+}

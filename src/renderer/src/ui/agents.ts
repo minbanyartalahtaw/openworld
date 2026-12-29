@@ -1,11 +1,12 @@
 import { goods, pricedNames } from '../../../shared/shop'
 import { type AgentKind, type Beside, type Look, limits } from '../../../shared/town'
+import { readFill } from '../state/live'
 import { mayUse } from '../state/purse'
 import { readSkills } from '../state/shelf'
 import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, tones } from '../state/town'
 import { besideOf, figureOf, houseOf, itemOf } from './icons'
 import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
-import { drawLeft } from './left'
+import { contextRow, drawContext, drawLeft } from './left'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
 import { browserFields } from './surf'
@@ -66,7 +67,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     open(`agent ${id}`, safe(r.name), `<span id="face">${face(r)}</span>`, `<p class="top">House ${r.slot + 1}. ${status(id)}</p>${fields(r)}
       <ul class="facts"><li><button data-looks="${id}"><b>Appearance</b><span>${hatName(r)}<s style="--c:${r.color}"></s><i></i></span></button></li>
       <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-skills="${id}"><b>Skills</b><span><i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
-      <h3>AI</h3>${mindFields(r.mind)}
+      <h3>AI</h3>${mindFields(r.mind)}${contextRow(id)}
       ${terminalFields(r.terminal)}
       ${browserFields(r)}<ul class="facts wipe"><li><button data-wipe="${id}"><b>Clear its browser</b><i></i></button></li></ul>
       <h3>Rules</h3><ul class="set">${profileOf(r).switches.map(([text, on], i) => switchRow(text, on, `data-rule="${id}:${i}"`)).join('')}</ul>
@@ -76,6 +77,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     state.born = { ...r }
     checkTerminal()
     countSkills(id)
+    readFill(id).then(() => drawContext(id)).catch((error: unknown) => console.error('No context window', error))
   }
   const heard = (id: string) => {
     if (state.showing !== `agent ${id}`) return

@@ -3,14 +3,14 @@ import { type Attached, type Message, type Thread, limits } from '../../../share
 import { allReady, attach, detach, letGo, photoNow, piecesOf, putBack, readPhoto, takePieces } from '../state/attach'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
 import { dayOf, sizeOf } from '../state/files'
-import { emptied, isBusy, liveOf, nowIn, readFill, usedOf } from '../state/live'
+import { emptied, isBusy, liveOf, nowIn } from '../state/live'
 import { clockOf } from '../state/records'
 import { api } from '../state/store'
 import { type Resident, channels, nameOf, residents } from '../state/town'
 import { computerButton } from './browser'
 import { button, face, pic, safe } from './html'
 import { markdown } from './markdown'
-import { freshLeft, leftBox } from './left'
+import { drawContext, freshLeft, leftBox } from './left'
 import { brainBox, brainButton } from './mind'
 import type { Shell } from './shell'
 import { stopButton } from './terminal'
@@ -198,17 +198,6 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
       const text = nowIn(key).here.find(([id]) => id === typing.dataset.who)?.[1].text ?? ''
       write(typing, text)
     }
-    const used = usedOf(key)
-    const fill = stage().querySelector<HTMLElement>('[data-fill]')
-    if (fill) {
-      fill.hidden = used === null
-      const text = `Current context window is ${used}%. It will auto compact for you.`
-      if (used !== null && fill.ariaLabel !== text) {
-        fill.ariaLabel = fill.firstElementChild!.textContent = text
-        fill.style.setProperty('--used', `${used}%`)
-        fill.dataset.fill = used >= 90 ? 'full' : used >= 70 ? 'high' : ''
-      }
-    }
     const hint = stage().querySelector('#hint')
     if (!hint) return
     const busy = isBusy(key)
@@ -352,9 +341,8 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     })
   }
   const chat = (agent: Resident, calm = false) => {
-    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `${leftBox(agent)}<b class="ring" role="img" tabindex="0" data-fill hidden><span></span></b>${computerButton(agent)}${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
+    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `${leftBox(agent)}${computerButton(agent)}${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
     stage().querySelector('.window')!.insertAdjacentHTML('beforeend', brainBox(agent))
-    readFill(agent.id).then(() => pulse(agent.id)).catch((error: unknown) => console.error(error))
     freshLeft()
   }
   /** What two agents wrote to each other. */
@@ -370,6 +358,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   /** Asks first, because an agent cannot remember again what it forgot. */
   const fresh = (agent: Resident) => ask(`Forget the conversation with ${safe(agent.name)}?`, `<p>${safe(agent.name)} forgets everything you talked about, and stops if it is working. You can still read all messages, and its files stay.</p>`, 'Forget', () => attempt(() => api().chat.fresh({ id: agent.id }), () => {
     emptied(agent.id)
+    drawContext(agent.id)
     tell(`${agent.name} forgot your conversation.`)
   }))
   /** The buttons of a chat. */

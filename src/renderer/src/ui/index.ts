@@ -20,7 +20,7 @@ import { makeMessages } from './messages'
 import { makeMind } from './mind'
 import { makeTerminal } from './terminal'
 import { startPlanner } from './planner'
-import { freshLeft, renewLeft, spentLeft } from './left'
+import { drawContext, freshLeft, renewLeft, spentLeft } from './left'
 import { type Section, makeSettings } from './settings'
 import { brains } from '../state/mind'
 import { makeShelf } from './shelf'
@@ -474,7 +474,7 @@ export const startUi = (game: Game) => {
       game.recall(waitsFor)
       chat.hear()
     },
-    fill: () => chat.hear(),
+    fill: drawContext,
     walk: (walk) => game.errand(walk),
     rule: (id, before, now) => {
       // Instructions you are editing right now get the new rule too, so saving them does not lose it.
