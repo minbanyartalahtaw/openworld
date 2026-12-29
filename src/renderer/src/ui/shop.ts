@@ -1,4 +1,4 @@
-import { type Good, type Priced, burnRules, isScenery, offers, pricedNames, sceneryNames } from '../../../shared/shop'
+import { type Good, type Priced, burnRules, goodOf, isPriced, offers, pricedNames, sceneryNames, spotOf } from '../../../shared/shop'
 import { type Decor, type Look, decorNames } from '../../../shared/town'
 import { buy, loadPurse, mayPlace, purse } from '../state/purse'
 import { residents } from '../state/town'
@@ -33,12 +33,13 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
 
   const houseStand = () => {
     const seen = { ...(host() ?? model), beside: tried }
-    return `${scene([itemOf(seen), offers[tried].name], [houseOf(seen), host() ? `Beside the house of ${safe(host().name)}` : 'Beside a house'])}<h3>Beside the house</h3><ul class="goods">${pricedNames.map((item) => card(item, itemPic(item), item === tried)).join('')}</ul><p class="after">Buy a thing once and use it for all your agents. Choose it in the settings of an agent, under Appearance.</p>`
+    const deal = purse.owned.includes(tried) ? `<div class="deal"><p>This is yours. Put it beside a house, or anywhere in town.</p><button class="btn go" data-place="${spotOf(tried)}"><span>Place in town</span></button></div>` : ''
+    return `${scene([itemOf(seen), offers[tried].name], [houseOf(seen), host() ? `Beside the house of ${safe(host().name)}` : 'Beside a house'])}${deal}<h3>Beside the house</h3><ul class="goods">${pricedNames.map((item) => card(item, itemPic(item), item === tried)).join('')}</ul><p class="after">Buy a thing once and use it as often as you want: beside the house of an agent (settings of the agent, under Appearance), or anywhere in town with Layout.</p>`
   }
   const decorStand = () => {
     const mine = decorNames.filter(mayPlace)
     const left = sceneryNames.filter((item) => !mayPlace(item))
-    const deal = mayPlace(viewed) ? `<p>This is yours. Place it as often as you want.</p><button class="btn go" data-place="${viewed}"><span>Place in town</span></button>` : `<p>Buy it once for <b>${isScenery(viewed) ? offers[viewed].price : 0} Burn</b>, then place it as often as you want.</p>`
+    const deal = mayPlace(viewed) ? `<p>This is yours. Place it as often as you want.</p><button class="btn go" data-place="${viewed}"><span>Place in town</span></button>` : `<p>Buy it once for <b>${offers[goodOf(viewed)!].price} Burn</b>, then place it as often as you want.</p>`
     return `${scene([icons[viewed], decors[viewed]], [gardenOf(viewed), 'In your town'])}<div class="deal">${deal}</div>
       <h3>What you have <small>${mine.length}</small></h3><ul class="goods mine">${mine.map((item) => `<li>${look(item, decors[item], pic(item), item === viewed)}</li>`).join('')}</ul>
       <h3>Buy with Burn <small>${left.length}</small></h3>${left.length ? `<ul class="goods">${left.map((item) => card(item, pic(item), item === viewed)).join('')}</ul>` : '<p>You have everything. New decorations will come here.</p>'}`
@@ -94,7 +95,7 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
       choose(good)
       attempt(() => buy(good), () => {
         renew()
-        tell(`Bought: ${offers[good].name}. ${isScenery(good) ? 'Press Place in town to put it on the map.' : 'Choose it on the Appearance page of an agent.'}`)
+        tell(`Bought: ${offers[good].name}. ${`Press Place in town to put it on the map${isPriced(good) ? ', or choose it on the Appearance page of an agent' : ''}.`}`)
       })
     } else if (spot) place(spot as Decor)
     return Boolean(look ?? item ?? next ?? spot)
