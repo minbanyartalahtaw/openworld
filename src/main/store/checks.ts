@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import {
   type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type SkillText, type Spot, type Terminal, type Thread, type Town,
-  agentKinds, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
+  agentKinds, besideNames, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, shades, textNames, views, ways } from '../../shared/agent-events'
 import { agentId, channelId } from './ids'
@@ -138,9 +138,10 @@ export const linkFile = shape<{ ways: Record<string, Way | null> }>({
   ways: (value, at = 'ways') => Object.fromEntries(Object.entries(fieldsOf(value, at)).map(([name, one]) => [providerId(name, at), maybe(way)(one, at)]))
 })
 
+const beside = maybe(oneOf(besideNames))
 /** The parts of an agent that live in `agent.json`. Lengths are free here: a person may have edited the file. */
 export const agentFields = {
-  kind: oneOf(agentKinds), name: line(200), color, trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind), terminal: orElse(terminal, ownTerminal),
+  kind: oneOf(agentKinds), name: line(200), color, beside: orElse(beside, () => null), trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind), terminal: orElse(terminal, ownTerminal),
   switches: taskList, tasks: taskList,
   routines: listOf(tuple<[string, string]>(text(), text()))
 }
@@ -149,7 +150,7 @@ export const skillLines = orElse(listOf(tuple<[string, number]>(text(), whole(0,
 /** Skills that are turned off. */
 export const offList = orElse(listOf(text()), () => [])
 
-const typed = { kind: agentFields.kind, name: line(limits.name), color, trait: text(limits.line), instructions: filled(limits.instructions), mind, terminal }
+const typed = { kind: agentFields.kind, name: line(limits.name), color, beside, trait: text(limits.line), instructions: filled(limits.instructions), mind, terminal }
 export const newAgent = shape<NewAgent>({ ...typed, slot })
 const shortTasks = listOf(tuple<[string, boolean]>(text(limits.message), flag), 1000)
 export const agentChanges: Check<AgentChanges> = partial<Required<AgentChanges>>({
@@ -197,7 +198,7 @@ export interface OldTown {
   map: MapSnapshot
   time: Town['time']
   mine: { notes: string[]; skills: string[]; tasks: [string, boolean][]; color: string }
-  residents: (Omit<NewAgent, 'mind' | 'terminal'> & { id: string })[]
+  residents: (Omit<NewAgent, 'beside' | 'mind' | 'terminal'> & { id: string })[]
   channels: { id: string; name: string; about: string; color: string; members: string[]; lead: string | null; talk: Line[] }[]
   profiles: [string, OldProfile][]
 }

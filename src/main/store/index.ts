@@ -80,7 +80,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     for (const { id, ...agent } of old.residents) {
       const own = ids.get(id)!
       const { switches = [], memory = [], skills = [], tasks = [], routines = [] } = files.get(id) ?? {}
-      if (!agents.has(own)) agents.build(own, { ...agent, mind: townMind(), terminal: ownTerminal() }, { switches, memory, skills, tasks, routines })
+      if (!agents.has(own)) agents.build(own, { ...agent, beside: null, mind: townMind(), terminal: ownTerminal() }, { switches, memory, skills, tasks, routines })
     }
     for (const note of me.notes.list()) me.notes.remove(note.id)
     for (const text of old.mine.notes) me.notes.add(text)
@@ -114,7 +114,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
       old.residents.every(({ id, ...agent }) => {
         const { profile, id: own, ...found } = agents.list().find((a) => a.id === agentIdFrom(id)) ?? ({} as Agent)
         const file = files.get(id)
-        return isDeepStrictEqual(found, { ...agent, mind: townMind(), terminal: ownTerminal(), instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && cameOver(agents.skills(own), file?.skills.map(([line]) => line) ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
+        return isDeepStrictEqual(found, { ...agent, beside: null, mind: townMind(), terminal: ownTerminal(), instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && cameOver(agents.skills(own), file?.skills.map(([line]) => line) ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
       }) &&
       old.channels.every((c) => channels.has(c.id) && said({ kind: 'channel', id: c.id }) === c.talk.length)
     )

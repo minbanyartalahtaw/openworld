@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { limits } from '../../shared/town'
+import { besideNames, limits } from '../../shared/town'
 import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
-const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }
+const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }
 const channel = { name: 'Team', about: '', color: '#f0503f', members: [], lead: null }
 
 test('only ids made by the app are accepted', () => {
@@ -32,6 +32,12 @@ test('instructions have a limit, and unknown fields are dropped', () => {
   expect(newAgent({ ...agent, id: 'mine', path: '/etc' })).toEqual(agent)
   expect(() => newAgent({ ...agent, kind: 'dragon' })).toThrow('kind')
   expect(() => newAgent({ ...agent, slot: limits.agents })).toThrow('slot')
+})
+
+test('the item beside a house is one of the known ones, or goes with the look', () => {
+  for (const beside of [...besideNames, null]) expect(newAgent({ ...agent, beside }).beside).toBe(beside)
+  expect(agentChanges({ beside: null })).toEqual({ beside: null })
+  for (const beside of ['sword', '', 1, '../lamp']) expect(() => agentChanges({ beside }), String(beside)).toThrow('beside')
 })
 
 test('changes may leave fields out, but not carry wrong ones', () => {

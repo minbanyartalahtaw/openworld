@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot, instructions: `Help with ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } })
+const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', beside: null, trait: 'Your agent', slot, instructions: `Help with ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } })
 const map: MapSnapshot = {
   kind: 'open-world-map', version: 2, auto: true, own: false, fed: [], away: [], roads: [[3, 'sand']], decor: [], homes: [],
   sites: { mine: { x: 0, z: 0, turn: 0 }, library: { x: 8, z: 0, turn: 1 } }, spots: []
@@ -50,6 +50,19 @@ test('changing an agent keeps its folder, and leaves files alone that did not ch
   reopen()
   expect(store.agents.list()[0]).toMatchObject({ id, name: 'Anna', color: '#20b978', instructions: 'Edited by hand.', profile: { tasks: [['Water', true]] } })
   expect(files('agents')).toEqual([id])
+})
+
+test('the item beside a house is kept, and an agent file from before that goes with the look', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  store.agents.update(id, { beside: 'lamp' })
+  reopen()
+  expect(store.agents.list()[0].beside).toBe('lamp')
+  const path = join(root, 'agents', id, 'agent.json')
+  const { beside, ...old } = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  expect(beside).toBe('lamp')
+  writeFileSync(path, JSON.stringify(old))
+  reopen()
+  expect(store.agents.list()[0]).toMatchObject({ id, name: 'Ann', beside: null })
 })
 
 test('names, houses and the size of the town are guarded', () => {

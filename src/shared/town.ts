@@ -101,6 +101,7 @@ export interface NewAgent {
   kind: AgentKind
   name: string
   color: string
+  beside: Beside | null
   trait: string
   slot: number
   instructions: string

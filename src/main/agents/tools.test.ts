@@ -62,7 +62,7 @@ afterEach(() => {
   rmSync(root, { recursive: true })
   vi.restoreAllMocks()
 })
-const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: '', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }).id
+const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', beside: null, trait: '', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }).id
 const idle = () => vi.waitFor(() => {
   expect(runner.live().agents.filter(([, live]) => live.status !== 'error')).toEqual([])
   expect(runner.live().chains).toEqual([])
