@@ -1,4 +1,4 @@
-import type { Sum } from '../../../shared/agent-events'
+import type { ModelChoice, Sum } from '../../../shared/agent-events'
 import type { Mind, Model } from '../../../shared/town'
 import { brains, choiceOf, describe, effective, keyOf, levelsOf, linked, modelOf, nameOfLevel, nameOfModel, pickedModel, withModel } from '../state/mind'
 import { readUsage, sumParts } from '../state/records'
@@ -6,8 +6,13 @@ import { type Resident, residents } from '../state/town'
 import { button, face, safe } from './html'
 import type { Shell } from './shell'
 
-export const option = (value: string, text: string, now: string) => `<option value="${safe(value)}" ${value === now ? 'selected' : ''}>${safe(text)}</option>`
+export const option = (value: string, text: string, now: string, more = '') => `<option value="${safe(value)}" ${value === now ? 'selected' : ''}>${safe(text)}${more}</option>`
 export const select = (what: string, title: string, options: string) => `<label><span>${title}</span><select class="field" id="pick-${what}" data-mind="${what}">${options}</select></label>`
+
+const isFree = (m: ModelChoice) => m.about === 'Free'
+const freeChip = '<i class="free">Free</i>'
+const shortName = (m: ModelChoice) => (isFree(m) && m.name.replace(/[\s-]*\(?free\)?$/i, '')) || m.name
+const allFree = (models: ModelChoice[]) => models.every(isFree)
 
 const same = (now: string, name: string | undefined) => option('', name ? `Default (${name})` : 'Default', now)
 
@@ -15,7 +20,10 @@ const same = (now: string, name: string | undefined) => option('', name ? `Defau
 export const lists = (model: Model | null, thinking: string | null, real: Model, own = false) => {
   const now = model ? keyOf(model) : ''
   const known = brains.providers.some((p) => p.models.some((m) => keyOf({ provider: p.id, id: m.id }) === now))
-  const models = brains.providers.filter((p) => p.models.length).map((p) => `<optgroup label="${safe(p.name)}">${p.models.map((m) => option(keyOf({ provider: p.id, id: m.id }), m.name, now)).join('')}</optgroup>`).join('')
+  const models = brains.providers.filter((p) => p.models.length).map((p) => {
+    const every = allFree(p.models)
+    return `<optgroup><legend>${safe(p.name)}${every ? freeChip : ''}</legend>${p.models.map((m) => option(keyOf({ provider: p.id, id: m.id }), shortName(m), now, isFree(m) && !every ? ` ${freeChip}` : '')).join('')}</optgroup>`
+  }).join('')
   const levels = levelsOf(real)
   const about = choiceOf(real)?.about
   const lost = thinking && !levels.some((l) => l.id === thinking) ? option(thinking, nameOfLevel(real, thinking), thinking) : ''
@@ -37,10 +45,13 @@ const brainBody = (mind: Mind) => {
   const offers = brains.providers.filter((p) => p.ready && p.models.length)
   const now = keyOf(model)
   const count = offers.reduce((sum, p) => sum + p.models.length, 0)
-  const models = offers.map((p) => `<h3>${offers.length > 1 ? safe(p.name) : 'Model'}</h3><div class="brains" role="group" aria-label="${safe(p.name)}">${p.models.map((m) => {
-    const key = keyOf({ provider: p.id, id: m.id })
-    return `<button data-brain="${safe(key)}" aria-pressed="${key === now}"><b>${safe(m.name)}</b>${m.about ? `<span>${safe(m.about)}</span>` : ''}</button>`
-  }).join('')}</div>`).join('')
+  const models = offers.map((p) => {
+    const every = allFree(p.models)
+    return `<h3>${offers.length > 1 ? safe(p.name) : 'Model'}${every ? freeChip : ''}</h3><div class="brains" role="group" aria-label="${safe(p.name)}">${p.models.map((m) => {
+      const key = keyOf({ provider: p.id, id: m.id })
+      return `<button data-brain="${safe(key)}" aria-pressed="${key === now}"><b>${safe(shortName(m))}${isFree(m) && !every ? ` ${freeChip}` : ''}</b>${m.about && !isFree(m) ? `<span>${safe(m.about)}</span>` : ''}</button>`
+    }).join('')}</div>`
+  }).join('')
   const levels = levelsOf(model)
   const at = levels.findIndex((level) => level.id === thinking)
   const name = safe(levels[at]?.name ?? 'Automatic')
@@ -112,7 +123,8 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
     const wanted = text.trim().toLowerCase()
     stage().querySelectorAll('#brain .brains').forEach((group) => {
       const all = [...group.querySelectorAll('button')]
-      all.forEach((one) => { one.hidden = !one.textContent.toLowerCase().includes(wanted) })
+      const free = group.previousElementSibling?.querySelector('.free') ? ' free' : ''
+      all.forEach((one) => { one.hidden = !`${one.textContent}${free}`.toLowerCase().includes(wanted) })
       group.classList.toggle('none', all.every((one) => one.hidden))
     })
   }
