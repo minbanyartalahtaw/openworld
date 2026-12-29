@@ -7,7 +7,7 @@ const send = <C extends IpcChannel>(channel: C) => (request: IpcRequest<C>): Pro
   ipcRenderer.invoke(channel, request) as Promise<IpcResponse<C>>
 
 /** The only events the page may listen to. */
-const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk', 'agent:instructions', 'memory:changed', 'skills:changed', 'library:changed', 'burn:changed']
+const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk', 'agent:instructions', 'memory:changed', 'skills:changed', 'library:changed', 'burn:changed', 'browser:changed']
 
 const api: OpenWorldApi = {
   app: { info: ask('app:info'), openFolder: ask('app:openFolder'), openLink: send('app:openLink'), problems: ask('app:problems'), readyToClose: ask('app:readyToClose') },
@@ -22,6 +22,17 @@ const api: OpenWorldApi = {
     terminal: ask('agents:terminal'),
     pickFolder: ask('agents:pickFolder'),
     stopCommand: send('agents:stopCommand')
+  },
+  browser: {
+    state: send('browser:state'),
+    visit: send('browser:visit'),
+    move: send('browser:move'),
+    tab: send('browser:tab'),
+    hand: send('browser:hand'),
+    place: send('browser:place'),
+    picture: send('browser:picture'),
+    download: send('browser:download'),
+    clear: send('browser:clear')
   },
   me: { load: ask('me:load'), save: send('me:save') },
   notes: { add: send('notes:add'), update: send('notes:update'), remove: send('notes:remove'), restore: send('notes:restore') },

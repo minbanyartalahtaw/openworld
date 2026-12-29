@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron'
 import { textSizes } from '../shared/agent-events'
+import { Browsers } from './browser'
 import { ClaudeProvider } from './agents/claude'
 import type { AgentProvider } from './agents/provider'
 import { Providers } from './agents/providers'
@@ -41,13 +42,16 @@ async function start(): Promise<void> {
   applySecurity()
   const store = openStore(dataRoot(), Date.now(), keyLock)
   const providers = new Providers(await services(), store.keys, store.links)
+  const browsers = new Browsers((state) => announce('browser:changed', state), (agent) => store.agents.workspace(agent))
   const runner = new Runner(store, providers, announce, app.getName(), new Terminals(app.getPath('userData')))
   app.on('will-quit', () => {
     runner.close()
+    browsers.close()
     store.close()
   })
-  registerIpc(store, runner, providers)
+  registerIpc(store, runner, providers, browsers)
   store.library.onChange = () => announce('library:changed', undefined)
+  browsers.sweep(app.getPath('userData'), store.agents.list().map(({ id }) => id))
   scaleText(textSizes[store.settings.load().text])
   createMainWindow()
   // Reading every folder takes a moment, so the window does not wait for it.

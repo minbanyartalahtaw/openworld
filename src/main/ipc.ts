@@ -5,12 +5,13 @@ import type { IpcChannel, IpcRequest, IpcResponse, Platform } from '../shared/ip
 import { isSamePage } from './app-url'
 import { dataRoot } from './paths'
 import type { Providers } from './agents/providers'
+import type { Browsers } from './browser'
 import type { Runner } from './agents/runner'
 import { secret } from './agents/private'
 import { isSecret, openings } from './agents/secrets'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { limits, type Terminal } from '../shared/town'
@@ -56,7 +57,7 @@ async function openPath(path: string): Promise<void> {
   if (problem) throw new Error(problem)
 }
 
-export function registerIpc(store: Store, runner: Runner, providers: Providers): void {
+export function registerIpc(store: Store, runner: Runner, providers: Providers, browsers: Browsers): void {
   handle('app:info', noPayload, () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -93,10 +94,12 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
     visible(changes.terminal)
     store.burn.check(changes.beside)
     store.agents.update(id, changes)
+    if (changes.browser === false) browsers.leave(id)
   })
   handle('agents:delete', shape({ ids: agentIds }), async ({ ids }) => {
     await runner.halt(ids)
     runner.drop(ids)
+    ids.forEach((id) => browsers.leave(id))
     return store.deleteAgents(ids)
   })
   handle('agents:restore', shape({ agents: listOf(shape({ id: anAgentId, slot }), limits.agents) }), ({ agents }) => store.restoreAgents(agents))
@@ -110,6 +113,22 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
     return hidden(path) ? { problem: 'This folder is private: it holds saved keys, or belongs to an app or an agent.' } : { path }
   })
   handle('agents:stopCommand', shape({ id: anAgentId, command: filled(200) }), async ({ id, command }) => { await runner.stopCommand(id, command) })
+
+  const owner = shape({ agent: anAgentId })
+  const allowed = (agent: string): void => { if (!store.agents.brief(agent).browser) throw new Error('This agent has no browser') }
+  handle('browser:state', owner, ({ agent }) => browsers.state(agent))
+  handle('browser:visit', shape({ agent: anAgentId, text: text(4000), fresh: flag }), ({ agent, text: said, fresh }) => {
+    allowed(agent)
+    return browsers.visit(agent, said, fresh)
+  })
+  handle('browser:move', shape({ agent: anAgentId, how: oneOf(['back', 'forward', 'reload', 'stop'] as const) }), ({ agent, how }) => browsers.move(agent, how))
+  handle('browser:tab', shape({ agent: anAgentId, id: whole(1, 1e9), close: flag }), ({ agent, id, close }) => { if (close) browsers.shut(agent, id); else browsers.choose(agent, id) })
+  handle('browser:hand', shape({ agent: anAgentId, to: oneOf(['agent', 'user'] as const) }), ({ agent, to }) => browsers.hand(agent, to))
+  const side = whole(-20_000, 20_000)
+  handle('browser:place', maybe(shape({ agent: anAgentId, x: side, y: side, width: whole(1, 20_000), height: whole(1, 20_000) })), (place) => browsers.put(place))
+  handle('browser:picture', shape({ agent: anAgentId, id: whole(1, 1e9) }), ({ agent, id }) => browsers.picture(agent, id))
+  handle('browser:download', shape({ agent: anAgentId, id: whole(1, 1e9), yes: flag }), ({ agent, id, yes }) => browsers.answer(agent, id, yes))
+  handle('browser:clear', owner, ({ agent }) => browsers.clear(agent))
 
   handle('me:load', noPayload, () => store.me.load())
   handle('me:save', ownTasks, ({ tasks }) => store.me.save(tasks))

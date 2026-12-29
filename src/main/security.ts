@@ -1,5 +1,6 @@
 import { app, session } from 'electron'
 import { isSamePage } from './app-url'
+import { isBrowserPage } from './browser'
 import { headerPolicy } from './csp'
 import { appUrl } from './window'
 
@@ -17,7 +18,14 @@ export function applySecurity(): void {
   defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   defaultSession.setPermissionCheckHandler(() => false)
 
+  // The certificates of the user on this computer are sign-ins too, so no site gets one.
+  app.on('select-client-certificate', (event, _contents, _url, _list, callback) => {
+    event.preventDefault()
+    callback()
+  })
+
   app.on('web-contents-created', (_event, contents) => {
+    if (isBrowserPage(contents)) return
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-attach-webview', (event) => event.preventDefault())
     contents.on('will-frame-navigate', (event) => {

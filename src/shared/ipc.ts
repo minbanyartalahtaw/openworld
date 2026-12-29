@@ -1,3 +1,4 @@
+import type { Browsing, Move, Place } from './browser'
 import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, TerminalReady, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
 import type { Good, Wallet } from './shop'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Sending, Skill, SkillInside, SkillText, Thread, Town } from './town'
@@ -42,6 +43,18 @@ export interface IpcContract {
   'agents:restore': { req: { agents: { id: string; slot: number }[] }; res: { agents: Agent[]; channels: Channel[] } }
   'agents:openFolder': { req: { id: string }; res: void }
   'agents:terminal': { req: void; res: TerminalReady }
+  'browser:state': { req: { agent: string }; res: Browsing }
+  /** Opens what the user typed: an address, or words to search for. False when it cannot be opened. */
+  'browser:visit': { req: { agent: string; text: string; fresh: boolean }; res: boolean }
+  'browser:move': { req: { agent: string; how: Move }; res: void }
+  'browser:tab': { req: { agent: string; id: number; close: boolean }; res: void }
+  'browser:hand': { req: { agent: string; to: 'agent' | 'user' }; res: void }
+  /** Where the page of the app left room for the browser. Null when nothing of it is seen. */
+  'browser:place': { req: Place | null; res: void }
+  /** What one tab shows now, as a picture. */
+  'browser:picture': { req: { agent: string; id: number }; res: string }
+  'browser:download': { req: { agent: string; id: number; yes: boolean }; res: void }
+  'browser:clear': { req: { agent: string }; res: void }
   'agents:pickFolder': { req: void; res: { path: string } | { problem: string } | null }
   'agents:stopCommand': { req: { id: string; command: string }; res: void }
 
@@ -151,6 +164,7 @@ export interface IpcEvents {
   /** Files came, changed or went. */
   'library:changed': void
   'burn:changed': Wallet
+  'browser:changed': Browsing
 }
 export type IpcEvent = keyof IpcEvents
 
@@ -172,6 +186,17 @@ export interface OpenWorldApi {
     terminal: Call<'agents:terminal'>
     pickFolder: Call<'agents:pickFolder'>
     stopCommand: Call<'agents:stopCommand'>
+  }
+  browser: {
+    state: Call<'browser:state'>
+    visit: Call<'browser:visit'>
+    move: Call<'browser:move'>
+    tab: Call<'browser:tab'>
+    hand: Call<'browser:hand'>
+    place: Call<'browser:place'>
+    picture: Call<'browser:picture'>
+    download: Call<'browser:download'>
+    clear: Call<'browser:clear'>
   }
   me: { load: Call<'me:load'>; save: Call<'me:save'> }
   notes: { add: Call<'notes:add'>; update: Call<'notes:update'>; remove: Call<'notes:remove'>; restore: Call<'notes:restore'> }
