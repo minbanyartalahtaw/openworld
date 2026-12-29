@@ -147,6 +147,7 @@ export interface IpcEvents {
   'skills:changed': { owner: string }
   /** Files came, changed or went. */
   'library:changed': void
+  'burn:changed': Wallet
 }
 export type IpcEvent = keyof IpcEvents
 

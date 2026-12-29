@@ -737,6 +737,15 @@ export class Runner {
     this.tell(agent, { type: 'message_done' })
     if (!post) return this.spend(run, null)
     this.spend(run, (used) => store.addMessage(where, { who: agent, name: this.nameOf(agent), text }, { stopped, to: parent?.agent ?? null, chain: chain.id }, used))
+    if (!stopped && !more) this.pay()
+  }
+
+  private pay(): void {
+    try {
+      this.emit('burn:changed', this.store.burn.earn())
+    } catch (error) {
+      console.error('The Burn was not saved', error)
+    }
   }
 
   /** Writes down what a turn used, with its message when it has one. */

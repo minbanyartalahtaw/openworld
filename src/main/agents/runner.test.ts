@@ -434,3 +434,23 @@ test('a command in the background goes on after the answer, and Stop, one stop, 
   await vi.waitFor(() => expect(running()).toEqual([]))
   expect(stopped).toHaveBeenCalledOnce()
 })
+
+test('only a finished answer brings Burn', async () => {
+  start(async function* (turn, n) {
+    yield { type: 'text', text: 'Half' }
+    if (n === 2) await forever(turn.signal)
+    if (n === 3) throw new ProviderTrouble('offline', 'No internet.')
+  })
+  const id = agent('Ann')
+  runner.send(id, 'One')
+  await idle()
+  expect(store.burn.load().burn).toBe(55)
+  runner.send(id, 'Two')
+  await vi.waitFor(() => expect(fake.turns).toHaveLength(2))
+  runner.stop(id)
+  await idle()
+  runner.send(id, 'Three')
+  await idle()
+  expect(fake.turns).toHaveLength(3)
+  expect(store.burn.load().burn).toBe(55)
+})
