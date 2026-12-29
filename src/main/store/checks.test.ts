@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { besideNames, limits } from '../../shared/town'
-import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, settings, thread } from './checks'
+import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, oneGood, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
 const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }
@@ -67,4 +67,9 @@ test('channels need different members, and a lead who is one of them', () => {
   expect(() => newChannel({ ...channel, members: Array.from({ length: limits.members + 1 }, newAgentId) })).toThrow('members')
   expect(() => changedChannel({ ...channel, id: 'c-../..' })).toThrow('id')
   expect(() => agentIds([a, a])).toThrow('repeats')
+})
+
+test('only things with a price can be bought', () => {
+  expect(oneGood({ item: 'lamp', price: 0 })).toEqual({ item: 'lamp' })
+  for (const bad of [{ item: 'banner' }, { item: 'castle' }, { item: null }, {}, null]) expect(() => oneGood(bad)).toThrow()
 })

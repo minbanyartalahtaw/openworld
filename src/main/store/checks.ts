@@ -4,6 +4,7 @@ import {
   agentKinds, besideNames, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, shades, textNames, views, ways } from '../../shared/agent-events'
+import { type Good, goodNames } from '../../shared/shop'
 import { agentId, channelId } from './ids'
 
 /** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
@@ -145,6 +146,10 @@ export const agentFields = {
   switches: taskList, tasks: taskList,
   routines: listOf(tuple<[string, string]>(text(), text()))
 }
+export interface BurnFile { burn: number; owned: Good[] }
+export const burnFile = shape<BurnFile>({ burn: whole(0, Number.MAX_SAFE_INTEGER), owned: unique(listOf(oneOf(goodNames))) })
+export const oneGood = shape<{ item: Good }>({ item: oneOf(goodNames) })
+
 /** Before Phase 6 an agent's skills were lines in `agent.json`. */
 export const skillLines = orElse(listOf(tuple<[string, number]>(text(), whole(0, 100))), () => [])
 /** Skills that are turned off. */

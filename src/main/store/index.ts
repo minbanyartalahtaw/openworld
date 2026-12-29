@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { type Agent, type Channel, type Line, type Message, type Owner, type Skill, type Thread, limits, townMind, ownTerminal } from '../../shared/town'
 import { Agents } from './agents'
+import { Burn } from './burn'
 import { Channels } from './channels'
 import { type OldTown, oldTown } from './checks'
 import { openDatabase, transaction } from './db'
@@ -42,6 +43,8 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const settings = new SettingsStore(paths, report)
   const keys = new Keys(paths, lock, report)
   const links = new Links(paths, report)
+  const besides = () => agents.list().map(({ beside }) => beside)
+  const burn = new Burn(paths, report, besides(), town.load())
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)
   me.skills.sweep(now - keepFor)
@@ -130,6 +133,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     settings,
     keys,
     links,
+    burn,
     library,
     /** The folder that all agents use together. */
     shared: paths.shared,
@@ -191,6 +195,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
         }
         return agent ?? []
       })
+      burn.keep(besides())
       return { agents: back, channels: channels.list() }
     },
 

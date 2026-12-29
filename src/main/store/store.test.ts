@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Settings } from '../../shared/agent-events'
-import { type MapSnapshot, type NewAgent, limits, saveMemories } from '../../shared/town'
+import { burnRules } from '../../shared/shop'
+import { type Decor, type MapSnapshot, type NewAgent, type Town, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
 import type { Lock } from './keys'
@@ -321,4 +322,66 @@ test('the chat list gets the last thing said in every chat, without notes and lo
   expect(latest.map(({ id }) => id)).toEqual([a.id, team.id])
   expect(latest.map(({ message }) => [message.who, message.text.length])).toEqual([[a.id, limits.line], ['player', 6]])
   expect(latest.some(({ id }) => id === b.id)).toBe(false)
+})
+
+test('Burn starts with a gift, and every answer brings more without a limit', () => {
+  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [] })
+  expect(store.burn.earn()).toEqual({ burn: 55, owned: [] })
+  for (let i = 0; i < 99; i++) store.burn.earn()
+  expect(store.burn.load().burn).toBe(550)
+  reopen()
+  expect(store.burn.load()).toEqual({ burn: 550, owned: [] })
+})
+
+test('Burn saved while there was a daily limit is kept', () => {
+  writeFileSync(join(root, 'burn.json'), '{"version":1,"burn":150,"day":"2026-12-29","today":100,"owned":["barrel"]}')
+  reopen()
+  expect(store.burn.load()).toEqual({ burn: 150, owned: ['barrel'] })
+  expect(store.burn.earn().burn).toBe(155)
+  expect(store.problems()).toEqual([])
+})
+
+test('a thing is bought once, only with enough Burn, and stays bought', () => {
+  expect(() => store.burn.buy('lamp')).toThrow('Not enough Burn')
+  expect(() => store.burn.check('barrel')).toThrow('not bought')
+  expect(store.burn.buy('barrel')).toEqual({ burn: 0, owned: ['barrel'] })
+  expect(() => store.burn.buy('barrel')).toThrow('yours already')
+  reopen()
+  expect(store.burn.load()).toEqual({ burn: 0, owned: ['barrel'] })
+  for (const free of ['barrel', 'banner', 'none', null, undefined] as const) store.burn.check(free)
+  expect(() => store.burn.check('campfire')).toThrow('not bought')
+})
+
+test('a decoration is placed only after it was bought, and what is in the saved town is yours', () => {
+  const town = (...names: Decor[]): Town => ({ map: { ...map, decor: names.map((name, i) => [i, name]) }, time: 'midnight', color: '#20b978' })
+  store.burn.checkTown(town('oak', 'pine', 'lamp', 'barrel'))
+  expect(() => store.burn.checkTown(town('oak', 'sunflowers'))).toThrow('not bought')
+  expect(() => store.burn.buy('statue')).toThrow('Not enough Burn')
+  expect(store.burn.buy('sunflowers')).toEqual({ burn: 0, owned: ['sunflowers'] })
+  store.burn.checkTown(town('sunflowers', 'oak', 'sunflowers'))
+  store.town.save(town('sunflowers', 'pine', 'pond', 'pond'))
+  rmSync(join(root, 'burn.json'))
+  reopen()
+  expect(store.burn.load()).toEqual({ burn: 50, owned: ['sunflowers', 'pond'] })
+})
+
+test('what already stands beside a house is yours, also when its agent comes back later', () => {
+  const [ann, bo] = [store.agents.create({ ...draft('Ann', 0), beside: 'lamp' }), store.agents.create({ ...draft('Bo', 1), beside: 'campfire' })]
+  store.agents.create({ ...draft('Cy', 2), beside: 'hammer' })
+  store.deleteAgents([bo.id])
+  rmSync(join(root, 'burn.json'))
+  reopen()
+  expect(store.burn.load()).toEqual({ burn: 50, owned: ['lamp'] })
+  store.restoreAgents([{ id: bo.id, slot: 1 }])
+  expect(store.burn.load().owned).toEqual(['lamp', 'campfire'])
+  expect(ann.beside).toBe('lamp')
+})
+
+test('damaged Burn is set aside and told', () => {
+  quiet()
+  writeFileSync(join(root, 'burn.json'), '{"version":1,"burn":-5,"owned":[]}')
+  reopen()
+  expect(store.burn.load().burn).toBe(50)
+  expect(store.problems()[0]).toMatch(/^Your Burn could not be read/)
+  expect(files().some((name) => name.startsWith('burn.json.broken-'))).toBe(true)
 })
