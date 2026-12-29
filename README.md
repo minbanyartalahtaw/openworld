@@ -126,7 +126,7 @@ The **?** button in the app shows the same help.
 ## Your data
 
 - Agents, chats, memories and files are saved on your computer. Open World has no server of its own.
-- What you write to an agent, and what it needs to answer, such as its instructions, memories and the files it reads, goes to Anthropic after you connect.
+- What you write to an agent, and what it needs to answer, such as its instructions, memories, attached photos and the files it reads, goes to Anthropic after you connect.
 - An API key is saved encrypted and is never shown again.
 - On Linux, `npm run dev` keeps everything in `~/.config/Open World/dev/`. To make a backup, close the app and copy that folder.
 
