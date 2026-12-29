@@ -73,24 +73,6 @@ export const doorway = (plan: Plan, ref: string, spot: Spot, lane: number, wide:
   return null
 }
 
-const broadest = 4
-/** Where streets leave the town: the cell and the way out. A street along the wall stays inside, so the wall stays closed there. */
-export const exits = (roads: Map<number, Street>) => {
-  const found: { i: number; j: number; di: number; dj: number }[] = []
-  for (const [di, dj] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
-    const at = (n: number): V2 => (di ? [di < 0 ? 0 : cols - 1, n] : [n, dj < 0 ? 0 : rows - 1])
-    let run: V2[] = []
-    for (let n = 0; n <= (di ? rows : cols); n++) {
-      if (inside(...at(n)) && roads.has(key(...at(n)))) run.push(at(n))
-      else {
-        if (run.length <= broadest) for (const [i, j] of run) found.push({ i, j, di, dj })
-        run = []
-      }
-    }
-  }
-  return found
-}
-
 export const openSpot = (now: Plan, ref: string): Spot | null => {
   const plan: Plan = { ...now, roads: now.own ? now.roads : new Map([...routes, ...now.roads]) }
   const busy = taken(plan)

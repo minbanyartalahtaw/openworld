@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { type Channel, type Decor, type Kind, type Spot, type Street, besideNames } from '../../../shared/town'
 import { channels, mine, ownerAt, residents } from '../state/town'
 import { type Item, Many, shape } from './many'
-import { type Rect, cell, cols, doorway, exits, inside, key, middle, now, place, rows, taken } from './plan'
+import { type Rect, cell, cols, doorway, inside, key, middle, now, place, rows, taken } from './plan'
 import { type Look, style } from './style'
 import { agents } from './style/looks'
 import { Sculpt, type V2, type V3, dye, isMesh, random } from './style/shapes'
@@ -216,7 +216,7 @@ export class Village {
       if (paths.some(({ rect: r }) => x > r[0] - 0.45 && x < r[2] + 0.45 && z > r[1] - 0.45 && z < r[3] + 0.45)) return
       curbs.push({ x, z, turn })
     }
-    const gates: { x: number; z: number; turn: number }[] = []
+
     for (const [k, street] of plan.roads) {
       const [i, j] = [k % cols, Math.floor(k / cols)]
       const [x, z] = middle(k)
@@ -228,12 +228,6 @@ export class Village {
         if (plan.roads.has(next) || !pavers[street].curb) continue
         for (const t of [-0.5, 0.5]) kerb(x + (di ? di : t), z + (dj ? dj : t), di ? q : 0)
       }
-    }
-    const ways = exits(plan.roads)
-    for (const { i, j, di, dj } of ways) {
-      const [x, z] = middle(key(i, j))
-      tile(plan.roads.get(key(i, j))!, di ? [Math.min(x + di, x + di * 260), z - 1, Math.max(x + di, x + di * 260), z + 1] : [x - 1, Math.min(z + dj, z + dj * 260), x + 1, Math.max(z + dj, z + dj * 260)])
-      gates.push({ x: x + di, z: z + dj, turn: di ? q : 0 })
     }
     for (const [street, rects] of tiles) root.add(floorOf(rects, 0.02, pavers[street].tile, pave(street)))
     for (const street of new Set(paths.map((p) => p.street))) root.add(floorOf(paths.filter((p) => p.street === street).map((p) => p.rect), 0.035, pavers[street].tile, pave(street)))
@@ -304,7 +298,7 @@ export class Village {
     const wild: Record<string, Item[]> = {}
     for (let i = 0, made = 0; i < 8000 && made < 760; i++) {
       const [x, z] = [(dice() - 0.5) * 2 * (edge + ring), (dice() - 0.5) * 2 * (south + ring)]
-      if ((Math.abs(x) < edge + 1.6 && Math.abs(z) < south + 1.6) || gates.some((g) => (g.turn ? Math.abs(z - g.z) < 2.2 && x * g.x > 0 && Math.abs(x) > edge : Math.abs(x - g.x) < 2.2 && z * g.z > 0 && Math.abs(z) > south))) continue
+      if (Math.abs(x) < edge + 1.6 && Math.abs(z) < south + 1.6) continue
       const [cx, cz] = [Math.floor(x / 2.4), Math.floor(z / 2.4)]
       if ([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => near.get(`${cx + a},${cz + b}`)?.some(([m, n]) => Math.hypot(m - x, n - z) < 2.4)))) continue
       near.set(`${cx},${cz}`, [...(near.get(`${cx},${cz}`) ?? []), [x, z]])
@@ -316,20 +310,14 @@ export class Village {
 
     const walls: Item[] = []
     const posts: Item[] = [-edge, edge].flatMap((x) => [north, south].map((z) => ({ x, z })))
-    const side = (count: number, at: (n: number) => V2, spot: (t: number) => V2, turn: number) => {
-      const open = (i: number, j: number) => ways.some((w) => w.i === i && w.j === j && Boolean(w.di) === Boolean(turn))
+    const side = (count: number, spot: (t: number) => V2, turn: number) => {
       for (let n = 0; n < count; n++) {
-        const gate = open(...at(n))
         const [x, z] = spot(n + 0.5)
-        if (!gate) walls.push({ x, z, turn })
-        if (n && gate !== open(...at(n - 1))) {
-          const [px, pz] = spot(n + (gate ? -0.18 : 0.18))
-          posts.push({ x: px, z: pz })
-        }
+        walls.push({ x, z, turn })
       }
     }
-    for (const [j, z] of [[0, north], [rows - 1, south]]) side(cols, (n) => [n, j], (t) => [t * cell - edge, z], 0)
-    for (const [i, x] of [[0, -edge], [cols - 1, edge]]) side(rows, (n) => [i, n], (t) => [x, t * cell + north], q)
+    for (const z of [north, south]) side(cols, (t) => [t * cell - edge, z], 0)
+    for (const x of [-edge, edge]) side(rows, (t) => [x, t * cell + north], q)
 
     for (const { at, turn } of meets) {
       const spot: Spot = { x: at[0], z: at[1], turn }
