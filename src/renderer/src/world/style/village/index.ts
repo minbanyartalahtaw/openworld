@@ -5,11 +5,12 @@ import { decor } from './decor'
 import { icons } from './icons'
 import { stuff } from './materials'
 import { Person, blobShadow, statue } from './people'
+import { garden } from './scenery'
 import { banner, barrel, crown, curb, drawEmblem, drawTool, forum, lamp, mailbox, post, wall } from './props'
 import { besideOf, palette, signals } from './tokens'
 
 export const village: StylePack = {
-  palette, signals, stuff, blobShadow, statue, decor, icons,
+  palette, signals, stuff, blobShadow, statue, decor, garden, icons,
   makePerson: (look) => new Person(look),
   house: (s, look) => { home(s, look) },
   besideOf, beside: drawBeside,

@@ -21,8 +21,8 @@ export interface Person {
 type Draw = (s: Sculpt) => void
 type Tinted = (s: Sculpt, color: string) => void
 
-/** `reach` is for culling, `solid` is how much of the ground it blocks. */
-export interface Plant { draw: Draw; fade: number; reach: number; solid: number; size: number }
+/** `reach` is for culling, `solid` is how much of the ground it blocks. A `still` one always stands in the middle and looks the same way. */
+export interface Plant { draw: Draw; fade: number; reach: number; solid: number; size: number; still?: boolean }
 
 export type Tone = 'grass' | 'grassDeep' | 'forest' | 'leaf' | 'pine' | 'path' | 'wood' | 'woodDark' | 'stone' | 'stoneDark' | 'plaster' | 'straw' | 'gold' | 'water' | 'glow' | 'parchment' | 'ink' | 'white'
 
@@ -51,6 +51,8 @@ export interface StylePack {
   post: Draw
   wall: (s: Sculpt, long: number) => void
   decor: Record<Decor, Plant>
+  /** One decoration on a small piece of the town, for its picture in the Shop. */
+  garden: (s: Sculpt, plant: Plant) => void
   /** Pieces for the rooms inside buildings. */
   furniture: {
     barrel: Draw

@@ -1,13 +1,14 @@
 /** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
-import { pricedNames } from './shop'
+import { pricedNames, sceneryNames } from './shop'
 
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
 export type Time = (typeof times)[number]
 
 export const streetNames = ['sand', 'cobble', 'brick', 'plank', 'slab', 'dirt'] as const
 export type Street = (typeof streetNames)[number]
-export const decorNames = ['oak', 'lime', 'pine', 'bush', 'flower', 'rock', 'stump', 'lamp', 'barrel', 'crate'] as const
+export const freeDecor = ['oak', 'lime', 'pine', 'bush', 'flower', 'rock', 'stump', 'lamp', 'barrel', 'crate'] as const
+export const decorNames = [...freeDecor, ...sceneryNames] as const
 export type Decor = (typeof decorNames)[number]
 export type Site = 'mine' | 'library'
 /** The looks an agent can have. */

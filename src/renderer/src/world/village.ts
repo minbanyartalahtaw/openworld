@@ -268,11 +268,11 @@ export class Village {
     for (const [k, name] of plan.decor) {
       const dice = random(k + 7)
       const [cx, cz] = middle(k)
-      const { solid, size } = style.decor[name]
-      const loose = name === 'lamp' ? 0 : 0.35
+      const { solid, size, still } = style.decor[name]
+      const loose = still ? 0 : 0.35
       const [x, z] = [cx + (dice() - 0.5) * loose, cz + (dice() - 0.5) * loose]
       if (plan.roads.has(k) || busy.has(k) || paths.some(({ rect: r }) => x > r[0] - 0.9 && x < r[2] + 0.9 && z > r[1] - 0.9 && z < r[3] + 0.9)) continue
-      piles[name].push({ x, z, size: size * (0.94 + dice() * 0.12), turn: name === 'lamp' ? 0 : dice() * 6.3 })
+      piles[name].push({ x, z, size: size * (0.94 + dice() * 0.12), turn: still ? 0 : dice() * 6.3 })
       if (solid) block(x, z, solid)
     }
     for (const { x, z, size = 1 } of piles.lamp) {
