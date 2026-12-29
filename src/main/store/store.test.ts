@@ -386,3 +386,27 @@ test('damaged Burn is set aside and told', () => {
   expect(store.problems()[0]).toMatch(/^Your Burn could not be read/)
   expect(files().some((name) => name.startsWith('burn.json.broken-'))).toBe(true)
 })
+
+test('attached files are saved beside the agent, also under the same name, and survive a restart', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  const thread = { kind: 'agent', id } as const
+  const view = new Uint8Array([7, 7])
+  const one = store.say(thread, '', [{ name: 'fox.png', bytes: new Uint8Array([1]), view }, { name: 'fox.png', bytes: new Uint8Array([2, 2]), view: null }])
+  reopen()
+  const [message] = store.readMessages(thread, null).messages
+  expect(message.files).toEqual(one.files)
+  expect(message.files?.map(({ path, size, picture }) => [path, size, picture])).toEqual([['attachments/fox.png', 1, true], ['attachments/fox-2.png', 2, false]])
+  expect([...readFileSync(join(root, 'agents', id, 'workspace', 'attachments', 'fox-2.png'))]).toEqual([2, 2])
+  expect(store.pictures([one.id]).map(({ path, data }) => [path, [...data]])).toEqual([['attachments/fox.png', [7, 7]]])
+  expect([...store.picture(message.files![0].id)!]).toEqual([7, 7])
+  expect([store.picture(message.files![1].id), store.picture(999)]).toEqual([null, null])
+})
+
+test('files of a channel go to the shared folder, and its last line names them', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  const channel = store.channels.create({ name: 'Team', about: '', color: '#f0503f', members: [id], lead: id })
+  const said = store.say({ kind: 'channel', id: channel.id }, '', [{ name: 'plan.txt', bytes: new Uint8Array([1]), view: null }])
+  expect(existsSync(said.files![0].path)).toBe(true)
+  expect(said.files![0].path).toBe(join(root, 'shared', 'attachments', 'plan.txt'))
+  expect(store.channels.list()[0].last?.text).toBe('plan.txt')
+})

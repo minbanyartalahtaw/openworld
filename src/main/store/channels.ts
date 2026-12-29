@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { type Channel, type NewChannel, limits } from '../../shared/town'
+import { type Channel, type NewChannel, gistOf, limits } from '../../shared/town'
 import { listOf, shape, text, whole, flag } from './checks'
 import { transaction } from './db'
 import { newChannelId } from './ids'
@@ -114,7 +114,7 @@ export class Channels {
     return {
       id, name: row['name'] as string, about: row['about'] as string, color: row['color'] as string, members,
       lead: lead && members.includes(lead) ? lead : (members[0] ?? null),
-      count: this.messages.count(thread), last: last && { who: last.who, name: last.name, text: last.text }
+      count: this.messages.count(thread), last: last && { who: last.who, name: last.name, text: gistOf(last) }
     }
   }
 

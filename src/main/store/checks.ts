@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path'
 import {
-  type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type SkillText, type Spot, type Terminal, type Thread, type Town,
+  type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type Sending, type SkillText, type Spot, type Terminal, type Thread, type Town,
   agentKinds, besideNames, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, shades, textNames, views, ways } from '../../shared/agent-events'
@@ -70,6 +70,25 @@ export const partial = <T extends object>(checks: Shape<T>): Check<Partial<T>> =
 const unique = <T>(check: Check<T[]>): Check<T[]> => (value, at = 'value') => {
   const list = check(value, at)
   return new Set(list).size === list.length ? list : fail(at, 'without repeats')
+}
+
+const bytes = (max: number): Check<Uint8Array> => (value, at = 'value') =>
+  value instanceof Uint8Array && value.length <= max ? value : fail(at, `at most ${max} bytes`)
+
+const webp: Check<Uint8Array> = (value, at = 'value') => {
+  const view = bytes(limits.view)(value, at)
+  const word = (from: number): string => String.fromCharCode(...view.subarray(from, from + 4))
+  return word(0) === 'RIFF' && word(8) === 'WEBP' ? view : fail(at, 'a WebP picture')
+}
+
+const sending = shape<Sending>({ name: filled(1000), bytes: bytes(limits.file), view: maybe(webp) })
+
+export const newMessage = (id: Check<string>): Check<{ id: string; text: string; files: Sending[] }> => (value, at = 'value') => {
+  const message = shape<{ id: string; text: string; files: Sending[] }>({ id, text: text(limits.message), files: listOf(sending, limits.files) })(value, at)
+  message.text = message.text.trim()
+  if (!message.text && !message.files.length) fail(`${at}.text`, 'filled in')
+  if (message.files.reduce((sum, one) => sum + one.bytes.length, 0) > limits.allFiles) fail(`${at}.files`, 'smaller')
+  return message
 }
 
 export const color = match(/^#[0-9a-f]{6}$/i, 'a color')

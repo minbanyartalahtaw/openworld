@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { besideNames, limits } from '../../shared/town'
-import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, oneGood, settings, thread } from './checks'
+import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, newMessage, oneGood, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
 const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }
@@ -72,4 +72,19 @@ test('channels need different members, and a lead who is one of them', () => {
 test('only things with a price can be bought', () => {
   expect(oneGood({ item: 'lamp', price: 0 })).toEqual({ item: 'lamp' })
   for (const bad of [{ item: 'banner' }, { item: 'castle' }, { item: null }, {}, null]) expect(() => oneGood(bad)).toThrow()
+})
+
+test('a message needs text or files, and files have limits', () => {
+  const message = newMessage(anAgentId)
+  const id = newAgentId()
+  const view = new TextEncoder().encode('RIFF0000WEBP')
+  const file = { name: 'a.png', bytes: new Uint8Array(3), view }
+  expect(message({ id, text: ' ', files: [file] }).files).toEqual([file])
+  expect(message({ id, text: 'Hi', files: [] }).text).toBe('Hi')
+  const big = new Uint8Array(limits.file)
+  const bad = [
+    [], Array(limits.files + 1).fill(file), [{ ...file, name: ' ' }], [{ ...file, bytes: [1] }], [{ ...file, bytes: new Uint8Array(limits.file + 1) }],
+    [{ ...file, view: new Uint8Array(20) }], Array(3).fill({ ...file, bytes: big })
+  ]
+  for (const files of bad) expect(() => message({ id, text: ' ', files })).toThrow()
 })

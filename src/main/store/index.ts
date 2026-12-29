@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
-import { type Agent, type Channel, type Line, type Message, type Owner, type Skill, type Thread, limits, townMind, ownTerminal } from '../../shared/town'
+import { type Agent, type Channel, type Line, type Message, type Owner, type Sending, type Skill, type Thread, limits, townMind, ownTerminal } from '../../shared/town'
 import { Agents } from './agents'
+import { dropFiles, keepFiles } from './attachments'
 import { Burn } from './burn'
 import { Channels } from './channels'
 import { type OldTown, oldTown } from './checks'
@@ -36,7 +37,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   let town = new TownStore(paths, report)
   let me = new Me(paths, report)
   let agents = new Agents(paths, report)
-  const messages = new Messages(db)
+  const messages = new Messages(db, paths.shared)
   const records = new Records(db, (id) => agents.nameOf(id))
   const channels = new Channels(db, messages, records, (id) => agents.has(id))
   const works = new Works(db)
@@ -219,6 +220,21 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
         return messages.get(id)
       })
     },
+
+    say(thread: Thread, text: string, files: Sending[] = []): Message {
+      checkThread(thread)
+      const home = thread.kind === 'channel' ? paths.shared : agents.workspace(thread.id)
+      const kept = keepFiles(home, files)
+      try {
+        return this.addMessage(thread, { who: 'player', name: 'You', text }, { files: kept })
+      } catch (error) {
+        dropFiles(home, kept)
+        throw error
+      }
+    },
+
+    pictures: (said: number[]): { path: string; data: Uint8Array }[] => messages.pictures(said, limits.files),
+    picture: (id: number): Uint8Array | null => messages.picture(id),
 
     /** The newest messages of a chat after the message `after`, oldest first. */
     messagesSince: (thread: Thread, after: number, most: number): Message[] => messages.since(thread, after, most),

@@ -28,7 +28,8 @@ export const limits = {
   memory: 2000, memories: 256, essential: 4096,
   /** Skills: letters in the name, the description and the text, and how many are on for one agent. */
   skillName: 60, skillAbout: 200, skill: 20_000, skillsOn: 20, skills: 200,
-  seen: 20, path: 1000, command: 20_000, output: 40_000
+  seen: 20, path: 1000, command: 20_000, output: 40_000,
+  files: 10, file: 20_000_000, allFiles: 50_000_000, view: 1_500_000, fileName: 100
 }
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */
@@ -62,7 +63,15 @@ export interface Line { who: string; name: string; text: string }
 /** What one answer used. The money is an estimate: with a plan you do not pay it. */
 export interface Use { model: string; tokens: number; usd: number; ms: number }
 /** `stopped` marks an answer that was cut off. `to` is the agent it was sent to, when another agent wrote it. */
-export interface Message extends Line { id: number; at: number; stopped: boolean; to: string | null; use: Use | null; ran: Ran | null }
+export interface Message extends Line { id: number; at: number; stopped: boolean; to: string | null; use: Use | null; ran: Ran | null; files?: Attached[] }
+export interface Attached { id: number; name: string; path: string; size: number; picture: boolean }
+export interface Sending { name: string; bytes: Uint8Array; view: Uint8Array | null }
+export const gistOf = ({ text, files = [] }: Pick<Message, 'text' | 'files'>): string => {
+  if (text || !files.length) return text
+  const photos = files.every((one) => one.picture)
+  if (files.length > 1) return `${files.length} ${photos ? 'photos' : 'files'}`
+  return photos ? 'Photo' : files[0].name
+}
 /** A chat: yours with an agent, a channel, or what two agents write to each other. */
 export interface Thread { kind: 'agent' | 'channel' | 'pair'; id: string }
 export const pairOf = (a: string, b: string): Thread => ({ kind: 'pair', id: [a, b].sort().join('.') })
