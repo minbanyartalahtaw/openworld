@@ -88,3 +88,11 @@ test('a key from before there was a connection counts as connected, and removing
   await providers.removeKey('fake')
   expect(await shown()).toEqual([null, false, 0, 'none'])
 })
+
+test('a model of a provider that is not connected names it when another one is', async () => {
+  const other = new FakeProvider(async function* () { /* never asked */ }, 'other')
+  providers = new Providers([fake, other], store.keys, store.links)
+  await providers.connect('other', 'account', null)
+  await expect(providers.access('fake')).rejects.toThrow('Fake is not connected. Connect it in App Settings, or choose another model.')
+  expect(await providers.access('other')).toEqual({ key: null })
+})

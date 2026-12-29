@@ -20,7 +20,10 @@ export class Providers {
   /** What a turn may use. Only what the user connected, and never another way instead. */
   async access(id: string): Promise<{ key: string | null }> {
     const way = await this.way(id)
-    if (!way) throw new ProviderTrouble('signin', 'No AI provider is connected. Connect one in App Settings, and then press Try again.')
+    if (!way) {
+      const other = (await Promise.all(this.all.map((one) => this.way(one.id)))).some(Boolean)
+      throw new ProviderTrouble('signin', other ? `${this.get(id)?.name ?? 'The AI provider of this model'} is not connected. Connect it in App Settings, or choose another model.` : 'No AI provider is connected. Connect one in App Settings, and then press Try again.')
+    }
     const key = way === 'key' ? await this.keys.get(id) : null
     if (way === 'key' && !key) throw new ProviderTrouble('signin', noKey)
     return { key }
