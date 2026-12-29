@@ -90,3 +90,38 @@ test('neither the shared folder nor a skill leads anywhere else', () => {
   // A skill that is off is not in reach.
   expect(judge({ ...all, skills: [] }, { kind: 'read', path: join(base, 'skill', 'more.md') }, mine).go).toBe('no')
 })
+
+const withTerminal = (mode: 'off' | 'own' | 'full', seen: { path: string; write: boolean }[] = [], why = ''): Reach => {
+  const home = join(base, 'home')
+  for (const folder of ['home/.ssh', 'home/Pictures', 'home/code', 'home/.config/Open World/agents/other', 'temp']) mkdirSync(join(base, folder), { recursive: true })
+  const all = reach()
+  return { ...all, terminal: { mode, why, seen, temp: join(base, 'temp'), guard: { home, app: join(home, '.config', 'Open World'), mine: [root, all.shared] } } }
+}
+const go = (at: Reach, command: string) => judge(at, { kind: 'run', id: 'c', command, cwd: root, background: false }, mine).go
+const file = (at: Reach, kind: 'read' | 'write' | 'search', path: string) => judge(at, { kind, path }, mine).go
+
+test('without a terminal every command is refused, and nothing farther away can be read', () => {
+  for (const at of [reach(), withTerminal('off'), withTerminal('own', [], 'It does not work here.')]) expect(go(at, 'ls')).toBe('no')
+  expect(judge(withTerminal('own', [], 'It does not work here.'), { kind: 'run', id: 'c', command: 'ls', cwd: root, background: false }, mine)).toEqual({ go: 'no', why: 'It does not work here.' })
+  expect(file(withTerminal('off'), 'read', join(base, 'home/Pictures/a.png'))).toBe('no')
+})
+
+test('Own folders opens only the folders on the list', () => {
+  const [pictures, code] = [join(base, 'home/Pictures'), join(base, 'home/code')]
+  const at = withTerminal('own', [{ path: pictures, write: false }, { path: code, write: true }])
+  expect([file(at, 'read', join(pictures, 'a.png')), file(at, 'write', join(pictures, 'a.png'))]).toEqual(['yes', 'no'])
+  expect([file(at, 'read', join(code, 'a.ts')), file(at, 'write', join(code, 'a.ts'))]).toEqual(['yes', 'yes'])
+  expect(file(at, 'read', '~/code/a.ts')).toBe('yes')
+  for (const path of [join(base, 'home/x'), join(base, 'home/.ssh/id'), join(code, '../.ssh/id'), join(base, 'home/.config/Open World/agents/other/a')]) expect(file(at, 'read', path), path).toBe('no')
+  expect([go(at, 'npm test'), go(at, 'cat ~/.ssh/id_rsa'), go(at, 'git push')]).toEqual(['yes', 'no', 'ask'])
+  symlinkSync(join(base, 'home/.ssh'), join(code, 'link'))
+  expect(file(at, 'read', join(code, 'link/id'))).toBe('no')
+})
+
+test('Full computer reads everywhere, and asks before it changes something or opens a private place', () => {
+  const at = withTerminal('full')
+  expect([file(at, 'read', join(base, 'home/Pictures/a.png')), file(at, 'write', join(base, 'home/Pictures/a.png')), file(at, 'write', 'mine.txt')]).toEqual(['yes', 'ask', 'yes'])
+  for (const path of ['~/.ssh/id_rsa', join(base, 'home/.config/Open World/agents/other/a')]) expect(file(at, 'read', path), path).toBe('ask')
+  expect(file(at, 'search', join(base, 'home'))).toBe('ask')
+  expect([go(at, 'ls ~/Pictures'), go(at, 'rm -rf ~/Pictures'), go(at, 'sudo reboot'), go(at, 'cat ~/.ssh/id_rsa')]).toEqual(['yes', 'ask', 'ask', 'ask'])
+})
