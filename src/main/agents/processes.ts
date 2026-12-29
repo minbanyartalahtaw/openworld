@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, readlinkSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 
 export const markName = 'OPENWORLD_RUN'
-const isEngine = (path: string): boolean => path.includes('claude-agent-sdk')
+const isEngine = (path: string): boolean => /claude-agent-sdk|@opencode[\\/]cli-/.test(path)
 interface Process { pid: number; parent: number; ours: boolean; engine: boolean }
 
 function onLinux(mark: string): Process[] {

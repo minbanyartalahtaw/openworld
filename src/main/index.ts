@@ -1,7 +1,9 @@
+import { join } from 'node:path'
 import { app, BrowserWindow, dialog, Menu } from 'electron'
 import { textSizes } from '../shared/agent-events'
 import { Browsers } from './browser'
 import { ClaudeProvider } from './agents/claude'
+import { OpenCodeProvider } from './agents/opencode'
 import type { AgentProvider } from './agents/provider'
 import { Providers } from './agents/providers'
 import { Runner } from './agents/runner'
@@ -32,8 +34,8 @@ function focusWindow(): void {
  * puts a stand-in in Claude's place that costs nothing.
  */
 async function services(): Promise<AgentProvider[]> {
-  if (!app.isPackaged && process.env['OPENWORLD_REHEARSAL']) return [(await import('./agents/rehearsal')).rehearsal()]
-  return [new ClaudeProvider()]
+  const claude = !app.isPackaged && process.env['OPENWORLD_REHEARSAL'] ? (await import('./agents/rehearsal')).rehearsal() : new ClaudeProvider()
+  return [claude, new OpenCodeProvider(join(dataRoot(), 'opencode'))]
 }
 
 async function start(): Promise<void> {
