@@ -28,12 +28,15 @@ export interface Tool {
 }
 
 /** One answer to one or more messages. */
+export interface Picture { path: string; data: Uint8Array }
+
 export interface Turn {
   /** The folder the agent works in. Paths without a beginning start here. */
   folder: string
   /** Who the agent is and how it lives here. */
   system: string
   prompt: string
+  pictures?: Picture[]
   model: string
   thinking: string | null
   /** The conversation to go on with, by the service's own name for it. */

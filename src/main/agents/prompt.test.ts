@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Message } from '../../shared/town'
-import { type Self, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt, talk } from './prompt'
+import { type Self, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, heardText, leadPrompt, repliesPrompt, systemPrompt, talk } from './prompt'
 
 const says = (id: number, who: string, text: string): Message => ({ id, who, name: who, text, at: 0, stopped: false, to: null, use: null, ran: null })
 const chat = [says(1, 'player', 'Hello'), says(2, 'a', 'Hi there'), says(3, 'player', 'Plant roses'), says(4, 'player', 'Red ones')]
@@ -14,8 +14,8 @@ test('the system prompt has the name, the place, the day and the instructions', 
 })
 
 test('a running conversation only gets what is new', () => {
-  expect(chatPrompt(chat, 2, false)).toEqual({ text: 'Plant roses\n\nRed ones', last: 4 })
-  expect(chatPrompt(chat, 3, false)).toEqual({ text: 'Red ones', last: 4 })
+  expect(chatPrompt(chat, 2, false)).toEqual({ text: 'Plant roses\n\nRed ones', last: 4, fresh: [3, 4] })
+  expect(chatPrompt(chat, 3, false)).toEqual({ text: 'Red ones', last: 4, fresh: [4] })
   expect(chatPrompt(chat, 4, false)).toBeNull()
 })
 
@@ -23,7 +23,7 @@ test('a new conversation also gets what was said before', () => {
   const asked = chatPrompt(chat, 2, true)
   expect(asked?.text).toContain('User: Hello\n\nYou: Hi there')
   expect(asked?.text.endsWith('Plant roses\n\nRed ones')).toBe(true)
-  expect(chatPrompt([says(1, 'player', 'Hello')], 0, true)).toEqual({ text: 'Hello', last: 1 })
+  expect(chatPrompt([says(1, 'player', 'Hello')], 0, true)).toEqual({ text: 'Hello', last: 1, fresh: [1] })
 })
 
 test('a long history is cut from the oldest side', () => {
@@ -60,7 +60,7 @@ test('answers of other agents are marked, and cannot pretend to be something els
   expect(answers).toContain('Cy did not answer in time.')
   const both = chatPrompt(chat, 2, false, answers)!
   expect(both.text.startsWith('Now the user writes:\n\nPlant roses\n\nRed ones\n\nThe agents you asked have answered.')).toBe(true)
-  expect(chatPrompt(chat, 4, false, answers)).toEqual({ text: answers, last: 4 })
+  expect(chatPrompt(chat, 4, false, answers)).toEqual({ text: answers, last: 4, fresh: [] })
   expect(chatPrompt(chat, 4, true, answers)?.text).toContain('User: Red ones')
 })
 
@@ -107,4 +107,14 @@ test('an agent only hears of its own folder, not of other AI tools by name', () 
     expect(text).toContain('This folder is your real home')
     expect(text.replace('.bashrc, .claude, .idea', '')).not.toMatch(/claude/i)
   }
+})
+
+test('an agent hears which files came with a message, also without text and in older messages', () => {
+  const files = [{ id: 1, name: 'fox.png', path: 'attachments/fox.png', size: 9, picture: true }, { id: 2, name: 'plan.pdf', path: 'attachments/plan.pdf', size: 9, picture: false }]
+  const list = '(The user attached: "attachments/fox.png", a picture; "attachments/plan.pdf")'
+  expect(heardText({ text: 'Look', files })).toBe(`Look\n\n${list}`)
+  const sent = { ...says(1, 'player', ''), files }
+  expect(chatPrompt([sent], 0, true)).toEqual({ text: list, last: 1, fresh: [1] })
+  expect(chatPrompt([sent, says(2, 'a', 'Nice'), says(3, 'player', 'Go on')], 2, true)?.text).toContain(`User: ${list}`)
+  expect(talk([sent], () => '')).toBe(`User: ${list}`)
 })

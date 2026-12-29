@@ -12,6 +12,15 @@ import { ProviderTrouble } from '../provider'
 import type { Box } from '../terminal'
 import { troubleOf } from './trouble'
 
+type Content = SDKUserMessage['message']['content']
+export const contentOf = ({ prompt, pictures = [] }: Pick<Turn, 'prompt' | 'pictures'>): Content => (!pictures.length ? prompt : [
+  ...pictures.flatMap(({ path, data }) => [
+    { type: 'text' as const, text: `The picture "${path}":` },
+    { type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/webp' as const, data: Buffer.from(data).toString('base64') } }
+  ]),
+  { type: 'text', text: prompt }
+])
+
 /** Loaded on first use, so the app starts without it. */
 const sdk = () => import('@anthropic-ai/claude-agent-sdk')
 
@@ -371,7 +380,7 @@ export class ClaudeProvider implements AgentProvider {
     let finish = (): void => {}
     const held = new Promise<void>((resolve) => { finish = resolve })
     const prompt = (async function* (): AsyncGenerator<SDKUserMessage> {
-      yield { type: 'user', message: { role: 'user', content: turn.prompt }, parent_tool_use_id: null }
+      yield { type: 'user', message: { role: 'user', content: contentOf(turn) }, parent_tool_use_id: null }
       await held
     })()
     const session = query({

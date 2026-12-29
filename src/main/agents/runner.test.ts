@@ -454,3 +454,19 @@ test('only a finished answer brings Burn', async () => {
   expect(fake.turns).toHaveLength(3)
   expect(store.burn.load().burn).toBe(55)
 })
+
+test('a photo without text reaches the agent once, and its lead in a channel', async () => {
+  start(echo)
+  const id = agent('Ann')
+  const photo = () => [{ name: 'fox.png', bytes: new Uint8Array([1]), view: new Uint8Array([5]) }]
+  runner.send(id, '', photo())
+  await idle()
+  runner.send(id, 'And now?')
+  await idle()
+  const channel = store.channels.create({ name: 'Team', about: '', color: '#f0503f', members: [id], lead: id }).id
+  runner.sendToChannel(channel, 'Look', photo())
+  await idle()
+  expect(fake.turns.map(({ pictures = [] }) => pictures.map(({ path }) => path))).toEqual([['attachments/fox.png'], [], [join(root, 'shared', 'attachments', 'fox.png')]])
+  expect(fake.turns[0].prompt).toContain('attachments/fox.png')
+  expect(fake.turns[2].prompt).toContain(join(root, 'shared', 'attachments', 'fox.png'))
+})

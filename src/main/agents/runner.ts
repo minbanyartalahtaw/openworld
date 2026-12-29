@@ -3,7 +3,7 @@ import { basename, dirname } from 'node:path'
 import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util'
 import { type AgentEvent, type ChainView, type Doing, type Fill, type Live, follow } from '../../shared/agent-events'
 import type { IpcEvent, IpcEvents } from '../../shared/ipc'
-import { type Message, type Terminal, type Thread, limits, pairOf, stepsOf } from '../../shared/town'
+import { type Message, type Sending, type Terminal, type Thread, limits, pairOf, stepsOf } from '../../shared/town'
 import { type Store, shared } from '../store'
 import { newTalk, talkVersion } from '../store/checks'
 import { BadSkill, type Loose, clearLoose, gatherLoose, lookAt, looseIn } from '../store/skills'
@@ -11,7 +11,7 @@ import { Chain, type Job, type Why, limitNote, refusal } from './chains'
 import { leadOf, room } from './channels'
 import { secret } from './private'
 import { type Reach, type Spot, judge, spotOf } from './permissions'
-import { againPrompt, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, leadPrompt, repliesPrompt, systemPrompt } from './prompt'
+import { againPrompt, askedPrompt, chatPrompt, forgotPrompt, goOnPrompt, heardText, leadPrompt, repliesPrompt, systemPrompt } from './prompt'
 import { endFamily, endFamilyNow } from './processes'
 import { type Act, type AgentProvider, type Background, type Output, ProviderTrouble, type RunAct, type Step, type Tool } from './provider'
 import type { Providers } from './providers'
@@ -97,19 +97,19 @@ export class Runner {
   }
 
   /** Saves what you wrote to an agent and answers it, now or after what the agent is doing. */
-  send(agent: string, text: string): Message {
+  send(agent: string, text: string, files: Sending[] = []): Message {
     const root = { kind: 'agent', id: agent } as const
-    const message = this.store.addMessage(root, { who: 'player', name: 'You', text })
+    const message = this.store.say(root, text, files)
     this.begin(root, agent, message)
     return message
   }
 
   /** Saves what you wrote in a channel. Only its lead answers. */
-  sendToChannel(channel: string, text: string): Message {
+  sendToChannel(channel: string, text: string, files: Sending[] = []): Message {
     const lead = leadOf(this.store.channels.show(channel))
     if (!lead) throw new Error('This channel has no members')
     const root = { kind: 'channel', id: channel } as const
-    const message = this.store.addMessage(root, { who: 'player', name: 'You', text })
+    const message = this.store.say(root, text, files)
     this.begin(root, lead, message)
     return message
   }
@@ -229,7 +229,7 @@ export class Runner {
     const job = early ?? this.job(agent, chain, null, root)
     if (left) Object.assign(job, { request: left.request, asked: left.asked, past: left.past, replies: left.replies, missing: left.missing })
     if (message) {
-      job.request += (job.request && '\n\n') + message.text
+      job.request += (job.request && '\n\n') + heardText(message)
       job.asked.push(message.id)
     }
     job.goOn ||= !message
@@ -493,7 +493,7 @@ export class Runner {
   }
 
   /** What to send to the service. Null when there is nothing to answer. */
-  private async prompt(run: Run, provider: AgentProvider, folder: string): Promise<{ text: string; session: string | null; spent: number } | null> {
+  private async prompt(run: Run, provider: AgentProvider, folder: string): Promise<{ text: string; session: string | null; spent: number; pictures: number[] } | null> {
     const { store } = this
     const { job } = run
     const { agent, chain: { root }, replies, missing, goOn } = job
@@ -502,14 +502,14 @@ export class Runner {
       const { talk } = store.agents.brief(agent)
       const session = talk.session?.provider === provider.id && talk.version === talkVersion && await provider.has(talk.session.id, folder) ? talk.session.id : null
       const messages = store.messagesSince(root, session ? talk.heard : talk.since, lookBack)
-      const asked = chatPrompt(messages, talk.heard, !session, answers) ?? (goOn && session ? { text: goOnPrompt(messages, talk.heard), last: talk.heard } : null)
+      const asked = chatPrompt(messages, talk.heard, !session, answers) ?? (goOn && session ? { text: goOnPrompt(messages, talk.heard), last: talk.heard, fresh: [] } : null)
       run.last = asked?.last ?? 0
       run.forgot = talk.forgot
-      return asked && { text: forgotPrompt(talk.forgot) + asked.text, session, spent: session ? talk.cost : 0 }
+      return asked && { text: forgotPrompt(talk.forgot) + asked.text, session, spent: session ? talk.cost : 0, pictures: asked.fresh }
     }
     const around = root.kind === 'channel' ? room(store, root.id, agent, job.asked) : null
     job.brief ||= job.parent ? askedPrompt(this.nameOf(job.parent.agent), job.request, around) : leadPrompt(around!, job.request)
-    return { text: answers || job.past.length ? againPrompt(job.brief, job.past, answers ?? 'Your last answer broke off. Please go on.') : job.brief, session: null, spent: 0 }
+    return { text: answers || job.past.length ? againPrompt(job.brief, job.past, answers ?? 'Your last answer broke off. Please go on.') : job.brief, session: null, spent: 0, pictures: job.asked }
   }
 
   /** One question to the service and its whole answer. */
@@ -538,7 +538,8 @@ export class Runner {
       Object.assign(job, { goOn: false, replies: [], missing: [] })
       if (!asked) return this.tell(agent, { type: 'status', status: 'idle' })
       const others = this.others(job)
-      run.mixed = !isChat(job) || been > 0 || read.replies.length > 0
+      const pictures = store.pictures(asked.pictures)
+      run.mixed = pictures.length > 0 || !isChat(job) || been > 0 || read.replies.length > 0
       const access = await this.access(agent, terminal)
       const own = folder
       clean = () => {
@@ -555,7 +556,7 @@ export class Runner {
         skills: store.listSkills(agent).filter((one) => one.on).map(({ place, id }) => ({ id, folder: store.skills(place).folder(id) }))
       })
       const steps = provider.run({
-        folder, prompt: asked.text, model: model.id, session: asked.session, spent: fork ? 0 : asked.spent, fork, terminal: box, keep: isChat(job), files: true,
+        folder, prompt: asked.text, pictures, model: model.id, session: asked.session, spent: fork ? 0 : asked.spent, fork, terminal: box, keep: isChat(job), files: true,
         budget: Math.max(0.01, chain.budget - chain.spent), steps: stepsOf(terminal), key, signal,
         background: (list) => this.keepRunning(agent, token, list, provider, folder, () => run.session?.id ?? null, clean),
         system: systemPrompt({

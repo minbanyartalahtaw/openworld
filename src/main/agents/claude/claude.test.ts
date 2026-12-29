@@ -1,7 +1,7 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { expect, test, vi } from 'vitest'
 import type { Act, ProviderTrouble, Step, Verdict } from '../provider'
-import { actOf, guards, steps, title } from './index'
+import { actOf, contentOf, guards, steps, title } from './index'
 import { troubleOf } from './trouble'
 import { messageTool } from '../tools'
 
@@ -118,4 +118,13 @@ test('cost, how full it is, and summing up are told in our words', async () => {
     { type: 'compacted' }, { type: 'cost', total: 0.5, usd: expect.closeTo(0.1) as number, read: 210, cached: 3000, written: 40 }, { type: 'fill', fill: { used: 3250, size: 100_000 } }
   ])
   expect(await run(init, start, delta('Half'), { type: 'result', ...none, subtype: 'error_max_budget_usd', is_error: true, errors: [] })).toMatchObject({ trouble: 'budget', text: 'Half' })
+})
+
+test('attached pictures go before the text, and a message without them stays plain text', () => {
+  expect(contentOf({ prompt: 'Hello' })).toBe('Hello')
+  expect(contentOf({ prompt: 'Look', pictures: [{ path: 'attachments/fox.png', data: new Uint8Array([1, 2, 3]) }] })).toEqual([
+    { type: 'text', text: 'The picture "attachments/fox.png":' },
+    { type: 'image', source: { type: 'base64', media_type: 'image/webp', data: 'AQID' } },
+    { type: 'text', text: 'Look' }
+  ])
 })
