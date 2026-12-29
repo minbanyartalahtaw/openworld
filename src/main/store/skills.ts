@@ -239,6 +239,11 @@ export class Skills {
     return this.list().find((one) => one.name.toLowerCase() === wanted || one.id === wanted)?.id
   }
 
+  findLike(name: string): string | undefined {
+    const alike = this.list().filter((one) => [one.name, one.id].some((text) => plainName(text) === plainName(name)))
+    return this.find(name) ?? (alike.length === 1 ? alike[0].id : undefined)
+  }
+
   /** Makes a skill, or changes the one with this id. Other files in its folder stay. */
   save(id: string | null, skill: SkillText): string {
     if (id) {
@@ -305,11 +310,14 @@ export class Skills {
   }
 
   remove(id: string): void {
-    const folder = this.folder(id)
+    this.removed.set(id, this.discard(this.folder(id)))
+  }
+
+  discard(folder: string): string {
     mkdirSync(this.bin, { recursive: true })
-    const away = join(this.bin, `${stamp(tick())}_${id}`)
+    const away = join(this.bin, `${stamp(tick())}_${basename(folder)}`)
     renameSync(folder, away)
-    this.removed.set(id, away)
+    return away
   }
 
   restore(id: string): void {

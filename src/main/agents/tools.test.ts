@@ -1,5 +1,5 @@
 import { newSettings } from '../../shared/agent-events'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -62,7 +62,7 @@ afterEach(() => {
   rmSync(root, { recursive: true })
   vi.restoreAllMocks()
 })
-const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: '', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null } }).id
+const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: '', slot: store.agents.list().length, instructions: `I am ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null } }).id
 const idle = () => vi.waitFor(() => {
   expect(runner.live().agents.filter(([, live]) => live.status !== 'error')).toEqual([])
   expect(runner.live().chains).toEqual([])
@@ -267,6 +267,90 @@ test('an agent writes and improves only skills of its own, after an Allow', asyn
   expect(store.skills('me').read(shared).text).toBe('Dear')
   allow = false
   store.skills(id).remove('tidy-up')
+})
+
+const put = (folder: string, name: string, text = 'Ask a lot.') => {
+  mkdirSync(join(folder, 'more'), { recursive: true })
+  writeFileSync(join(folder, 'SKILL.md'), `---\nname: ${name}\ndescription: How to ${name}\nlicense: MIT\n---\n${text}`)
+  writeFileSync(join(folder, 'more', 'list.md'), 'x')
+}
+
+test('a skill that was installed into the workspace moves to the skills of the agent, after an Allow', async () => {
+  start({ Ann: () => 'Installed' })
+  const id = agent('Ann')
+  const folder = store.agents.workspace(id)
+  store.skills(id).save(null, { name: 'grilling', about: 'Old', text: 'npx skills add it' })
+  put(join(folder, '.agents', 'skills', 'grill-me'), 'grill-me')
+  put(join(folder, '.claude', 'skills', 'grilling'), 'grilling')
+  symlinkSync(join('..', '..', '.agents', 'skills', 'grill-me'), join(folder, '.claude', 'skills', 'grill-me'))
+  await say(id, 'Install them')
+  expect(cards).toHaveLength(1)
+  expect(cards[0].label).toBe('grill-me, grilling')
+  expect(cards[0].why).toContain('grilling: It replaces the version it has now.')
+  expect(store.listSkills(id).map((one) => [one.name, one.on])).toEqual([['grill-me', true], ['grilling', true]])
+  expect(store.skills(id).read('grilling').text).toBe('Ask a lot.')
+  expect(store.skills(id).extras('grill-me')).toEqual(['more/list.md'])
+  expect(existsSync(join(folder, '.agents')) || existsSync(join(folder, '.claude'))).toBe(false)
+  await say(id, 'Again')
+  expect(cards).toHaveLength(1)
+  expect(fake.turns.at(-1)?.system).toContain('- grill-me: How to grill-me')
+})
+
+test('a skill in the workspace stays there after a no, with a key in it, or when it comes from outside', async () => {
+  start({ Ann: () => 'Installed' })
+  const id = agent('Ann')
+  const folder = store.agents.workspace(id)
+  allow = false
+  put(join(folder, '.claude', 'skills', 'one'), 'one')
+  put(join(folder, '.claude', 'skills', 'two'), 'two', 'api key: abc123')
+  put(join(root, 'elsewhere'), 'three')
+  symlinkSync(join(root, 'elsewhere'), join(folder, '.claude', 'skills', 'three'))
+  await say(id, 'Install it')
+  await say(id, 'And now?')
+  expect(cards.map((one) => one.label)).toEqual(['one'])
+  expect(store.skills(id).list()).toEqual([])
+  expect(['one', 'two'].map((name) => existsSync(join(folder, '.agents', 'skills', name, 'SKILL.md')))).toEqual([true, true])
+  expect(existsSync(join(folder, '.agents', 'skills', 'three'))).toBe(false)
+  expect(store.readMessages({ kind: 'agent', id }, null).messages.filter((m) => m.text.includes('“two” was not saved'))).toHaveLength(1)
+})
+
+test('an agent removes a skill of its own, saved or left in its workspace, and no other', async () => {
+  const said: string[] = []
+  start({ Ann: async (use, turn, n) => {
+    if (n === 3) await act(turn, { kind: 'read', path: 'a.txt' })
+    said.push((await use('remove_skill', { name: ['grill me', 'letters', 'grilling'][Math.min(n, 3) - 1] })).text)
+    return 'ok'
+  } })
+  const [id, bo] = [agent('Ann'), agent('Bo')]
+  const folder = store.agents.workspace(id)
+  const skill = { about: 'Asks', text: 'Ask a lot.' }
+  for (const owner of [id, bo]) store.skills(owner).save(null, { name: 'grill-me', ...skill })
+  store.skills('me').save(null, { name: 'Letters', ...skill })
+  store.skills(id).save(null, { name: 'grilling', ...skill })
+  put(join(folder, '.agents', 'skills', 'grill-me'), 'grill-me')
+  mkdirSync(join(folder, '.claude', 'skills'), { recursive: true })
+  symlinkSync(join('..', '..', '.agents', 'skills', 'grill-me'), join(folder, '.claude', 'skills', 'grill-me'))
+  await say(id, 'Remove grill me')
+  expect(store.skills(id).list().map((one) => one.name)).toEqual(['grilling'])
+  expect(existsSync(join(folder, '.agents')) || existsSync(join(folder, '.claude'))).toBe(false)
+  expect(store.skills(bo).list()).toHaveLength(1)
+  expect(cards).toEqual([])
+  expect(lines(id)).toContain('Removed the skill “grill-me”.')
+  expect(events).toContainEqual({ event: 'skills:changed', payload: { owner: id } })
+  expect(store.records.activity(id)[0].kind).toBe('removed_skill')
+  await say(id, 'Remove letters')
+  expect(said.at(-1)).toContain('only the user can remove it')
+  expect(store.skills('me').list()).toHaveLength(1)
+  writeFileSync(join(folder, 'a.txt'), 'x')
+  allow = false
+  await say(id, 'Read a.txt and remove grilling')
+  expect(cards.map((one) => [one.name, one.label])).toEqual([['unlearn', 'grilling']])
+  expect(store.skills(id).list()).toHaveLength(1)
+  allow = true
+  await say(id, 'Now remove it')
+  expect(store.skills(id).list()).toEqual([])
+  await say(id, 'Once more')
+  expect(said.at(-1)).toContain('Your own skills: none')
 })
 
 test('two agents share a folder, but not their own ones', async () => {

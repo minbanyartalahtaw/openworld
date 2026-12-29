@@ -2,6 +2,7 @@ import type { Doing } from '../../shared/agent-events'
 import { type Skill, limits } from '../../shared/town'
 import type { Store } from '../store'
 import type { Happened } from '../store/records'
+import { clearLoose, looseIn, looseNamed, readLoose } from '../store/skills'
 import { personal, secret } from './private'
 import type { Tool } from './provider'
 
@@ -225,9 +226,39 @@ export function ownTools(desk: Desk): Tool[] {
     }
   }
 
+  const drop: Tool = {
+    name: 'remove_skill',
+    about: 'Removes one skill of your own. Only when the user asks you to. It also finds one that an installer left in your folder. The skills all agents share stay.',
+    fields: { name: 'The name of the skill' },
+    call: async ({ name: given }) => {
+      const wanted = word(given)
+      const own = store.skills(agent)
+      const workspace = store.agents.workspace(agent)
+      const find = (): { id: string | undefined; loose: string[] } => ({ id: own.findLike(wanted), loose: looseNamed(workspace, wanted) })
+      const { id, loose } = find()
+      if (!id && !loose.length) {
+        if (store.skills('me').findLike(wanted)) return no('Not removed: this is a skill all agents share, and only the user can remove it. They can also turn it off for you in your settings, under Skills.')
+        const names = [...new Set([...own.list().map((one) => one.name), ...looseIn(workspace).map((folder) => readLoose(folder).name)])]
+        return no(`You have no skill of your own with this name. Your own skills: ${names.join(', ') || 'none'}.`)
+      }
+      const { name: title, about } = id ? own.read(id) : readLoose(loose[0])
+      desk.doing('unlearn', title)
+      if (desk.mixed() && !await desk.ask('unlearn', title, about, reasons(''))) return no(`Not removed. ${denied}`)
+      if (desk.stopped()) return no('Not removed: this work was stopped.')
+      const now = find()
+      if (now.id) own.remove(now.id)
+      for (const folder of now.loose) own.discard(folder)
+      clearLoose(workspace)
+      desk.log('skill_removed')
+      desk.note(`Removed the skill “${title}”.`)
+      desk.changed('skills')
+      return yes(`Removed “${title}”. Do not use it any more.`)
+    }
+  }
+
   const has = shelf.list().length > 0
   return [
-    ...(forOther ? [] : [...(saves ? [remember, update] : []), forget, rule, learn]),
+    ...(forOther ? [] : [...(saves ? [remember, update] : []), forget, rule, learn, drop]),
     ...(has || !forOther ? [search] : []),
     ...(skills().length ? [use] : [])
   ]
