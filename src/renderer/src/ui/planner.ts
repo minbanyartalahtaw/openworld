@@ -1,4 +1,4 @@
-import type { Decor, Street } from '../../../shared/town'
+import { type Decor, type Street, freeDecor } from '../../../shared/town'
 import { channels, ownerAt, save as store } from '../state/town'
 import { mayPlace } from '../state/purse'
 import type { Brush, Tool } from '../world/design'
@@ -8,14 +8,19 @@ import { swatch } from '../world/village'
 import { pic } from './html'
 
 const tools: [Tool, string, string][] = [['move', 'house', 'Move'], ['street', 'road', 'Streets'], ['decor', 'tree', 'Decorate'], ['erase', 'broom', 'Erase']]
-const widths: [Brush, string][] = [['thin', 'Narrow'], ['wide', 'Wide'], ['area', 'Area']]
+const widths: [Brush, string][] = [['thin', 'Narrow'], ['wide', 'Wide'], ['area', 'Fill area']]
+type Shelf = 'free' | 'shop'
+const shelves: [Shelf, string][] = [['free', 'Free'], ['shop', 'From the Shop']]
+const shelfOf = (item: Decor): Shelf => (freeDecor.some((one) => one === item) ? 'free' : 'shop')
+const onShelf = (shelf: Shelf) => (Object.keys(decors) as Decor[]).filter((item) => shelfOf(item) === shelf && mayPlace(item))
 const help: Record<Tool, string> = {
   move: 'Drag a building or a channel to a new place. Click one to turn it. Drag the grass to move the map.',
-  street: 'Pick a material and drag to draw a street. Hold right click to move the map.',
-  decor: 'Pick something and click the grass. Hold right click to move the map.',
+  street: 'Drag on the grass to draw a street. Hold right click to move the map.',
+  decor: 'Click the grass to place it. Hold right click to move the map.',
   erase: 'Drag over streets or decorations to remove them. Buildings go to the tray. Hold right click to move the map.'
 }
 const placing = 'Click a thing in the tray, then click the grass. Or drag it from the tray. Press R to turn it. Hold right click to move the map.'
+const part = (title: string, body: string, side = '') => `<section class="part"><header><h3>${title}</h3>${side}</header>${body}</section>`
 const plain = (text: string, act: string, off = false, tone = 'plain') => `<button class="btn ${tone}" data-act="${act}" ${off ? 'disabled' : ''}><span>${text}</span></button>`
 
 export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void, onPlace: (ref: string, add: boolean) => void, card: (ref: string) => { icon: string; name: string }) => {
@@ -28,9 +33,22 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
   let saved = true
   let word = ''
   let asking = false
+  let shelf: Shelf = 'free'
 
   const lotOf = (ref: string | null) => (ref && /^h\d+$/.test(ref) ? Number(ref.slice(1)) : -1)
   const things = (n: number) => `${n} ${n === 1 ? 'thing is' : 'things are'} still in the tray`
+  const paving = (id: Street) => (swatches[id] ??= swatch(id))
+  const streetParts = () => {
+    const kinds = (Object.keys(streets) as Street[]).map((id) => `<button class="pickme" data-street="${id}" aria-pressed="${design.street === id}"><img src="${paving(id)}" alt=""><span>${streets[id]}</span></button>`).join('')
+    const sizes = widths.map(([id, text]) => `<button class="pickme" data-brush="${id}" aria-pressed="${design.brush === id}"><i class="lawn ${id}"><i style="background-image:url(${paving(design.street)})"></i></i><span>${text}</span></button>`).join('')
+    return part('Street', `<div class="chips">${kinds}</div>`, plain('Use on all streets', 'repave')) + part('Size', `<div class="chips" role="group" aria-label="Size">${sizes}</div>`)
+  }
+  const eraseParts = () => part('Size', '', `<div class="seg" role="group" aria-label="Size">${widths.filter(([id]) => id !== 'area').map(([id, text]) => `<button data-brush="${id}" aria-pressed="${design.brush === id}">${text}</button>`).join('')}</div>`)
+  const decorParts = () => {
+    const items = onShelf(shelf).map((id) => `<button class="pickme model" data-decor="${id}" aria-pressed="${design.decor === id}">${pic(id)}<span>${decors[id]}</span></button>`).join('')
+    const tabs = `<div class="seg" role="group" aria-label="Show">${shelves.map(([id, text]) => `<button data-shelf="${id}" aria-pressed="${shelf === id}">${text} (${onShelf(id).length})</button>`).join('')}</div>`
+    return part('Decoration', items ? `<div class="chips decors">${items}</div>` : '<p>Nothing here yet. Decorations you buy in the Shop show up here.</p>', tabs)
+  }
   const options = () => {
     const stock = design.tray
     if (asking && stock.length) return `<p>${things(stock.length)}. Everything needs a place before you finish.</p>${plain('Place all for me', 'seat', false, 'go')}${plain('Keep editing', 'keep')}`
@@ -42,10 +60,8 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
       return `<button class="pickme model" data-stock="${ref}" aria-pressed="${design.held === ref}">${icon}<span>${name}</span></button>`
     }).join('')}</div>${plain('Turn', 'turn', !design.picked && !design.held, 'info')}${away}${extra}${design.picked ? '' : plain('Place all for me', 'seat')}`
     if (design.tool === 'move') return design.picked ? `${plain('Turn', 'turn', false, 'info')}${away}${extra}` : ''
-    const brushes = `<div class="seg" role="group" aria-label="Size">${widths.map(([id, text]) => `<button data-brush="${id}" aria-pressed="${design.brush === id}">${text}</button>`).join('')}</div>`
-    if (design.tool === 'erase') return brushes.replace(/<button data-brush="area".*?<\/button>/, '')
-    if (design.tool === 'street') return `<div class="chips">${(Object.keys(streets) as Street[]).map((id) => `<button class="pickme" data-street="${id}" aria-pressed="${design.street === id}"><img src="${(swatches[id] ??= swatch(id))}" alt=""><span>${streets[id]}</span></button>`).join('')}</div>${brushes}${plain('Use on all streets', 'repave')}`
-    return `<div class="chips decors">${(Object.keys(decors) as Decor[]).filter(mayPlace).map((id) => `<button class="pickme model" data-decor="${id}" aria-pressed="${design.decor === id}">${pic(id)}<span>${decors[id]}</span></button>`).join('')}</div>`
+    if (design.tool === 'erase') return eraseParts()
+    return design.tool === 'street' ? streetParts() : decorParts()
   }
 
   const draw = () => {
@@ -58,7 +74,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
     const state = word || design.note || (stock ? `${stock} left to place` : cut ? `${cut} ${cut === 1 ? 'place has' : 'places have'} no street at the door` : saved ? 'Every place has a street. Map saved.' : 'Saving does not work right now. Use Save to file.')
     box.innerHTML = `<div class="plate"><h2>Layout mode</h2><p>${design.tool === 'move' && stock ? placing : help[design.tool]}${design.tool === 'move' && !stock && now.plan.homes.some((_, i) => !ownerAt(i) && !now.plan.away.has(`h${i}`)) ? ' Light squares are free places for new agents.' : ''}</p><p class="state ${design.note || (!word && !stock && (cut || !saved)) ? 'warn' : ''}" role="status">${state}</p></div>
       <div class="files">${plain('Starter map', 'first')}${plain('Save to file', 'save')}${plain('Open a file', 'load')}${plain('Clear all', 'wipe', !roads.size && !decor.size && !game.places.length, 'stop')}</div>
-      <div class="tray"><div class="options">${options()}</div><div class="line">${tools.map(([id, icon, text]) => `<button class="tile" data-tool="${id}" aria-pressed="${design.tool === id}">${pic(icon)}<span>${text}</span>${id === 'move' && stock ? `<i class="left">${stock}</i>` : ''}</button>`).join('')}<div class="ends">${plain('Undo', 'undo', !design.canUndo)}${plain('Redo', 'redo', !design.canRedo)}${plain('Done', 'done', false, 'go')}</div></div></div>`
+      <div class="tray"><div class="options">${options()}</div><div class="line"><div class="kit">${tools.map(([id, icon, text]) => `<button class="tile" data-tool="${id}" aria-pressed="${design.tool === id}">${pic(icon)}<span>${text}</span>${id === 'move' && stock ? `<i class="left">${stock}</i>` : ''}</button>`).join('')}</div><div class="ends">${plain('Undo', 'undo', !design.canUndo)}${plain('Redo', 'redo', !design.canRedo)}${plain('Done', 'done', false, 'go')}</div></div></div>`
     if (active) for (const [name, value] of Object.entries(active)) box.querySelector<HTMLElement>(`[data-${name}="${value}"]`)?.focus()
     const line = box.querySelector('.stock, .decors')
     if (!line) return
@@ -102,6 +118,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
     game.setDesign(on)
     if (item) {
       design.decor = item
+      shelf = shelfOf(item)
       design.use('decor')
     }
     draw()
@@ -132,10 +149,16 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
     const hit = (e.target as HTMLElement).closest('button')
     if (!hit) return
     e.stopPropagation()
-    const { tool, brush, street, decor, act, stock } = hit.dataset
+    const { tool, brush, street, decor, act, stock, shelf: next } = hit.dataset
     asking = false
     if (stock) return stock === design.held ? design.use('move') : design.hold(stock)
+    if (tool === 'decor') shelf = shelfOf(design.decor)
     if (tool) design.use(tool as Tool)
+    if (next) {
+      shelf = next as Shelf
+      const items = onShelf(shelf)
+      if (items.length && !items.includes(design.decor)) design.decor = items[0]
+    }
     if (brush) design.brush = brush as Brush
     if (street) design.street = street as Street
     if (decor) design.decor = decor as Decor
