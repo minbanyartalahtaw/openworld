@@ -1,5 +1,5 @@
 import type { Group, View } from '../../../shared/agent-events'
-import { type Message, type Thread, limits } from '../../../shared/town'
+import { type Message, type Thread, gistOf, limits } from '../../../shared/town'
 import { dayOf } from '../state/files'
 import { groups, inGroup, moveChat, moveGroup, roomForGroup, tidyGroups } from '../state/groups'
 import { type Chat, hearInbox, inbox, markSeen } from '../state/inbox'
@@ -47,7 +47,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
     if (live && live.status !== 'idle' && live.status !== 'done') return `<span data-live="${live.status}">${statusWords[live.status]}</span>`
     if (!last) return '<span>No messages yet</span>'
     const who = last.who === 'player' ? 'You: ' : agent ? '' : `${safe(residents.find((r) => r.id === last.who)?.name ?? last.name)}: `
-    return `<span>${who}${safe(last.text || 'Stopped before it answered')}</span>`
+    return `<span>${who}${safe(gistOf(last) || 'Stopped before it answered')}</span>`
   }
   const row = (chat: Chat) => {
     const { id, name, color, agent, last, news } = chat

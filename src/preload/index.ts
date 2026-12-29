@@ -56,7 +56,7 @@ const api: OpenWorldApi = {
     restore: send('channels:restore'),
     send: send('channel:send')
   },
-  messages: { latest: ask('messages:latest'), list: send('messages:list') },
+  messages: { latest: ask('messages:latest'), list: send('messages:list'), picture: send('messages:picture') },
   chat: {
     send: send('chat:send'),
     retry: send('chat:retry'),

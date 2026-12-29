@@ -1,4 +1,4 @@
-import type { Message, Thread } from '../../../shared/town'
+import { type Message, type Sending, type Thread, gistOf } from '../../../shared/town'
 import { hearInbox } from './inbox'
 import { api } from './store'
 import { channels } from './town'
@@ -43,14 +43,14 @@ const put = (id: string, line: Message) => {
 export const hearMessage = ({ kind, id }: Thread, message: Message) => {
   put(id, message)
   const channel = kind === 'channel' && message.who !== 'note' && channels.find((c) => c.id === id)
-  if (channel) Object.assign(channel, { count: channel.count + 1, last: message })
+  if (channel) Object.assign(channel, { count: channel.count + 1, last: { who: message.who, name: message.name, text: gistOf(message) } })
 }
 
 /** Saves what you wrote and adds it to the chat. An agent then starts to answer. */
-export const say = async (id: string, text: string) => {
+export const say = async (id: string, text: string, files: Sending[] = []) => {
   await readChat(id)
   const thread = threadOf(id)
-  const message = await (thread.kind === 'channel' ? api().channels.send({ id, text }) : api().chat.send({ id, text }))
+  const message = await (thread.kind === 'channel' ? api().channels.send({ id, text, files }) : api().chat.send({ id, text, files }))
   hearMessage(thread, message)
   hearInbox(thread, message, true)
 }

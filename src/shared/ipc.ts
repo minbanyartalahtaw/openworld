@@ -1,6 +1,6 @@
 import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, TerminalReady, ProviderInfo, Settings, UsageReport, Walk, Way } from './agent-events'
 import type { Good, Wallet } from './shop'
-import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Skill, SkillInside, SkillText, Thread, Town } from './town'
+import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Sending, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
 
@@ -86,15 +86,16 @@ export interface IpcContract {
   'channels:delete': { req: { id: string }; res: void }
   'channels:restore': { req: { id: string }; res: Channel }
   /** Saves what you wrote in a channel and lets its lead answer. */
-  'channel:send': { req: { id: string; text: string }; res: Message }
+  'channel:send': { req: { id: string; text: string; files: Sending[] }; res: Message }
 
   /** One page of a chat, oldest first, ending just before the message `before` (or at the newest). */
   /** The last thing said in every chat of yours, with only the beginning of its text. */
   'messages:latest': { req: void; res: { id: string; message: Message }[] }
   'messages:list': { req: { thread: Thread; before: number | null }; res: { messages: Message[]; more: boolean } }
+  'messages:picture': { req: { id: number }; res: string | null }
 
   /** Saves what you wrote to an agent and lets it answer. The answer comes as `agent:event`. */
-  'chat:send': { req: { id: string; text: string }; res: Message }
+  'chat:send': { req: { id: string; text: string; files: Sending[] }; res: Message }
   /** Tries again to answer what is still unanswered. */
   'chat:retry': { req: { id: string }; res: void }
   /** Ends everything that was started in this chat, by agent or channel id, and what this agent does for others. */
@@ -203,7 +204,7 @@ export interface OpenWorldApi {
     restore: Call<'channels:restore'>
     send: Call<'channel:send'>
   }
-  messages: { latest: Call<'messages:latest'>; list: Call<'messages:list'> }
+  messages: { latest: Call<'messages:latest'>; list: Call<'messages:list'>; picture: Call<'messages:picture'> }
   chat: {
     send: Call<'chat:send'>
     retry: Call<'chat:retry'>

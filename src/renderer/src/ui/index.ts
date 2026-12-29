@@ -241,7 +241,7 @@ export const startUi = (game: Game) => {
     if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
     const exits = state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
-    if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill]') && leaveOpen()) return
+    if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill], [data-photo]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
     if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
@@ -364,7 +364,7 @@ export const startUi = (game: Game) => {
     field.setCustomValidity('')
     if (field.id === 'look') return messages.search(field.value)
     const writing = field.closest<HTMLElement>('.write')
-    if (writing) return chat.typed(writing, field.value)
+    if (writing) return field.type === 'file' ? undefined : chat.typed(writing, field.value)
     if (field.id === 'level') return mind.slide(field, false)
     if (field.id === 'seek') return state.draft ? team.search(field.value) : messages.groups.search(field.value)
     if (['shape', 'edit', 'write', 'notes', 'agent', 'channel', 'group'].includes(state.showing.split(' ')[0])) touch(true, true)
@@ -418,7 +418,7 @@ export const startUi = (game: Game) => {
   })
 
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.isComposing || document.querySelector('select:open, :popover-open')) return
+    if (e.key !== 'Escape' || e.isComposing || document.querySelector('select:open, :popover-open, dialog[open]')) return
     if (!panel.hidden || state.chat) {
       if (!messages.resting() && !leaveOpen()) close()
     }

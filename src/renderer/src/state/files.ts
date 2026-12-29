@@ -28,7 +28,7 @@ export const downloadFile = (id: number) => api().library.download({ id })
 export const openShared = () => api().library.openShared()
 export const peekFile = (id: number) => api().library.read({ id })
 
-export const sizeOf = ({ size }: LibraryFile) => (size < 1024 ? `${size} bytes` : size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`)
+export const sizeOf = ({ size }: { size: number }) => (size < 1024 ? `${size} bytes` : size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`)
 export const dayOf = (when: number) => {
   const start = (t: number) => new Date(t).setHours(0, 0, 0, 0)
   const days = Math.round((start(Date.now()) - start(when)) / 86400000)

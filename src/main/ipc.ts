@@ -10,7 +10,7 @@ import { secret } from './agents/private'
 import { isSecret, openings } from './agents/secrets'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newNote, oneFile, oneGood, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { limits, type Terminal } from '../shared/town'
@@ -185,9 +185,13 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers):
 
   handle('messages:latest', noPayload, () => store.latestMessages())
   handle('messages:list', shape({ thread, before: maybe(whole(1, Number.MAX_SAFE_INTEGER)) }), (page) => store.readMessages(page.thread, page.before))
-  handle('channel:send', shape({ id: aChannelId, text: filled(limits.message) }), ({ id, text }) => runner.sendToChannel(id, text))
+  handle('messages:picture', shape({ id: whole(1, Number.MAX_SAFE_INTEGER) }), ({ id }) => {
+    const view = store.picture(id)
+    return view && `data:image/webp;base64,${Buffer.from(view).toString('base64')}`
+  })
+  handle('channel:send', newMessage(aChannelId), ({ id, text, files }) => runner.sendToChannel(id, text, files))
 
-  handle('chat:send', shape({ id: anAgentId, text: filled(limits.message) }), ({ id, text }) => runner.send(id, text))
+  handle('chat:send', newMessage(anAgentId), ({ id, text, files }) => runner.send(id, text, files))
   handle('chat:retry', oneChat, ({ id }) => runner.retry(id))
   handle('chat:stop', oneChat, ({ id }) => runner.stop(id))
   handle('chat:permissionAnswer', shape({ request: match(/^[0-9a-f-]{36}$/, 'a question'), allow: flag }), ({ request, allow }) => runner.answer(request, allow))

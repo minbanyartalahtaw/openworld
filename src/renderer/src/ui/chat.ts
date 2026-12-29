@@ -1,7 +1,8 @@
 import type { AgentEvent, Doing, Live } from '../../../shared/agent-events'
-import { type Message, type Thread, limits } from '../../../shared/town'
+import { type Attached, type Message, type Thread, limits } from '../../../shared/town'
+import { allReady, attach, detach, letGo, photoNow, piecesOf, putBack, readPhoto, takePieces } from '../state/attach'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
-import { dayOf } from '../state/files'
+import { dayOf, sizeOf } from '../state/files'
 import { emptied, isBusy, nowIn, readFill, usedOf } from '../state/live'
 import { clockOf } from '../state/records'
 import { api } from '../state/store'
@@ -32,6 +33,9 @@ const wishes: Record<Exclude<Doing, 'recall' | 'skill'>, (label: string) => stri
 const all = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '')
 
 const starters = { agent: ['What can you help me with?', 'What do you need from me to start?'], channel: ['Introduce yourselves, please.', 'Help me plan something together.'] }
+
+const clipIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const clip = (name: string, about: string, picture: string, more = '') => `<li class="clip" title="${safe(name)}">${picture || pic('page')}<div><b>${safe(name)}</b><span>${about}</span></div>${more}</li>`
 
 /** What the chat needs from the window around it. */
 type Around = Omit<Shell, 'game'>
@@ -69,6 +73,16 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const long = short(command) !== command.trim() ? `<pre>${safe(command)}</pre>` : ''
     return `<li class="ran"><details data-ran="${id}"><summary><span>${who} <code>${safe(short(command))}</code></span>${code ? `<em>Failed (${code})</em>` : ''}</summary>${long}<pre tabindex="0">${output.trim() ? safe(output) : 'No output.'}</pre></details></li>`
   }
+  const attached = (files: Attached[]) => {
+    const [photos, rest] = [files.filter((one) => one.picture), files.filter((one) => !one.picture)]
+    return `${photos.length ? `<ul class="photos">${photos.map(({ id, name }) => `<li><button data-photo="${id}" title="${safe(name)}" aria-label="Show ${safe(name)} larger"><img data-view="${id}" alt=""></button></li>`).join('')}</ul>` : ''}${rest.length ? `<ul class="clips">${rest.map((one) => clip(one.name, sizeOf(one), '')).join('')}</ul>` : ''}`
+  }
+  const develop = (root: HTMLElement) => root.querySelectorAll<HTMLImageElement>('[data-view]').forEach((img) => {
+    const id = Number(img.dataset['view'])
+    const now = photoNow(id)
+    if (now) img.src = now
+    else readPhoto(id).then((src) => { if (src) img.src = src }).catch((error: unknown) => console.error('A photo could not be read', error))
+  })
   const words = (t: Message, before: Message | undefined) => {
     if (t.ran) return ranLine(t)
     if (t.who === 'note') return `<li class="aside"><span>${safe(t.text)}</span></li>`
@@ -78,7 +92,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const to = t.to ? ` to ${safe(nameOf(t.to) ?? 'an agent')}` : ''
     const cut = t.stopped ? `<em>${t.text ? 'Stopped here' : 'Stopped before it answered'}</em>` : ''
     const text = `${t.text ? `<p>${safe(t.text)}</p>` : ''}${cut}`
-    if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}" ${when}>${text}</li>`
+    if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}" ${when}><div>${t.files ? attached(t.files) : ''}${text}</div></li>`
     return `<li class="msg${more ? ' more' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('channel')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div></li>`
   }
 
@@ -116,10 +130,11 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   const showing = (key: string) => state.chat === key
   /** Draws the messages again, if this chat is still open. */
   const redraw = (key: string) => {
-    const lines = showing(key) && stage().querySelector('.said')
+    const lines = showing(key) && stage().querySelector<HTMLElement>('.said')
     if (!lines) return
     const open = [...lines.querySelectorAll<HTMLElement>('details[open]')].map(({ dataset }) => dataset['ran'])
     lines.innerHTML = bubbles(key)
+    develop(lines)
     lines.querySelectorAll<HTMLDetailsElement>('details').forEach((one) => { one.open = open.includes(one.dataset['ran']) })
   }
   /** Draws what the agent is doing. The text grows in place, so a part of it can stay selected. */
@@ -180,6 +195,33 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     turning = true
     readOlder(key).then(() => redraw(key)).catch(failed('Older messages could not be read.')).finally(() => { turning = false })
   }
+  const pinned = (key: string) => piecesOf(key).map(({ id, name, size, src, ready }) => clip(name, ready ? sizeOf({ size }) : 'Getting it ready…', src && `<img src="${src}" alt="">`, `<button type="button" data-detach="${id}" aria-label="Remove ${safe(name)}">✕</button>`)).join('')
+  const canSend = (key: string, text: string) => allReady(key) && Boolean(text.trim() || piecesOf(key).length)
+  const repin = (key: string) => {
+    const form = showing(key) && stage().querySelector<HTMLElement>('.write')
+    if (!form) return
+    form.querySelector('.pins')!.innerHTML = pinned(key)
+    sendButton(form).disabled = !canSend(key, form.querySelector('textarea')!.value)
+  }
+  const add = (files: File[]) => {
+    const key = shown()
+    if (!key || !files.length) return
+    attach(key, files, () => repin(key)).then((problem) => { if (problem) tell(problem) }).catch(failed('The file could not be attached.'))
+    stage().querySelector<HTMLElement>('.write textarea')?.focus()
+  }
+  const enlarge = (img: HTMLImageElement, name: string) => {
+    const box = document.createElement('dialog')
+    box.className = 'viewer'
+    box.ariaLabel = name
+    box.innerHTML = `<img src="${img.src}" alt="${safe(name)}"><button class="btn stop x" aria-label="Close">✕</button>`
+    box.addEventListener('click', (e) => {
+      e.stopPropagation()
+      box.close()
+    })
+    box.addEventListener('close', () => box.remove())
+    document.body.append(box)
+    box.showModal()
+  }
   /** `closed` shows a chat that you can only read. `calm` draws the open chat again and leaves the rest as it is. */
   const talkbox = (key: string, title: string, icon: string, under: string, tools: string, details: string, closed = false, calm = false) => {
     const text = unsent.get(key) ?? ''
@@ -189,8 +231,9 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const [top, writing] = [root.querySelector('.lines')?.scrollTop ?? 0, root.contains(document.activeElement)]
     root.innerHTML = `<div class="window talkbox${was && was !== key ? ' turn' : ''}" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2 title="${title}">${title}</h2>${under}</div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
-      ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${text.trim() ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
+      ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><ul class="pins clips" aria-label="Attached">${pinned(key)}</ul><input type="file" multiple hidden><button type="button" class="pin" data-attach title="Attach files. You can also paste or drop them here." aria-label="Attach files">${clipIcon}</button><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${canSend(key, text) ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
     root.hidden = false
+    develop(root)
     mark()
     berth()
     held = !calm
@@ -210,12 +253,14 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const area = form.querySelector('textarea')!
     const text = area.value.trim()
     area.focus()
-    if (!text) return
+    if (!canSend(key, text)) return
     if (channels.some((c) => c.id === key && !c.members.length)) return tell('Nobody is in this channel yet. Add agents in Settings first.')
+    const pieces = takePieces(key)
     unsent.delete(key)
     area.value = ''
-    sendButton(form).disabled = true
-    say(key, text).then(() => {
+    repin(key)
+    say(key, text, pieces.map(({ name, bytes, view }) => ({ name, bytes, view }))).then(() => {
+      letGo(pieces)
       desk.turned()
       redraw(key)
       if (showing(key)) stage().querySelector('.lines')!.scrollTop = 0
@@ -225,9 +270,10 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
       const field = showing(key) ? stage().querySelector<HTMLTextAreaElement>('.write textarea') : null
       const both = [text, field?.value ?? unsent.get(key)].filter(Boolean).join('\n')
       unsent.set(key, both)
+      putBack(key, pieces)
       if (!field) return
       field.value = both
-      sendButton(field.form!).disabled = false
+      repin(key)
     })
   }
   const chat = (agent: Resident, calm = false) => {
@@ -243,7 +289,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
 
   const typed = (form: HTMLElement, text: string) => {
     unsent.set(form.dataset.id!, text)
-    sendButton(form).disabled = !text.trim()
+    sendButton(form).disabled = !canSend(form.dataset.id!, text)
   }
   /** Asks first, because an agent cannot remember again what it forgot. */
   const fresh = (agent: Resident) => ask(`Forget the conversation with ${safe(agent.name)}?`, `<p>${safe(agent.name)} forgets everything you talked about, and stops if it is working. You can still read all messages, and its files stay.</p>`, 'Forget', () => attempt(() => api().chat.fresh({ id: agent.id }), () => {
@@ -251,7 +297,22 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     tell(`${agent.name} forgot your conversation.`)
   }))
   /** The buttons of a chat. */
-  const press = ({ halt, allow, deny, again, fresh: clean, starter, kill, id }: DOMStringMap) => {
+  const press = ({ halt, allow, deny, again, fresh: clean, starter, kill, id, attach: pick, detach: off, photo }: DOMStringMap) => {
+    if (pick !== undefined) {
+      stage().querySelector<HTMLInputElement>('.write [type=file]')!.click()
+      return true
+    }
+    if (off) {
+      detach(state.chat, Number(off))
+      repin(state.chat)
+      stage().querySelector<HTMLElement>('.write textarea')?.focus()
+      return true
+    }
+    if (photo) {
+      const img = stage().querySelector<HTMLImageElement>(`[data-view="${photo}"]`)
+      if (img?.src) enlarge(img, img.closest('button')!.title)
+      return true
+    }
     if (starter) {
       const area = stage().querySelector<HTMLTextAreaElement>('.write textarea')!
       const old = area.value.trim()
@@ -270,7 +331,37 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     return true
   }
 
+  const writable = () => stage().querySelector<HTMLElement>('.talkbox .write')
+  const light = (on: boolean) => stage().querySelector('.talkbox')?.classList.toggle('dropping', on)
+  document.addEventListener('paste', (e) => {
+    const [target, data] = [e.target as HTMLElement, e.clipboardData]
+    const files = [...data?.files ?? []]
+    if (!files.length || !writable() || document.querySelector('dialog[open]') || (target.closest('input, textarea') && !target.closest('.write'))) return
+    if (files.length === 1 && files[0].name === 'image.png' && data!.getData('text/plain').trim()) return
+    e.preventDefault()
+    add(files)
+  })
   for (const root of [panel, talk]) {
+    const over = (e: DragEvent) => e.dataTransfer?.types.includes('Files') && (e.target as HTMLElement).closest('.talkbox') && writable()
+    root.addEventListener('dragover', (e) => {
+      if (!over(e)) return
+      e.preventDefault()
+      e.dataTransfer!.dropEffect = 'copy'
+      light(true)
+    })
+    root.addEventListener('dragleave', (e) => { if (!(e.relatedTarget as HTMLElement | null)?.closest?.('.talkbox')) light(false) })
+    root.addEventListener('drop', (e) => {
+      if (!over(e)) return
+      e.preventDefault()
+      light(false)
+      add([...e.dataTransfer!.files])
+    })
+    root.addEventListener('change', (e) => {
+      const field = e.target as HTMLInputElement
+      if (field.type !== 'file') return
+      add([...field.files ?? []])
+      field.value = ''
+    })
     root.addEventListener('keydown', (e) => {
       if (!(e.target instanceof HTMLTextAreaElement) || !e.target.closest('.write')) return
       if (!e.repeat) held = false
