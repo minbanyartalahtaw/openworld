@@ -1,0 +1,104 @@
+import { type Good, type Priced, burnRules, isScenery, offers, pricedNames, sceneryNames } from '../../../shared/shop'
+import { type Decor, type Look, decorNames } from '../../../shared/town'
+import { buy, loadPurse, mayPlace, purse } from '../state/purse'
+import { residents } from '../state/town'
+import { decors } from '../world/plan'
+import { bare, pic, safe } from './html'
+import { gardenOf, houseOf, icons, itemOf } from './icons'
+import type { Shell } from './shell'
+
+const aisles = { house: 'House design', decor: 'Decorations', channel: 'Channel style' }
+type Aisle = keyof typeof aisles
+const aisleNames = Object.keys(aisles) as Aisle[]
+
+const model: Look = { id: '', kind: 'coordinator', name: '', color: '#f0503f', trait: '' }
+
+export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, place: (item: Decor) => void) => {
+  let tried: Priced = pricedNames[0]
+  let viewed: Decor = sceneryNames[0]
+  let guest = ''
+  let aisle: Aisle = 'house'
+
+  const host = () => residents.find((r) => r.id === guest) ?? residents[0]
+  const photo = (src: string) => `<img src="${src}" alt="" draggable="false">`
+  const scene = (...views: [string, string][]) => `<div class="scene">${views.map(([src, text]) => `<figure>${photo(src)}<figcaption>${text}</figcaption></figure>`).join('')}</div>`
+  const itemPic = (item: Priced) => photo(itemOf({ ...(host() ?? model), beside: item }))
+  const wallet = () => `${pic('flame')}<b>${purse.burn} Burn</b><button class="why" aria-label="How to get Burn" aria-describedby="tip-burn">!<small class="tip" id="tip-burn" role="tooltip"><strong>How to get Burn</strong>Just talk to your agents. The more you talk, the more Burn you earn. Each finished answer brings ${burnRules.answer}.</small></button>`
+  const look = (item: string, name: string, image: string, on: boolean) => `<button class="try" data-try="${item}" aria-pressed="${on}" aria-label="Look at ${name}">${image}<b>${name}</b></button>`
+  const card = (item: Good, image: string, on: boolean) => {
+    const { name, price } = offers[item]
+    const short = price - purse.burn
+    return `<li>${look(item, name, image, on)}${purse.owned.includes(item) ? '<p class="own">Yours</p>' : `<button class="btn go" data-buy="${item}" aria-label="Buy ${name} for ${price} Burn" ${short > 0 ? 'disabled' : ''}>${pic('flame')}<span>${price}</span></button>${short > 0 ? `<small>${short} more to go</small>` : ''}`}</li>`
+  }
+
+  const houseStand = () => {
+    const seen = { ...(host() ?? model), beside: tried }
+    return `${scene([itemOf(seen), offers[tried].name], [houseOf(seen), host() ? `Beside the house of ${safe(host().name)}` : 'Beside a house'])}<h3>Beside the house</h3><ul class="goods">${pricedNames.map((item) => card(item, itemPic(item), item === tried)).join('')}</ul><p class="after">Buy a thing once and use it for all your agents. Choose it in the settings of an agent, under Appearance.</p>`
+  }
+  const decorStand = () => {
+    const mine = decorNames.filter(mayPlace)
+    const left = sceneryNames.filter((item) => !mayPlace(item))
+    const deal = mayPlace(viewed) ? `<p>This is yours. Place it as often as you want.</p><button class="btn go" data-place="${viewed}"><span>Place in town</span></button>` : `<p>Buy it once for <b>${isScenery(viewed) ? offers[viewed].price : 0} Burn</b>, then place it as often as you want.</p>`
+    return `${scene([icons[viewed], decors[viewed]], [gardenOf(viewed), 'In your town'])}<div class="deal">${deal}</div>
+      <h3>What you have <small>${mine.length}</small></h3><ul class="goods mine">${mine.map((item) => `<li>${look(item, decors[item], pic(item), item === viewed)}</li>`).join('')}</ul>
+      <h3>Buy with Burn <small>${left.length}</small></h3>${left.length ? `<ul class="goods">${left.map((item) => card(item, pic(item), item === viewed)).join('')}</ul>` : '<p>You have everything. New decorations will come here.</p>'}`
+  }
+
+  const sign = (one: Aisle) => one === 'house' ? photo(houseOf({ ...(host() ?? model), beside: 'none' })) : pic(one === 'decor' ? 'tree' : 'channel')
+  const tabs = () => aisleNames.map((one) => `<button data-aisle="${one}" aria-pressed="${one === aisle}">${sign(one)}<span>${aisles[one]}</span></button>`).join('')
+  const stands: Record<Aisle, () => string> = {
+    house: houseStand,
+    decor: decorStand,
+    channel: () => bare(sign('channel'), 'Nothing here yet', 'New styles for the meeting places of your channels will come here.', '')
+  }
+
+  const count = () => { hud.querySelector('#purse b')!.textContent = String(purse.burn) }
+  const renew = () => {
+    count()
+    if (state.showing !== 'shop') return
+    const at = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : {}
+    const item = at.try ?? at.buy
+    panel.querySelector('.purse b')!.textContent = `${purse.burn} Burn`
+    panel.querySelector('.stand')!.innerHTML = stands[aisle]()
+    if (!item) return
+    const again = at.buy && panel.querySelector<HTMLElement>(`[data-buy="${item}"]:enabled`)
+    ;(again || panel.querySelector<HTMLElement>(`[data-try="${item}"]`))?.focus()
+  }
+  const show = () => {
+    const [page, id] = state.showing.split(' ')
+    if (page === 'look') guest = id
+    else if (page !== 'shop') guest = ''
+    if (page !== 'shop') {
+      tried = pricedNames.find((item) => !purse.owned.includes(item)) ?? tried
+      viewed = sceneryNames.find((item) => !purse.owned.includes(item)) ?? viewed
+      aisle = 'house'
+    }
+    open('shop', 'Shop', pic('shop'), `<div class="seg aisles" role="group" aria-label="Categories">${tabs()}</div><div class="stand">${stands[aisle]()}</div>`)
+    panel.querySelector('header [data-close]')!.insertAdjacentHTML('beforebegin', `<div class="purse">${wallet()}</div>`)
+    loadPurse().then(renew).catch((error: unknown) => console.error('No Burn', error))
+  }
+  const choose = (item: string) => {
+    if (aisle === 'decor') viewed = item as Decor
+    else tried = item as Priced
+  }
+  const press = ({ try: look, buy: item, aisle: next, place: spot }: DOMStringMap) => {
+    if (next) {
+      aisle = next as Aisle
+      panel.querySelectorAll<HTMLElement>('[data-aisle]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aisle === aisle)))
+      renew()
+    } else if (look) {
+      choose(look)
+      renew()
+    } else if (item) {
+      const good = item as Good
+      choose(good)
+      attempt(() => buy(good), () => {
+        renew()
+        tell(`Bought: ${offers[good].name}. ${isScenery(good) ? 'Press Place in town to put it on the map.' : 'Choose it on the Appearance page of an agent.'}`)
+      })
+    } else if (spot) place(spot as Decor)
+    return Boolean(look ?? item ?? next ?? spot)
+  }
+  count()
+  return { show, press, renew }
+}

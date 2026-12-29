@@ -1,6 +1,7 @@
 import { type AgentEvent, type AgentStatus, type ChainView, type Fill, type Live, type Walk, follow } from '../../../shared/agent-events'
 import type { Message, Thread } from '../../../shared/town'
 import { hearMessage } from './chats'
+import { hearPurse } from './purse'
 import { hearMemories } from './shelf'
 import { api } from './store'
 import { hearInstructions } from './town'
@@ -59,6 +60,7 @@ export interface Ears {
   /** An agent changed something on its bookshelf, or wrote a skill. */
   shelf: (id: string) => void
   files: () => void
+  burn: () => void
 }
 
 /** Listens to the agents from now on. */
@@ -90,6 +92,10 @@ export const startLive = async (ears: Ears) => {
   })
   api().on('skills:changed', ({ owner }) => ears.shelf(owner))
   api().on('library:changed', ears.files)
+  api().on('burn:changed', (wallet) => {
+    hearPurse(wallet)
+    ears.burn()
+  })
   const now = await api().chat.live()
   // Main answers and tells in order, so events after this answer are also newer than it.
   lives.clear()

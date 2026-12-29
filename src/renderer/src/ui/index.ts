@@ -22,6 +22,7 @@ import { startPlanner } from './planner'
 import { type Section, makeSettings } from './settings'
 import { brains } from '../state/mind'
 import { makeShelf } from './shelf'
+import { makeShop } from './shop'
 import { makeShell } from './shell'
 
 /** How the town shows what an agent does. */
@@ -35,6 +36,7 @@ const dock = [
     ['agents', 'agent', 'Agents', 'Your AI helpers. Talk with one or create a new one.'],
     ['channels', 'channel', 'Channels', 'Team chats where several agents work together.'],
     ['library', 'book', 'Library', 'All the files your agents made.'],
+    ['shop', 'shop', 'Shop', 'Buy things for your houses and your town with Burn.'],
     ['layout', 'layout', 'Layout', 'Change your town. Move houses, roads and trees.']
   ],
   [
@@ -45,7 +47,7 @@ const dock = [
 
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
-    <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
+    <div class="counts"><button class="count" id="purse" data-open="shop" title="Open the Shop">${pic('flame')}<b>0</b><span>Burn</span></button><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
     <div class="plate" id="welcome" hidden></div>
     <div class="dock">${dock.map((set) => `<div class="tiles">${set.map(([a, i, t, about]) => `<button class="tile" data-open="${a}" aria-label="${t}" aria-describedby="tip-${a}">${pic(i)}<span>${t}</span><small class="tip" id="tip-${a}" role="tooltip">${about}</small></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
@@ -79,6 +81,13 @@ export const startUi = (game: Game) => {
   const shelf = makeShelf(shell)
   const mind = makeMind(shell)
   const settings = makeSettings(shell, mind)
+  const shop = makeShop(shell, (item) => {
+    hush()
+    if (state.view === 'messages') messages.turn('world')
+    close()
+    if (game.room) game.leave()
+    planner(true, item)
+  })
   const terminal = makeTerminal(shell)
   const agents = makeAgents(shell, terminal.refresh)
   const planner = startPlanner(game, hud, () => {
@@ -132,6 +141,7 @@ export const startUi = (game: Game) => {
     if (what === 'agents') return agents.list()
     if (what === 'channels') return team.list()
     if (what === 'library') return library.list()
+    if (what === 'shop') return shop.show()
     if (what.startsWith('files-')) return library.shelf(what.slice(6))
     if (agent && what === 'memory') return shelf.memory(agent)
     if (what === 'skills') return shelf.skillPage(agent?.id ?? 'me')
@@ -234,7 +244,7 @@ export const startUi = (game: Game) => {
     if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
-    if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
+    if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
     const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, choice, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
@@ -460,7 +470,8 @@ export const startUi = (game: Game) => {
       shelf.heard(id)
       agents.heard(id)
     },
-    files: library.heard
+    files: library.heard,
+    burn: shop.renew
   }
   void settings.refresh().then(() => {
     if (brains.providers.length && brains.providers.every((p) => !p.way) && (!state.showing || messages.resting()) && !game.designing) settings.welcome()
