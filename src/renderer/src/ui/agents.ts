@@ -1,13 +1,17 @@
-import { type AgentKind, type Look, limits } from '../../../shared/town'
+import { goods, pricedNames } from '../../../shared/shop'
+import { type AgentKind, type Beside, type Look, limits } from '../../../shared/town'
+import { mayUse } from '../state/purse'
 import { readSkills } from '../state/shelf'
 import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, tones } from '../state/town'
-import { figureOf, houseOf } from './icons'
+import { besideOf, figureOf, houseOf, itemOf } from './icons'
 import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
 import { terminalFields } from './terminal'
 
 const hats: [AgentKind, string, string][] = [['coordinator', 'Crown', 'Banner'], ['frontend', 'Beret', 'Paintbrush'], ['logo', 'Pointed hat', 'Pencil'], ['build', 'Helmet', 'Hammer'], ['research', 'Explorer hat', 'Magnifying glass']]
+const items: [Beside, string][] = [['banner', 'Banner'], ['brush', 'Paintbrush'], ['pencil', 'Pencil'], ['hammer', 'Hammer'], ['lens', 'Magnifying glass'], ...pricedNames.map((item): [Beside, string] => [item, goods[item].name]), ['none', 'Nothing']]
+const itemPic = (r: Look, item: Beside) => item === 'none' ? '<i></i>' : `<img src="${itemOf({ ...r, beside: item })}" alt="" draggable="false">`
 const hatName = (r: Look) => hats.find(([kind]) => kind === r.kind)?.[1] ?? ''
 
 /** The agent list, the page with everything about one agent, and creating and deleting agents. */
@@ -36,13 +40,15 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     open('agents', 'Agents', pic('agent'), `<input class="field" id="search" aria-label="Search agents" placeholder="Search agents"><ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask foot">${create}</div>`)
   }
   const looks = (r: Look) => `<h3>Look</h3><div class="hats">${hats.map(([kind, text, tool]) => `<button type="button" aria-pressed="${kind === r.kind}" data-hat="${kind}">${face({ ...r, kind })}<b>${text}</b><span>${tool}</span></button>`).join('')}</div>
-      <h3>Color <span id="tone">${toneName(r.color)}</span></h3>${toneButtons(tones, r.color, 'paint')}`
+      <h3>Color <span id="tone">${toneName(r.color)}</span></h3>${toneButtons(tones, r.color, 'paint')}
+      <h3>Beside the house</h3><div class="hats items">${items.filter(([item]) => mayUse(item) || item === besideOf(r)).map(([item, text]) => `<button type="button" aria-pressed="${item === besideOf(r)}" data-item="${item}">${itemPic(r, item)}<b>${text}</b></button>`).join('')}</div>`
+  const more = '<ul class="facts"><li><button data-open="shop"><b>Get more in the Shop</b><i></i></button></li></ul>'
   const scene = (r: Look) => `<figure><img src="${figureOf(r)}" alt="" draggable="false"><figcaption>In town</figcaption></figure><figure><img src="${houseOf(r)}" alt="" draggable="false"><figcaption>Its house</figcaption></figure>`
   const appearance = (id: string) => {
     const r = residents.find((o) => o.id === id)
     if (!r) return
     const who = safe(r.name)
-    open(`look ${id}`, `${who}: appearance`, `<span id="face">${face(r)}</span>`, `<div class="scene">${scene(r)}</div><p>The look decides what ${who} wears and carries, and the shape of its house. The color is used for both.</p>${looks(r)}`)
+    open(`look ${id}`, `${who}: appearance`, `<span id="face">${face(r)}</span>`, `<div class="scene">${scene(r)}</div><p>The look decides what ${who} wears and carries, and the shape of its house. The color is used for both.</p>${looks(r)}${more}`)
     state.born = { ...r }
   }
   const fields = (r: Resident) => `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="${limits.name}" required value="${safe(r.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="${limits.instructions}" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(r.instructions)}</textarea></form>`
@@ -100,14 +106,19 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
       b.querySelector('img')!.outerHTML = face(look)
       b.setAttribute('aria-pressed', String(b.dataset.hat === state.born!.kind))
     })
+    panel.querySelectorAll<HTMLElement>('[data-item]').forEach((b) => {
+      const item = b.dataset.item as Beside
+      b.firstElementChild!.outerHTML = itemPic(state.born!, item)
+      b.setAttribute('aria-pressed', String(item === besideOf(state.born!)))
+    })
   }
   /** Saves the open settings. A name or instructions that cannot be used stay as they were. */
   const save = () => {
     const { born } = state
     const r = residents.find((o) => o.id === born?.id)
     if (born && r && state.showing === `look ${r.id}`) {
-      if (r.kind === born.kind && r.color === born.color) return
-      Object.assign(r, { kind: born.kind, color: born.color })
+      if (r.kind === born.kind && r.color === born.color && r.beside === born.beside) return
+      Object.assign(r, { kind: born.kind, color: born.color, beside: born.beside })
       applySoon()
       return stored()
     }
@@ -152,5 +163,10 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     state.born!.kind = hat
     restyle()
   }
-  return { list, show, heard, create, remove, save, settle, appearance, restyle, wear, search }
+  const place = (item: Beside) => {
+    const born = state.born!
+    born.beside = item === besideOf({ ...born, beside: null }) ? null : item
+    restyle()
+  }
+  return { list, show, heard, create, remove, save, settle, appearance, restyle, wear, place, search }
 }
