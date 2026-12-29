@@ -18,6 +18,11 @@ const run = (file: string, args: string[], env: NodeJS.ProcessEnv, timeout: numb
 export const findIn = (path: string, name: string): string | null =>
   path.split(delimiter).filter(Boolean).map((folder) => join(folder, name)).find((file) => existsSync(file)) ?? null
 
+/** The shell that commands run in on Windows. */
+export const gitBash = (env: NodeJS.ProcessEnv): string | null =>
+  [env['CLAUDE_CODE_GIT_BASH_PATH'], 'C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files (x86)\\Git\\bin\\bash.exe', findIn(env['PATH'] ?? '', 'bash.exe')]
+    .find((file) => file && existsSync(file) && !/system32/i.test(file)) ?? null
+
 const missing = 'Own folders needs two small system programs that keep an agent inside its folders: bubblewrap and socat. On Ubuntu, install them with "sudo apt install bubblewrap socat".'
 
 export class Terminals {
@@ -48,8 +53,7 @@ export class Terminals {
 
   private async probe(): Promise<TerminalReady> {
     if (process.platform === 'win32') {
-      const git = [this.env['CLAUDE_CODE_GIT_BASH_PATH'], 'C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files (x86)\\Git\\bin\\bash.exe', findIn(this.env['PATH'] ?? '', 'bash.exe')]
-      const full = git.some((file) => file && existsSync(file) && !/system32/i.test(file))
+      const full = gitBash(this.env) !== null
       return { own: false, full, why: full ? 'Own folders does not work on Windows yet.' : 'The terminal needs Git for Windows. Install it from git-scm.com, then open this page again.' }
     }
     if (process.platform === 'darwin') return { own: existsSync('/usr/bin/sandbox-exec'), full: true, why: '' }
