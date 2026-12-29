@@ -17,7 +17,8 @@ const toneNames: Record<string, string> = {
   '#f0503f': 'Red', '#ffb21e': 'Yellow', '#20b978': 'Green', '#2f9df4': 'Blue', '#9b5cf0': 'Purple', '#ff7fb6': 'Pink',
   '#22b8c4': 'Turquoise', '#8a5cd8': 'Violet', '#e8792b': 'Orange', '#7ba82a': 'Olive', '#3f6fe0': 'Royal blue'
 }
-export const toneButtons = (tones: string[], now: string, attr: string) => `<div class="tones">${tones.map((t) => `<button type="button" style="background:${t}" title="${toneNames[t] ?? t}" aria-label="${toneNames[t] ?? t}" aria-pressed="${t === now}" data-${attr}="${t}"></button>`).join('')}</div>`
+export const toneName = (tone: string) => toneNames[tone] ?? tone
+export const toneButtons = (tones: string[], now: string, attr: string) => `<div class="tones">${tones.map((t) => `<button type="button" style="background:${t}" title="${toneName(t)}" aria-label="${toneName(t)}" aria-pressed="${t === now}" data-${attr}="${t}"></button>`).join('')}</div>`
 export const switchRow = (text: string, on: boolean, attrs: string) => `<li><span>${text}</span><button class="switch" role="switch" aria-checked="${on}" aria-label="${text}" ${attrs}></button></li>`
 export const pageEnd = (drop: string, next: string) => `<div class="ask end">${button('Delete', 'stop', drop)}${next}</div>`
 /** Says under a field why it is not saved. An empty `why` takes that away. */
