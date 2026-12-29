@@ -46,6 +46,7 @@ Agents physically walk to each other when they talk.
 | 5 | `docs/phases/phase-5-agents-together.md` — agent-to-agent messages, channels, walking | done |
 | 6 | `docs/phases/phase-6-memory-skills-library.md` — memory, skills, Library real | done |
 | 7 | `docs/phases/phase-7-release.md` — icons, installers, release checks | not started |
+| 8 | `docs/phases/phase-8-terminal.md` — agents run commands and code | done on Linux; Windows and Mac not checked |
 
 ## Settled decisions (from the planning rounds)
 
@@ -126,6 +127,11 @@ src/
 - **IPC is typed and narrow.** Every channel is declared once in `src/shared/ipc.ts`
   with its request and response types. Main validates every payload it receives (the
   renderer is treated as untrusted). No generic "run this" or "read any path" channels.
+- **The terminal has three modes per agent** (`terminal` in `agent.json`): `off` (no commands), `own`
+  (Claude's sandbox: only its own folder, `shared/` and the folders the user added) and `full` (no sandbox).
+  `judge()` in `permissions.ts` checks every command and file call first, and `risky()` in `commands.ts` decides
+  what asks with Allow once / Deny. Without a working sandbox, `own` means no commands, never unprotected ones.
+  Still no web tools. Everything an agent starts carries its mark (`processes.ts`) and ends with Stop, delete or quit.
 - **World logic is separate from the look.** World state says "agent A is at its desk,
   working"; the style pack decides what that looks like.
 - **Performance:** stop rendering when the window is hidden or minimized; render on demand
@@ -152,7 +158,7 @@ Everything lives under Electron's `app.getPath('userData')`
 
 ```
 agents/<agent-id>/
-  agent.json        name, look, color, house slot, created/updated, rules, tasks, skills turned off
+  agent.json        name, look, color, house slot, created/updated, rules, tasks, skills turned off, terminal
   AGENTS.md         the agent's instructions (what the user typed on create)
   memory/           the agent's own memories, one .md file each
   skills/           the agent's own skills (SKILL.md folders)
@@ -328,3 +334,24 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-29 — messages view — chats can be put in groups, which fold like folders. They are saved in `settings.json` (`groups`): the name, the ids of agents and channels in it, and whether it is folded. A chat is in one group at most; the others are under Unassigned. The town does not know groups. Deleting a group never deletes a chat.
 - 2026-12-29 — icons — an agent is the robot head (`agent`), a channel is the purple # sign (`channel`), a group of chats is the three people (`group`), and the speech bubble (`chat`) is only for messages.
 - 2026-12-29 — messages view — a chat is drawn in `#talk` and a page (settings, memories, a new agent) in `#panel`, which slides in at the right while the chat stays open and in use. `state.chat` is the open chat, `state.showing` the page. The first page has no Back button; choosing another chat takes open settings along. Up to 1240 px wide the page covers a part of the chat instead. In town a chat is still a page in `#panel`.
+- 2026-12-29 — phase 8 — replaces the phase 4 rule "no shell". Each agent has a Terminal setting: Off, Own folders or Full computer. New agents start at Full computer, existing ones at Own folders. An agent is never moved to Full computer by itself. Web tools stay out until phase 9.
+- 2026-12-29 — phase 8 — these always ask, in every mode: sudo, deleting folders or files outside its own folders, git push, hard resets, publishing, installing for the whole computer, piping a download into a shell, changing rights, stopping processes it did not start, and private places. There is no "always allow". In Own folders, private places are refused instead of asked.
+- 2026-12-29 — phase 8 — "Folders this agent may see" is a list per agent for Own folders: only to look at, unless "Can change files" is ticked. Private places can never be added and stay hidden when a folder above them is in the list.
+- 2026-12-29 — phase 8 — commands start in the agent's `workspace/`. Most steps in one answer: 40, or 100 with the terminal on; 10 to 300 allowed. The money limit still counts.
+- 2026-12-29 — phase 8 — a command runs 10 minutes at most. Servers run in the background and end with Stop, when the agent is deleted, or when the app closes.
+- 2026-12-29 — phase 8 — the API key goes to the engine through a pipe and is taken out of the environment of commands, in both modes. In Full computer the file of the Claude sign-in (`~/.claude`) is only protected by the question, not hidden.
+- 2026-12-29 — phase 8 — on Linux the sandbox needs `bwrap` and `socat` from the system. On this Ubuntu it only starts with `allowAllUnixSockets: true`. To make up for that, a command can read only the listed folders and the system's programs, not the home folder, and the addresses of the key and desktop services are taken out.
+- 2026-12-29 — phase 8 — in Own folders on Linux each command has its own network, so a server can only be reached from the same command. Showing it in a browser needs Full computer.
+- 2026-12-29 — phase 8 — Windows has no sandbox: only Off and Full computer, and Full computer needs Git for Windows.
+- 2026-12-29 — phase 8 — the chat shows each command as one folded line with the last 200 lines of its output. The events table keeps times, exit code, mode and host names, never the command or its output. Host names come from the command text only.
+- 2026-12-29 — phase 8 — in the town, the status of an agent shows a small `>_` while it runs a command. In a channel it stays at its seat, because walking home for every short command looked restless.
+- 2026-12-29 — phase 8 — a skill that an agent installs in its workspace (`.agents/skills` or `.claude/skills`, for example with `npx skills add`) is shown to the user at the end of the answer, and after an Allow it moves to the agent's own `skills/` with all its files, turned on. It replaces one of the same name; the old one is kept 30 days. After a Deny it stays where it is, and is not asked about again until the app restarts.
+- 2026-12-29 — phase 8 — agents do and save all work in their own folder, in Full computer too, unless the user names another place. Installing packages, `git clone`, `git init` and installing skills outside the own folders ask first, like other changes there.
+- 2026-12-29 — phase 8 — the sandbox of Own folders keeps `.claude/skills` closed for commands, also in the agent's own folder. So an agent removes a skill with `remove_skill`: the app takes away its own saved skill and a copy left in its workspace. Never shared skills, those of other agents or `~/.claude`. Removed skills are kept 30 days.
+- 2026-12-29 — phase 8 — an agent treats its own folder as its only home. Its instructions name `.claude` only in Own folders, as one of the empty placeholders of the sandbox to leave out. Skills an installer put in `.claude/skills` of its workspace move to `.agents/skills` there before and after each answer. `~/.claude` stays a private place: closed in Own folders, an Allow in Full computer.
+- 2026-12-29 — phase 8 — the settings of an agent have a Skills row next to Memories, with how many are on, shared ones included.
+- 2026-12-29 — ui polish — Settings of an agent or channel save themselves, a moment after each change and when the page or app closes. There is no Save or Undo changes, and no "Not saved yet" there. A name that is empty or taken, or empty instructions, keep the old value and a line under the field says why. This replaces the earlier lines about Save in Settings. New agents, new channels, groups and notes keep their buttons.
+- 2026-12-29 — ui polish — Channels are the last list in an agent's Settings, with Delete under them. In a channel's Settings Delete is last too. The buttons scroll with the page.
+- 2026-12-29 — ui polish — in an agent's Settings, Look and color is the first row of the list, above Memories. It shows the color, and a click opens the choices in place. Create New Agent shows them open.
+- 2026-12-29 — ui polish — a long name never pushes a button away. The title of a page takes at most two lines and then ends with …, and hovering shows all of it. A question such as Delete shows the whole name. In a narrow page the buttons of a memory or skill go under its text.
+- 2026-12-29 — ui polish — the page behind the gear is called App Settings. It fills the whole window, in World and in Messages, so nobody takes it for the settings of an agent. The settings of an agent or channel stay beside the chat. Closing goes back to where you were.
