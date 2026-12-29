@@ -47,6 +47,7 @@ Agents physically walk to each other when they talk.
 | 6 | `docs/phases/phase-6-memory-skills-library.md` — memory, skills, Library real | done |
 | 7 | `docs/phases/phase-7-release.md` — icons, installers, release checks | not started |
 | 8 | `docs/phases/phase-8-terminal.md` — agents run commands and code | done on Linux; Windows and Mac not checked |
+| 9 | `docs/phases/phase-9-browser.md` — a browser for the user and the agents | built on Linux; Windows and Mac not checked |
 
 ## Settled decisions (from the planning rounds)
 
@@ -122,7 +123,7 @@ src/
 
 - **Security (never relax these):** `contextIsolation: true`, `nodeIntegration: false`,
   `sandbox: true`, a strict Content-Security-Policy, no remote URLs loaded in the app
-  window, block `will-navigate` and `window.open`, single-instance lock. The renderer
+  window (websites live only in the agents' own views, `src/main/browser/`, with stricter rules), block `will-navigate` and `window.open`, single-instance lock. The renderer
   never gets `fs`, `child_process` or API keys.
 - **IPC is typed and narrow.** Every channel is declared once in `src/shared/ipc.ts`
   with its request and response types. Main validates every payload it receives (the
@@ -131,7 +132,7 @@ src/
   (Claude's sandbox: only its own folder, `shared/` and the folders the user added) and `full` (no sandbox).
   `judge()` in `permissions.ts` checks every command and file call first, and `risky()` in `commands.ts` decides
   what asks with Allow once / Deny. Without a working sandbox, `own` means no commands, never unprotected ones.
-  Still no web tools. Everything an agent starts carries its mark (`processes.ts`) and ends with Stop, delete or quit.
+  The only web tools are those of the agent's own browser (`browse.ts`). Everything an agent starts carries its mark (`processes.ts`) and ends with Stop, delete or quit.
 - **World logic is separate from the look.** World state says "agent A is at its desk,
   working"; the style pack decides what that looks like.
 - **Performance:** stop rendering when the window is hidden or minimized; render on demand
@@ -158,7 +159,7 @@ Everything lives under Electron's `app.getPath('userData')`
 
 ```
 agents/<agent-id>/
-  agent.json        name, look, color, item beside the house, house slot, created/updated, rules, tasks, skills turned off, terminal
+  agent.json        name, look, color, item beside the house, house slot, created/updated, rules, tasks, skills turned off, terminal, browser on or off
   AGENTS.md         the agent's instructions (what the user typed on create)
   memory/           the agent's own memories, one .md file each
   skills/           the agent's own skills (SKILL.md folders)
@@ -171,6 +172,7 @@ openworld.sqlite    channels, chats, messages, event log
 settings.json       app settings (no secrets)
 burn.json           Burn, and what was bought
 keys.json           API keys, locked with safeStorage
+Partitions/agent-<id>/  what the browser of an agent keeps: cookies and sign-ins. Never shown to an agent
 connections.json    which AI the user connected (no secrets)
 logs/
 ```
@@ -366,4 +368,8 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-29 — town — a bought thing of House design can also be placed anywhere with Layout, as often as wanted. On the map its name starts with `beside-`, because some names (`pine`) are already free decorations. Lamp and Barrel have no second one, because Layout has them for free.
 - 2026-12-29 — chat — messages of agents and of the user are shown with Markdown: text styles, headings, quotes, lists, checklists, tables, code with colors, and links. The app has its own small reader (`ui/markdown.ts`, colors in `ui/paint.ts`) and no package for it. Everything goes through `safe`, HTML in a message is shown as text, and pictures from the internet become links. The database keeps the text as it was written. A link shows its full address first and opens only after a yes, only `http` and `https`, checked again in main.
 - 2026-12-29 — town — a street leaves the town through the wall only where it reaches the wall with at most 4 cells. A wider stretch runs along the wall and the wall stays closed there.
+- 2026-12-29 — browser — every agent can have a browser of its own (`browser` in `agent.json`, off at first), used by the agent and the user. It is a computer beside the chat, in the place of Settings, with a picture of every open tab in one column; a click on a tab opens that page over the whole window. Sign-ins stay until “Clear its browser” or until the agent is deleted.
+- 2026-12-29 — browser — **the real browsers of the user are never used**: starting them, opening links in them and reading their folders or sign-ins is refused in every terminal mode, without an Allow card. On Linux with bubblewrap those folders are also empty in Full computer mode.
+- 2026-12-29 — browser — for an account the agent asks with a card (`ask_sign_in`), and the user signs in by themselves while the agent can see and press nothing. The app refuses to type into sign-in and card fields.
+- 2026-12-29 — browser — a button that may send, post, buy or delete, Enter in such a form, and pages of this computer ask first. Home network addresses are blocked. Downloads wait outside the agent's folder until the user says yes.
 - 2026-12-29 — town — the town wall is closed on all four sides. A street that reaches the wall ends there, and nothing is paved outside. This replaces the rule about 4 cells.
