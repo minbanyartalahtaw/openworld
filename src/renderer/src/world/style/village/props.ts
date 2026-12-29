@@ -1,6 +1,6 @@
 import type { Emblem, Look, Tool } from '../types'
 import { dress, palette as c } from './tokens'
-import { type Sculpt, blob, box, chip, cut, drum, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
+import { type Sculpt, type V3, blob, box, chip, cut, drum, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
 
 const pi = Math.PI
 
@@ -86,8 +86,16 @@ export const drawEmblem = (s: Sculpt, name: Emblem) => {
 }
 
 export const barrel = (s: Sculpt) => {
-  s.add('wood', c.wood, turn([[0, 0], [0.24, 0], [0.31, 0.2], [0.32, 0.36], [0.31, 0.5], [0.25, 0.7], [0.2, 0.7], [0.2, 0.65], [0, 0.65]], 14))
-  for (const y of [0.16, 0.53]) s.add('metal', '#aab2c6', hoop(0.303, 0.03), { p: [0, y, 0], r: [pi / 2, 0, 0] })
+  s.add('wood', c.woodDark, turn([[0, 0], [0.22, 0], [0.29, 0.2], [0.3, 0.36], [0.29, 0.52], [0.22, 0.7]], 14))
+  const stave = turn([[0.05, 0.01], [0.075, 0.2], [0.08, 0.36], [0.075, 0.52], [0.05, 0.69]], 8)
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * pi * 2
+    s.add('wood', '#d18a48', stave, { p: [Math.sin(a) * 0.235, 0, Math.cos(a) * 0.235], r: [0, a, 0], vary: 0.1 })
+  }
+  s.add('wood', '#dba05c', drum(0.21, 0.21, 0.05, 16, 0.01), { p: [0, 0.64, 0] })
+  for (const y of [0.05, 0.68]) s.add('wood', '#b8733a', hoop(0.245, 0.062), { p: [0, y, 0], r: [pi / 2, 0, 0] })
+  for (const y of [0.15, 0.57]) s.add('metal', '#aab2c6', hoop(0.312, 0.028), { p: [0, y, 0], r: [pi / 2, 0, 0] })
+  s.add('metal', c.gold, drum(0.035, 0.045, 0.09, 10, 0.01), { p: [0, 0.3, 0.3], r: [pi / 2, 0, 0] })
 }
 
 export const crate = (s: Sculpt) => {
@@ -99,36 +107,18 @@ export const crate = (s: Sculpt) => {
 }
 
 export const lamp = (s: Sculpt) => {
-  s.add('stone', c.stone, drum(0.17, 0.22, 0.2, 12), {})
-  s.add('wood', c.woodDark, drum(0.06, 0.08, 1.35, 10), { p: [0, 0.15, 0] })
-  s.add('glow', c.glow, blob(0.3, 0.36, 0.3, 3), { p: [0, 1.65, 0] })
-  s.add('metal', c.gold, turn([[0.25, 0], [0.13, 0.16], [0, 0.22]], 12), { p: [0, 1.8, 0] })
-  s.add('metal', c.gold, drum(0.16, 0.13, 0.09, 12), { p: [0, 1.42, 0] })
-}
-
-export const well = (s: Sculpt) => {
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * pi * 2
-    for (const y of [0.14, 0.4]) s.add('stone', c.stone, chip(0.44, 0.26, 0.26, 0.08), { p: [Math.sin(a + y) * 0.62, y, Math.cos(a + y) * 0.62], r: [0, a + y, 0], vary: 0.2 })
+  s.add('stone', c.stone, drum(0.2, 0.25, 0.14, 14, 0.03))
+  s.add('stone', '#dedad6', drum(0.13, 0.18, 0.12, 14, 0.03), { p: [0, 0.12, 0] })
+  s.add('wood', c.woodDark, drum(0.055, 0.075, 1.2, 12), { p: [0, 0.2, 0] })
+  s.add('metal', c.gold, hoop(0.075, 0.025), { p: [0, 0.98, 0], r: [pi / 2, 0, 0] })
+  s.add('metal', c.gold, turn([[0.06, 0], [0.09, 0.04], [0.2, 0.1], [0.2, 0.14], [0, 0.14]], 14), { p: [0, 1.36, 0] })
+  s.add('glow', c.glow, drum(0.19, 0.14, 0.34, 14, 0.05), { p: [0, 1.49, 0] })
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * pi * 2 + pi / 4
+    s.add('metal', c.gold, tube([[Math.sin(a) * 0.16, 1.48, Math.cos(a) * 0.16], [Math.sin(a) * 0.21, 1.84, Math.cos(a) * 0.21]], 0.02, 0.02, 6, 2))
   }
-  s.add('skin', c.water, drum(0.52, 0.52, 0.3, 18))
-  for (const k of [-1, 1]) {
-    s.add('wood', c.wood, box(0.13, 1.35, 0.13, 0.04), { p: [k * 0.62, 0.3, 0] })
-    s.add('roof', '#f0503f', box(1.7, 0.13, 0.75, 0.06), { p: [0, 1.65, k * 0.27], r: [k * 0.62, 0, 0] })
-  }
-  s.add('wood', c.woodDark, drum(0.07, 0.07, 1.3, 10), { p: [0.65, 1.3, 0], r: [0, 0, pi / 2] })
-}
-
-export const campfire = (s: Sculpt) => {
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * pi * 2
-    s.add('stone', c.stone, blob(0.34, 0.26, 0.3, 3, 12), { p: [Math.cos(a) * 0.62, 0.1, Math.sin(a) * 0.62], r: [0, a, 0], vary: 0.25 })
-  }
-  for (let i = 0; i < 4; i++) s.add('wood', c.woodDark, drum(0.08, 0.09, 0.85, 10), { p: [Math.cos(i * 1.57) * 0.36, 0.08, Math.sin(i * 1.57) * 0.36], r: [0, -i * 1.57, 0.85] })
-  const flame = turn([[0, 0], [0.26, 0.12], [0.28, 0.34], [0.13, 0.68], [0, 0.98]], 14, true)
-  s.add('glow', '#ff8a2a', flame, { p: [0, 0.2, 0] })
-  s.add('glow', '#ffb62e', flame, { p: [0.15, 0.18, 0.13], s: 0.72 })
-  s.add('glow', '#ffe98a', flame, { p: [0.12, 0.16, 0.26], s: 0.46 })
+  s.add('metal', c.gold, turn([[0, 0], [0.28, 0], [0.27, 0.05], [0.14, 0.15], [0.05, 0.22], [0, 0.22]], 14), { p: [0, 1.82, 0] })
+  s.add('metal', c.gold, blob(0.1, 0.12, 0.1, 2, 10), { p: [0, 2.07, 0] })
 }
 
 export const wall = (s: Sculpt, long = 1, gold = false) => {
@@ -149,21 +139,25 @@ export const sign = (s: Sculpt, look: Look) => {
   s.within({ p: [0, 0.75, 0], r: [0, 0.15, 0.1], s: 1.25 }, () => drawTool(s, dress(look).tool, look.color))
 }
 
+export const bloom = (s: Sculpt, tone: string, stem = 0, [x, y, z]: V3 = [0, 0, 0]) => {
+  if (stem) s.add('leaf', '#4ea32c', drum(0.02, 0.025, stem, 6, 0.01), { p: [x, y, z] })
+  for (let k = 0; k < 5; k++) s.add('skin', tone, blob(0.13, 0.07, 0.13, 2, 8), { p: [x + Math.cos(k * 1.26) * 0.08, y + stem, z + Math.sin(k * 1.26) * 0.08] })
+  s.add('skin', tone === '#ffd23d' ? '#ff9a2e' : '#ffd23d', blob(0.1, 0.1, 0.1, 2, 8), { p: [x, y + stem + 0.03, z] })
+}
+
 export const flowers = (s: Sculpt, tones = ['#ff7f8e', '#ffd23d', '#ffffff', '#b98aff']) => {
   tones.forEach((tone, i) => {
     const [x, z] = [Math.cos(i * 2.4) * 0.1 * (i + 1), Math.sin(i * 2.4) * 0.1 * (i + 1)]
-    s.add('leaf', '#4ea32c', drum(0.02, 0.025, 0.25, 6, 0.01), { p: [x, 0, z] })
     s.add('leaf', '#5eb534', blob(0.26, 0.08, 0.12, 2, 8), { p: [x + 0.08, 0.05, z] })
-    for (let k = 0; k < 5; k++) s.add('skin', tone, blob(0.13, 0.07, 0.13, 2, 8), { p: [x + Math.cos(k * 1.26) * 0.08, 0.26, z + Math.sin(k * 1.26) * 0.08] })
-    s.add('skin', tone === '#ffd23d' ? '#ff9a2e' : '#ffd23d', blob(0.1, 0.1, 0.1, 2, 8), { p: [x, 0.29, z] })
+    bloom(s, tone, 0.26, [x, 0, z])
   })
 }
 
-export const tree = (s: Sculpt, tone = c.leaf, seed = 1) => {
+export const tree = (s: Sculpt, tone = c.leaf, seed = 1, sun = '#d8f25c') => {
   s.add('wood', '#a5642f', turn([[0.42, 0], [0.24, 0.16], [0.17, 0.5], [0.2, 1.05], [0, 1.1]], 12, true))
   const tufts: [number, number, number, number, number][] = [
     [0, 1.55, 0, 0.88, 0], [0.55, 1.3, 0.28, 0.58, -0.06], [-0.5, 1.36, 0.32, 0.6, -0.03], [0.02, 1.25, -0.5, 0.6, -0.08], [0.18, 2.15, 0.06, 0.62, 0.16], [-0.32, 1.95, -0.1, 0.55, 0.1]]
-  tufts.forEach(([x, y, z, r, k], i) => s.add('leaf', k > 0 ? mix(tone, '#d8f25c', k * 2.4) : mix(tone, '#1d7a4c', -k * 3), puff(r, seed + i, 0.05), { p: [x, y, z] }))
+  tufts.forEach(([x, y, z, r, k], i) => s.add('leaf', k > 0 ? mix(tone, sun, k * 2.4) : mix(tone, '#1d7a4c', -k * 3), puff(r, seed + i, 0.05), { p: [x, y, z] }))
 }
 
 export const pine = (s: Sculpt, tone = c.pine) => {
