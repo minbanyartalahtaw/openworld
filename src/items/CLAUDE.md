@@ -24,3 +24,5 @@ Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and t
 - Before you say it is done: `npm run typecheck`, `npm run lint`, `npm test`, and look at the item in
   the Shop with `npm run dev`. If a check fails, fix the item, never the check.
 - `git status --short` may list only `src/items/`. Commit or push only when your user asks.
+- One commit for each item, with its price and model together. The message is one plain sentence, such as
+  `Add a beehive to Decorations`: no `feat:`, no period, no mention of an AI, no `Co-authored-by` line.

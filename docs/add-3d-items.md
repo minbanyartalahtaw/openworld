@@ -165,11 +165,33 @@ git status --short
 All must pass, and the last one may show only files in `src/items/`. The tests also check the size, the price, the names and the free
 space in a meeting place, and say what is wrong. Then look at the item in the Shop once more, from a normal distance.
 
-## Send it
+## Save it as a commit
+
+Make **one commit for each item**, with its price and model together, so every change is easy to find.
 
 ```sh
 git add src/items
-git commit -m "Add a beehive"
+git commit -m "Add a beehive to Decorations"
+```
+
+The message is one plain sentence that says what changes:
+
+| | Message |
+|---|---|
+| ✓ | `Add a beehive to Decorations` |
+| ✓ | `Make the windmill cheaper` |
+| ✓ | `Remove the snowman from House design` |
+| ✗ | `feat: new items`: no labels such as `feat:` or `fix:` |
+| ✗ | `Add a beehive, fix the lamp and new prices`: make three commits |
+| ✗ | `update`: says nothing |
+
+- Start with a verb: Add, Change, Make, Fix, Remove. No period at the end.
+- Do not name an AI in the message, and add no `Co-authored-by` line. Some AI tools add one by themselves, so check with `git log -1`.
+- Do the [checks](#check-it) before each commit.
+
+## Send it
+
+```sh
 git push -u origin my-item
 ```
 
