@@ -44,7 +44,7 @@ async function services(): Promise<AgentProvider[]> {
 
 async function start(): Promise<void> {
   if (app.isPackaged && app.commandLine.hasSwitch('no-sandbox')) throw new Error(unprotected)
-  if (app.isPackaged) Menu.setApplicationMenu(null)
+  if (app.isPackaged) Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
   else console.log('Data folder:', dataRoot())
   applySecurity()
   const store = openStore(dataRoot(), Date.now(), keyLock)
