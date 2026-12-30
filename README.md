@@ -51,6 +51,16 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 
 <sub>The pictures show sample agents, conversations and files. "Open World" is a working title and may change.</sub>
 
+## Make the town yours
+
+You earn **Burn**, the coin of the town, each time an agent finishes an answer. Spend it in the **Shop**:
+
+- **Agents:** new characters, each with its own house, such as a gardener, a baker and an astronaut
+- **Decorations:** a campfire, a fountain, a wishing well and more
+- **Streets:** ten styles, from stepping stones to a starry night
+
+Open **Layout** to place decorations and draw streets, and choose a new character in the settings of an agent. Burn is only for fun: you cannot buy it with real money.
+
 ## How to install
 
 You need a 64-bit computer with 3D graphics and about 1 GB of free space. Linux needs an Intel or AMD processor. Open your system below.
