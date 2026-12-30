@@ -1,3 +1,4 @@
+import { firstStyle } from '../../shared/shop'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
@@ -463,7 +464,7 @@ test('a photo without text reaches the agent once, and its lead in a channel', a
   await idle()
   runner.send(id, 'And now?')
   await idle()
-  const channel = store.channels.create({ name: 'Team', about: '', color: '#f0503f', members: [id], lead: id }).id
+  const channel = store.channels.create({ name: 'Team', about: '', color: '#f0503f', style: firstStyle, members: [id], lead: id }).id
   runner.sendToChannel(channel, 'Look', photo())
   await idle()
   expect(fake.turns.map(({ pictures = [] }) => pictures.map(({ path }) => path))).toEqual([['attachments/fox.png'], [], [join(root, 'shared', 'attachments', 'fox.png')]])

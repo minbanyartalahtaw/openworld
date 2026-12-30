@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import type { Beside, Decor, Kind, Look } from '../../../../shared/town'
-import type { Part, Sculpt } from './shapes'
+import type { ChannelStyle } from '../../../../shared/shop'
+import type { Part, Sculpt, V2 } from './shapes'
 
 export type { Kind, Look }
 export type Stuff = 'wood' | 'stone' | 'plaster' | 'roof' | 'straw' | 'leaf' | 'cloth' | 'skin' | 'metal' | 'glow'
@@ -19,10 +20,11 @@ export interface Person {
 }
 
 type Draw = (s: Sculpt) => void
-type Tinted = (s: Sculpt, color: string) => void
+export type Tinted = (s: Sculpt, color: string) => void
 
 /** `reach` is for culling, `solid` is how much of the ground it blocks. A `still` one always stands in the middle and looks the same way. */
 export interface Plant { draw: Draw; fade: number; reach: number; solid: number; size: number; still?: boolean }
+export interface Meeting { draw: Tinted; solid: number; posts: V2[] }
 
 export type Tone = 'grass' | 'grassDeep' | 'forest' | 'leaf' | 'pine' | 'path' | 'wood' | 'woodDark' | 'stone' | 'stoneDark' | 'plaster' | 'straw' | 'gold' | 'water' | 'glow' | 'parchment' | 'ink' | 'white'
 
@@ -43,7 +45,7 @@ export interface StylePack {
   beside: (s: Sculpt, look: Look) => void
   mansion: Tinted
   library: Draw
-  forum: Tinted
+  meeting: Record<ChannelStyle, Meeting>
   banner: Tinted
   mailbox: Tinted
   crown: Draw
@@ -53,6 +55,7 @@ export interface StylePack {
   decor: Record<Decor, Plant>
   /** One decoration on a small piece of the town, for its picture in the Shop. */
   garden: (s: Sculpt, plant: Plant) => void
+  plaza: (s: Sculpt, meeting: Meeting, color: string) => void
   /** Pieces for the rooms inside buildings. */
   furniture: {
     barrel: Draw

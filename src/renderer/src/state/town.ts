@@ -132,8 +132,8 @@ export const hearInstructions = (id: string, instructions: string) => {
 }
 
 /** Saves a changed channel, or makes a new one when it has no id yet. */
-export const saveChannel = async ({ id, name, about, color, members, lead }: Channel): Promise<Channel> => {
-  const fields = { name, about, color, members, lead }
+export const saveChannel = async ({ id, name, about, color, style, members, lead }: Channel): Promise<Channel> => {
+  const fields = { name, about, color, style, members, lead }
   const saved = id ? await api().channels.update({ id, ...fields }) : await api().channels.create(fields)
   const old = channels.find((c) => c.id === saved.id)
   if (old) Object.assign(old, saved)

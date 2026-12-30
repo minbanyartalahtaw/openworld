@@ -1,7 +1,7 @@
 /** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
 import { plain } from './plain'
-import { pricedNames, sceneryNames, yardNames } from './shop'
+import { type ChannelStyle, pricedNames, sceneryNames, yardNames } from './shop'
 
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
 export type Time = (typeof times)[number]
@@ -127,7 +127,7 @@ export type AgentChanges = Partial<Omit<NewAgent, 'slot'> & Omit<Profile, 'memor
 
 export interface Mine { notes: Note[]; tasks: [string, boolean][] }
 
-export interface NewChannel { name: string; about: string; color: string; members: string[]; lead: string | null }
+export interface NewChannel { name: string; about: string; color: string; style: ChannelStyle; members: string[]; lead: string | null }
 export interface Channel extends NewChannel { id: string; count: number; last: Line | null }
 
 /** The map. Layout mode's "Save file" writes exactly this. */

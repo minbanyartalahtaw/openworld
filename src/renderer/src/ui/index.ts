@@ -1,3 +1,4 @@
+import { type ChannelStyle } from '../../../shared/shop'
 import { type AgentKind, type Beside, type FileKind, times } from '../../../shared/town'
 import type { AgentStatus, Doing, View } from '../../../shared/agent-events'
 import { type Ears, liveOf, waitsFor } from '../state/live'
@@ -248,10 +249,10 @@ export const startUi = (game: Game) => {
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
     if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
-    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, paint, agent, shape, fire, talk, hat, item, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, choice, brain } = hit.dataset
+    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, meet, paint, agent, shape, fire, talk, hat, item, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, choice, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
-    if ((born && (paint ?? hat ?? item)) ?? (draft && (paint ?? member ?? lead))) touch()
+    if ((born && (paint ?? hat ?? item)) ?? (draft && (paint ?? member ?? lead ?? meet))) touch()
     if (hit === hour) {
       game.setTime(nextTime())
       save()
@@ -332,6 +333,7 @@ export const startUi = (game: Game) => {
     else if (born && item) agents.place(item as Beside)
     else if (draft && member) team.toggleMember(member)
     else if (draft && lead) team.setLead(lead)
+    else if (draft && meet) team.meetIn(meet as ChannelStyle)
     else if ((draft ?? born) && paint) {
       (draft ?? born)!.color = paint
       if (born) agents.restyle()

@@ -195,13 +195,23 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
   handle('library:openShared', noPayload, () => openPath(store.shared))
 
   handle('channels:list', noPayload, () => store.channels.list())
-  handle('channels:create', newChannel, (channel) => store.channels.create(channel))
-  handle('channels:update', changedChannel, (channel) => store.channels.update(channel))
+  handle('channels:create', newChannel, (channel) => {
+    store.burn.check(channel.style)
+    return store.channels.create(channel)
+  })
+  handle('channels:update', changedChannel, (channel) => {
+    store.burn.check(channel.style)
+    return store.channels.update(channel)
+  })
   handle('channels:delete', oneChannel, ({ id }) => {
     runner.haltChannel(id)
     store.channels.delete(id)
   })
-  handle('channels:restore', oneChannel, ({ id }) => store.channels.restore(id))
+  handle('channels:restore', oneChannel, ({ id }) => {
+    const channel = store.channels.restore(id)
+    store.burn.keep([channel.style])
+    return channel
+  })
 
   handle('messages:latest', noPayload, () => store.latestMessages())
   handle('messages:list', shape({ thread, before: maybe(whole(1, Number.MAX_SAFE_INTEGER)) }), (page) => store.readMessages(page.thread, page.before))

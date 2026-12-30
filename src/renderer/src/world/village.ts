@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type Channel, type Decor, type Kind, type Spot, type Street, besideNames } from '../../../shared/town'
+import { knownStyle, styleNames } from '../../../shared/shop'
 import { channels, mine, ownerAt, residents } from '../state/town'
 import { type Item, Many, shape } from './many'
 import { type Rect, cell, cols, doorway, inside, key, middle, now, place, rows, taken } from './plan'
@@ -25,7 +26,7 @@ export const ghost = (ref: string) => {
   const owner = ref.startsWith('h') ? ownerAt(Number(ref.slice(1))) : null
   const channel = channels.find((c) => c.id === ref)
   if (owner) style.house(s, owner)
-  else if (channel) style.forum(s, channel.color)
+  else if (channel) style.meeting[knownStyle(channel.style)].draw(s, channel.color)
   else if (ref === 'mine') style.mansion(s, mine.color)
   else if (ref === 'library') style.library(s)
   else s.add('leaf', '#dff5a0', new THREE.BoxGeometry(3.7, 0.08, 3.7).toNonIndexed())
@@ -319,10 +320,11 @@ export class Village {
     for (const z of [north, south]) side(cols, (t) => [t * cell - edge, z], 0)
     for (const x of [-edge, edge]) side(rows, (t) => [x, t * cell + north], q)
 
-    for (const { at, turn } of meets) {
+    for (const { at, turn, channel } of meets) {
       const spot: Spot = { x: at[0], z: at[1], turn }
-      block(...at, 0.75)
-      for (const k of [-1, 1]) block(...place(spot, [k * 1.3, 3.35]), 0.15)
+      const { solid, posts } = style.meeting[knownStyle(channel!.style)]
+      if (solid) block(...at, solid)
+      for (const post of posts) block(...place(spot, post), 0.15)
     }
     for (const { x, z } of flags) block(x, z, 0.05)
     for (const p of places) if (!p.channel) walk.box(p.at[0], p.at[1], p.half + 0.35, p.half + 0.35)
@@ -338,7 +340,10 @@ export class Village {
         if (items.length) this.many.push(new Many(`home-${base.kind}-${beside}`, () => dye((s, color) => style.house(s, { ...base, color, beside }), 2.2), items, 3.6, { tint: true }))
       }
     }
-    if (meets.length) this.many.push(new Many('forum', () => dye(style.forum, 2), meets.map((p) => ({ x: p.at[0], z: p.at[1], turn: p.turn * q, color: p.channel!.color })), 5, { tint: true }))
+    for (const name of styleNames) {
+      const here = meets.filter((p) => knownStyle(p.channel!.style) === name)
+      if (here.length) this.many.push(new Many(`meeting-${name}`, () => dye(style.meeting[name].draw, 2), here.map((p) => ({ x: p.at[0], z: p.at[1], turn: p.turn * q, color: p.channel!.color })), 5, { tint: true }))
+    }
     if (flags.length) this.many.push(new Many('banner', () => dye(style.banner, 0.8), flags, 1.6, { tint: true }))
     add('crown', style.crown, leads, 0, 2)
     if (boxes.length) this.many.push(new Many('mailbox', () => dye(style.mailbox, 0.5), boxes, 1, { tint: true }))

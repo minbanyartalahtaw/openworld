@@ -1,3 +1,4 @@
+import { firstStyle } from '../../../shared/shop'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { OpenWorldApi } from '../../../shared/ipc'
 import { type Agent, type Channel, type Town, limits, newProfile } from '../../../shared/town'
@@ -65,7 +66,7 @@ const addAgents = async (...names: string[]) => {
   return [...residents]
 }
 const empty = { town: null, me: { notes: [], tasks: [] }, agents: [], channels: [] }
-const team = (members: string[]): Channel => ({ id: '', name: 'Team', about: '', color: '#f0503f', members, lead: members[0], count: 0, last: null })
+const team = (members: string[]): Channel => ({ id: '', name: 'Team', about: '', color: '#f0503f', style: firstStyle, members, lead: members[0], count: 0, last: null })
 
 beforeEach(() => {
   main = fakeMain()

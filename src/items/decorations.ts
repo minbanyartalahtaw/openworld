@@ -1,9 +1,4 @@
-import type { Scenery } from '../../../../../shared/shop'
-import { type Sculpt, type V3, archShape, blob, box, chip, cut, drum, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
-import type { Plant } from '../types'
-import { duck, eyes, lying, petals, ring } from './beside'
-import { bloom, bush, pine, tree } from './props'
-import { palette as c } from './tokens'
+import { type Decorations, type Sculpt, type V3, archShape, blob, bloom, box, chip, cut, drum, duck, eyes, hoop, lying, mix, palette as c, petals, poly, puff, ring, starShape, tree, tube, turn } from '../renderer/src/world/style/village/kit'
 
 const pi = Math.PI
 const [red, cream, blossom] = ['#f0503f', '#fff3d9', '#ff9ec7']
@@ -242,7 +237,7 @@ const statue = (s: Sculpt) => {
   for (const [x, z, y] of [[0.5, 0.62, 0.16], [0.57, 0.55, 0.2], [-0.56, 0.6, 0.16]]) s.add('metal', c.gold, drum(0.085, 0.085, 0.035, 14, 0.01), { p: [x, y, z], r: [0.08, 0, 0.06] })
 }
 
-export const scenery: Record<Scenery, Plant> = {
+export const decorations: Decorations = {
   sunflowers: { draw: sunflowers, fade: 0.6, reach: 1.4, solid: 0.3, size: 0.95, still: true },
   gnome: { draw: gnome, fade: 0.6, reach: 1.5, solid: 0.3, size: 0.75, still: true },
   pumpkins: { draw: pumpkins, fade: 0.6, reach: 1.3, solid: 0.6, size: 0.95 },
@@ -253,13 +248,4 @@ export const scenery: Record<Scenery, Plant> = {
   arch: { draw: arch, fade: 0.6, reach: 1.9, solid: 0, size: 1.05, still: true },
   windmill: { draw: windmill, fade: 1.2, reach: 2.2, solid: 0.6, size: 1.05, still: true },
   statue: { draw: statue, fade: 0.8, reach: 2, solid: 0.65, size: 0.9, still: true }
-}
-
-export const garden = (s: Sculpt, { draw, size }: Plant) => {
-  s.add('leaf', '#8ccb3f', drum(1.9, 2, 0.2, 36, 0.08), { p: [0, -0.2, 0] })
-  s.within({ p: [-1.15, 0, -0.95], s: 0.72 }, () => tree(s, c.leaf, 1))
-  s.within({ p: [1.2, 0, -0.9], s: 0.62 }, () => pine(s))
-  s.within({ p: [-1.4, 0, 0.5], s: 0.6 }, () => bush(s))
-  for (const [x, z, tone] of [[1.35, 0.45, '#ffd23d'], [1.5, 0.2, '#ffffff'], [1.15, 0.8, '#b98aff']] as const) bloom(s, tone, 0.2, [x, 0, z])
-  s.within({ p: [0, 0, 0.15], s: size }, () => draw(s))
 }

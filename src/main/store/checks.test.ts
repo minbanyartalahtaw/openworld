@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
+import { firstStyle, goodNames } from '../../shared/shop'
 import { besideNames, limits } from '../../shared/town'
 import { aChatId, agentChanges, agentIds, anAgentId, apiKey, changedChannel, mind, newAgent, newChannel, newMessage, oneGood, oneLink, settings, thread } from './checks'
 import { newAgentId, newChannelId } from './ids'
 
 const agent = { kind: 'logo', name: 'Ann', color: '#f0503f', beside: null, trait: 'Your agent', slot: 0, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false }
-const channel = { name: 'Team', about: '', color: '#f0503f', members: [], lead: null }
+const channel = { name: 'Team', about: '', color: '#f0503f', style: firstStyle, members: [], lead: null }
 
 test('only ids made by the app are accepted', () => {
   for (let i = 0; i < 200; i++) expect(anAgentId(newAgentId())).toHaveLength(12)
@@ -71,11 +72,12 @@ test('channels need different members, and a lead who is one of them', () => {
   expect(() => newChannel({ ...channel, members: [a, a] })).toThrow('repeats')
   expect(() => newChannel({ ...channel, members: Array.from({ length: limits.members + 1 }, newAgentId) })).toThrow('members')
   expect(() => changedChannel({ ...channel, id: 'c-../..' })).toThrow('id')
+  expect(() => newChannel({ ...channel, style: 'castle' })).toThrow('style')
   expect(() => agentIds([a, a])).toThrow('repeats')
 })
 
 test('only things with a price can be bought', () => {
-  expect(oneGood({ item: 'lamp', price: 0 })).toEqual({ item: 'lamp' })
+  expect(oneGood({ item: goodNames[0], price: 0 })).toEqual({ item: goodNames[0] })
   for (const bad of [{ item: 'banner' }, { item: 'castle' }, { item: null }, {}, null]) expect(() => oneGood(bad)).toThrow()
 })
 

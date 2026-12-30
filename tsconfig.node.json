@@ -17,6 +17,6 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["src/main", "src/preload", "src/shared", "*.config.ts", "*.config.mts"],
+  "include": ["src/main", "src/preload", "src/shared", "src/items/prices.ts", "*.config.ts", "*.config.mts"],
   "exclude": ["out", "release", "node_modules"]
 }

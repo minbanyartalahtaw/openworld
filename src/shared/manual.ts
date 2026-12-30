@@ -1,11 +1,12 @@
 import { atOnceLimits } from './agent-events'
-import { type Good, burnRules, goodNames, offers } from './shop'
+import { type Good, burnRules, goodNames, isFree, offers, styleNames } from './shop'
 import { limits } from './town'
 
 export interface Chapter { id: string; title: string; about: string; text: string }
 
 const megabytes = (bytes: number): number => bytes / 1_000_000
-const prices = [...goodNames].sort((a, b) => offers[a].price - offers[b].price).map((good: Good) => `| ${offers[good].name} | ${offers[good].price} |`).join('\n')
+const forChannels = styleNames.some((style) => !isFree(style))
+const prices = goodNames.filter((good) => !isFree(good)).sort((a, b) => offers[a].price - offers[b].price).map((good: Good) => `| ${offers[good].name} | ${offers[good].price} |`).join('\n')
 
 export const manual: Chapter[] = [
   {
@@ -199,9 +200,9 @@ The app asks you before the agent sends, posts, buys or deletes something on a w
 - You start with ${burnRules.gift} Burn.
 - Every finished answer of an agent brings ${burnRules.answer} more. There is no limit.
 
-Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **House design** for things beside a house, **Decorations** for the town, and **Channel style**, which is still empty.
+Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **House design** for things beside a house, **Decorations** for the town, and **Channel style** for the meeting places of channels${forChannels ? '' : ', which is still empty'}.
 
-You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere. Things for beside a house are also under **Appearance** in the Settings of an agent.
+You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere. Things for beside a house are also under **Appearance** in the Settings of an agent.${forChannels ? ' A meeting place is chosen in the Settings of a channel.' : ''}
 
 | Thing | Burn |
 |---|---|

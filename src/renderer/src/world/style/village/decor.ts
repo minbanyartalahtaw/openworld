@@ -1,8 +1,8 @@
+import { decorations } from '../../../../../items/decorations'
 import type { Decor } from '../../../../../shared/town'
 import type { Plant } from '../types'
 import { yard } from './beside'
 import { barrel, bush, crate, flowers, lamp, pine, rock, stump, tree } from './props'
-import { scenery } from './scenery'
 import { palette as c } from './tokens'
 
 export const decor: Record<Decor, Plant> = {
@@ -16,6 +16,6 @@ export const decor: Record<Decor, Plant> = {
   lamp: { draw: lamp, fade: 0.5, reach: 1.8, solid: 0.1, size: 1, still: true },
   barrel: { draw: barrel, fade: 0.6, reach: 0.8, solid: 0.25, size: 1 },
   crate: { draw: crate, fade: 0.6, reach: 0.8, solid: 0.3, size: 0.95 },
-  ...scenery,
+  ...decorations,
   ...yard
 }

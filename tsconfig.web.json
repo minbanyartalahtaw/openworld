@@ -17,6 +17,6 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["src/renderer/src", "src/shared"],
+  "include": ["src/renderer/src", "src/shared", "src/items"],
   "exclude": ["out", "release", "node_modules"]
 }

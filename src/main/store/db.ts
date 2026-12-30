@@ -7,9 +7,10 @@ import together from './migrations/003-together.sql?raw'
 import library from './migrations/004-library.sql?raw'
 import terminal from './migrations/005-terminal.sql?raw'
 import attachments from './migrations/006-attachments.sql?raw'
+import channelStyle from './migrations/007-channel-style.sql?raw'
 
 /** In order. Never change one that was released; add the next one instead. */
-export const migrations = [{ name: '001-first', sql: first }, { name: '002-answers', sql: answers }, { name: '003-together', sql: together }, { name: '004-library', sql: library }, { name: '005-terminal', sql: terminal }, { name: '006-attachments', sql: attachments }]
+export const migrations = [{ name: '001-first', sql: first }, { name: '002-answers', sql: answers }, { name: '003-together', sql: together }, { name: '004-library', sql: library }, { name: '005-terminal', sql: terminal }, { name: '006-attachments', sql: attachments }, { name: '007-channel-style', sql: channelStyle }]
 
 /** Runs `work` completely or not at all. */
 export function transaction<T>(db: DatabaseSync, work: () => T): T {

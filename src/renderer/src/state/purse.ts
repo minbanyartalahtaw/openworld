@@ -1,4 +1,4 @@
-import { type Good, type Wallet, goodOf, isPriced } from '../../../shared/shop'
+import { type ChannelStyle, type Good, type Wallet, goodOf, isFree, isPriced } from '../../../shared/shop'
 import type { Beside, Decor } from '../../../shared/town'
 import { api } from './store'
 
@@ -11,3 +11,4 @@ export const mayPlace = (item: Decor) => {
   const good = goodOf(item)
   return !good || purse.owned.includes(good)
 }
+export const mayMeet = (style: ChannelStyle) => isFree(style) || purse.owned.includes(style)

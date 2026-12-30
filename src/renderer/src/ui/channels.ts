@@ -1,9 +1,12 @@
+import { type ChannelStyle, firstStyle, offers, styleNames } from '../../../shared/shop'
 import { type Channel, limits } from '../../../shared/town'
+import { mayMeet } from '../state/purse'
 import { type Resident, channels, dropChannel, most, nameOf, residents, saveChannel, tones } from '../state/town'
 import { now } from '../world/plan'
 import { headcount } from '../world/village'
 import type { Chat } from './chat'
 import { bare, button, face, flaw, none, pageEnd, pic, safe, toneButtons } from './html'
+import { meetingOf } from './icons'
 import type { Shell } from './shell'
 
 /** The channel list, a channel's chat, and creating, editing and deleting channels. */
@@ -48,16 +51,21 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
     panel.querySelector('#crew')!.textContent = `${state.draft!.members.length} of ${most}`
     if (id) (panel.querySelector<HTMLElement>(`[data-${name}="${id}"]`) ?? panel.querySelector<HTMLElement>(`[data-member="${id}"]`))?.focus()
   }
+  const meetings = ({ style, color }: Channel) => {
+    const mine = styleNames.filter((one) => mayMeet(one) || one === style)
+    return mine.length < 2 ? '' : `<h3>Meeting place</h3><div class="hats items">${mine.map((one) => `<button type="button" aria-pressed="${one === style}" data-meet="${one}"><img src="${meetingOf(one, color)}" alt="" draggable="false"><b>${offers[one].name}</b></button>`).join('')}</div>`
+  }
   const edit = (id: string) => {
     const old = channels.find((c) => c.id === id)
     if (!old && channels.length >= most) return
-    const next: Channel = old ? { ...old, members: [...old.members] } : { id: '', name: '', about: '', color: tones.find((t) => !channels.some((c) => c.color === t)) ?? tones[0], members: [], lead: null, count: 0, last: null }
+    const next: Channel = old ? { ...old, members: [...old.members] } : { id: '', name: '', about: '', color: tones.find((t) => !channels.some((c) => c.color === t)) ?? tones[0], style: firstStyle, members: [], lead: null, count: 0, last: null }
     seek = ''
     order = [...residents].sort((a, b) => Number(next.members.includes(b.id)) - Number(next.members.includes(a.id)))
     state.draft = next
     open(old ? `channel ${id}` : 'edit', old ? safe(old.name) : 'New channel', pic('channel'), `${old ? `<p class="top">${headcount(old)}</p>` : ''}<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
       <h3>Members <span id="crew">${next.members.length} of ${most}</span></h3>${order.length > 4 ? '<input class="field" id="seek" aria-label="Search agents" placeholder="Search agents">' : ''}<ul class="choose">${crewRows()}</ul>
       <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
+      ${meetings(next)}
       ${old ? pageEnd(`data-scrap="${id}"`, button('Open chat', 'go', `data-channel="${id}"`)) : `<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Make channel', 'go', 'form="draft"')}</div>`}`)
     if (!old) panel.querySelector<HTMLElement>('#cname')!.focus()
   }
@@ -85,6 +93,10 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
     state.draft!.lead = id
     crewDraw()
   }
+  const meetIn = (style: ChannelStyle) => {
+    state.draft!.style = style
+    panel.querySelectorAll<HTMLElement>('[data-meet]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.meet === style)))
+  }
   /** Saves the open settings. An empty name stays as it was. */
   const save = () => {
     const { draft } = state
@@ -95,8 +107,8 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
     flaw(field, name ? '' : 'Write a name.')
     state.lost = name ? '' : `The name stays ${old.name}. It cannot be empty.`
     const before = { ...old }
-    const { color, lead } = draft
-    const next = { ...old, color, lead, members: [...draft.members], name: name || old.name, about: panel.querySelector<HTMLInputElement>('#cabout')!.value.trim() }
+    const { color, style, lead } = draft
+    const next = { ...old, color, style, lead, members: [...draft.members], name: name || old.name, about: panel.querySelector<HTMLInputElement>('#cabout')!.value.trim() }
     if (JSON.stringify(next) === JSON.stringify(before)) return
     Object.assign(old, next)
     retitle(old.name)
@@ -129,5 +141,5 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
       tell(`${name} is ready.`)
     })
   }
-  return { list, find, show, edit, remove, save, stored, settle, call, search, toggleMember, setLead }
+  return { list, find, show, edit, remove, save, stored, settle, call, search, toggleMember, setLead, meetIn }
 }

@@ -1,5 +1,5 @@
-import { type Good, type Wallet, burnRules, goodsIn, isPriced, offers } from '../../shared/shop'
-import type { Beside, Town } from '../../shared/town'
+import { type Good, type Wallet, burnRules, goodsIn, isForSale, isFree, offers } from '../../shared/shop'
+import type { Town } from '../../shared/town'
 import { type BurnFile, burnFile } from './checks'
 import { type Report, readOrSetAside, writeJson } from './files'
 import type { StorePaths } from './paths'
@@ -7,7 +7,7 @@ import type { StorePaths } from './paths'
 export class Burn {
   private now: BurnFile
 
-  constructor(private paths: StorePaths, report: Report, used: (Beside | null)[], town: Town | null) {
+  constructor(private paths: StorePaths, report: Report, used: (string | null)[], town: Town | null) {
     const saved = readOrSetAside(paths.burn, burnFile, 'Your Burn', report)
     this.now = saved ?? { burn: burnRules.gift, owned: [] }
     if (!saved) this.write(this.now)
@@ -28,18 +28,18 @@ export class Burn {
   buy(item: Good): Wallet {
     const { burn, owned } = this.now
     const { price } = offers[item]
-    if (owned.includes(item)) throw new Error('This is yours already')
+    if (owned.includes(item) || isFree(item)) throw new Error('This is yours already')
     if (burn < price) throw new Error('Not enough Burn')
     this.write({ ...this.now, burn: burn - price, owned: [...owned, item] })
     return this.load()
   }
 
-  keep(used: (Beside | null)[]): void {
-    this.add([...new Set(used)].filter(isPriced))
+  keep(used: (string | null)[]): void {
+    this.add([...new Set(used)].filter(isForSale))
   }
 
-  check(item: Beside | null | undefined): void {
-    if (isPriced(item)) this.mine(item)
+  check(item: string | null | undefined): void {
+    if (isForSale(item)) this.mine(item)
   }
 
   checkTown({ map }: Town): void {

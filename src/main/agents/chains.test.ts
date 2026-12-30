@@ -1,3 +1,4 @@
+import { firstStyle } from '../../shared/shop'
 import { newSettings } from '../../shared/agent-events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -360,7 +361,7 @@ test('how full a conversation is gets saved, and only the chat with you is one',
 
 // ---- Channels ----
 
-const channel = (members: string[], lead: string | null = members[0]) => store.channels.create({ name: 'Garden', about: 'Flowers', color: '#f0503f', members, lead }).id
+const channel = (members: string[], lead: string | null = members[0]) => store.channels.create({ name: 'Garden', about: 'Flowers', color: '#f0503f', style: firstStyle, members, lead }).id
 
 test('in a channel only the lead answers, and members work when they are asked', async () => {
   start({ Ann: boss('Bo'), Bo: () => 'Red', Cy: () => 'Never', Di: () => 'Never' })

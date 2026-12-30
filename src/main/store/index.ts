@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { type Agent, type Channel, type Line, type Message, type Owner, type Sending, type Skill, type Thread, limits, townMind, ownTerminal } from '../../shared/town'
+import { firstStyle } from '../../shared/shop'
 import { Agents } from './agents'
 import { dropFiles, keepFiles } from './attachments'
 import { Burn } from './burn'
@@ -44,8 +45,8 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const settings = new SettingsStore(paths, report)
   const keys = new Keys(paths, lock, report)
   const links = new Links(paths, report)
-  const besides = () => agents.list().map(({ beside }) => beside)
-  const burn = new Burn(paths, report, besides(), town.load())
+  const used = () => [...agents.list().map(({ beside }) => beside), ...channels.list().map(({ style }) => style)]
+  const burn = new Burn(paths, report, used(), town.load())
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)
   me.skills.sweep(now - keepFor)
@@ -98,7 +99,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
         const known = members.flatMap((m) => ids.get(m) ?? [])
         const first = ids.get(lead ?? '')
         db.prepare('DELETE FROM channels WHERE id = ?').run(id)
-        channels.insert(id, { ...channel, members: known, lead: first && known.includes(first) ? first : (known[0] ?? null) }, now)
+        channels.insert(id, { ...channel, style: firstStyle, members: known, lead: first && known.includes(first) ? first : (known[0] ?? null) }, now)
         add({ kind: 'channel', id }, talk)
       }
       for (const { id } of old.residents) add({ kind: 'agent', id: ids.get(id)! }, files.get(id)?.talk ?? [])
@@ -196,7 +197,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
         }
         return agent ?? []
       })
-      burn.keep(besides())
+      burn.keep(used())
       return { agents: back, channels: channels.list() }
     },
 

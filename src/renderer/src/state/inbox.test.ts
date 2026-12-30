@@ -1,3 +1,4 @@
+import { firstStyle } from '../../../shared/shop'
 import { beforeEach, expect, test } from 'vitest'
 import type { Message } from '../../../shared/town'
 import { hearInbox, inbox, markSeen } from './inbox'
@@ -9,7 +10,7 @@ const newsOf = (id: string) => inbox().find((chat) => chat.id === id)!.news
 
 beforeEach(() => {
   residents.splice(0, residents.length, ...['Ann', 'Bob', 'Cleo'].map((name, slot) => ({ id: name, name, slot, color: '#f0503f' }) as Resident))
-  channels.splice(0, channels.length, { id: 'team', name: 'Team', about: '', color: '#f0503f', members: [], lead: null, count: 0, last: null })
+  channels.splice(0, channels.length, { id: 'team', name: 'Team', about: '', color: '#f0503f', style: firstStyle, members: [], lead: null, count: 0, last: null })
 })
 
 test('the newest chat comes first, and unused ones keep their order', () => {

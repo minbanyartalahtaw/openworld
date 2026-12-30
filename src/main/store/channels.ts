@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { knownStyle } from '../../shared/shop'
 import { type Channel, type NewChannel, gistOf, limits } from '../../shared/town'
 import { listOf, shape, text, whole, flag } from './checks'
 import { transaction } from './db'
@@ -30,16 +31,16 @@ export class Channels {
   }
 
   /** Adds a channel under a known id. Call inside a transaction. */
-  insert(id: string, { name, about, color, members, lead }: NewChannel, time: number): void {
-    this.db.prepare('INSERT INTO channels (id, name, about, color, lead_agent_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, name, about, color, lead, time, time)
+  insert(id: string, { name, about, color, style, members, lead }: NewChannel, time: number): void {
+    this.db.prepare('INSERT INTO channels (id, name, about, color, style, lead_agent_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, name, about, color, style, lead, time, time)
     this.seat(id, members)
   }
 
-  update({ id, name, about, color, members, lead }: NewChannel & { id: string }): Channel {
+  update({ id, name, about, color, style, members, lead }: NewChannel & { id: string }): Channel {
     if (!this.has(id)) throw new Error('No such channel')
     this.checkMembers(members)
     transaction(this.db, () => {
-      this.db.prepare('UPDATE channels SET name = ?, about = ?, color = ?, lead_agent_id = ?, updated_at = ? WHERE id = ?').run(name, about, color, lead, Date.now(), id)
+      this.db.prepare('UPDATE channels SET name = ?, about = ?, color = ?, style = ?, lead_agent_id = ?, updated_at = ? WHERE id = ?').run(name, about, color, style, lead, Date.now(), id)
       this.db.prepare('DELETE FROM channel_members WHERE channel_id = ?').run(id)
       this.seat(id, members)
     })
@@ -105,14 +106,14 @@ export class Channels {
   }
 
   private read(id: string): Channel {
-    const row = this.db.prepare('SELECT name, about, color, lead_agent_id FROM channels WHERE id = ?').get(id)!
+    const row = this.db.prepare('SELECT name, about, color, style, lead_agent_id FROM channels WHERE id = ?').get(id)!
     // An agent whose folder is gone or damaged keeps its seat in the database, but nobody sees it.
     const members = this.db.prepare('SELECT agent_id FROM channel_members WHERE channel_id = ? ORDER BY seat, agent_id').all(id).map((m) => m['agent_id'] as string).filter(this.agentExists)
     const lead = row['lead_agent_id'] as string | null
     const thread = { kind: 'channel', id } as const
     const last = this.messages.last(thread)
     return {
-      id, name: row['name'] as string, about: row['about'] as string, color: row['color'] as string, members,
+      id, name: row['name'] as string, about: row['about'] as string, color: row['color'] as string, style: knownStyle(row['style']), members,
       lead: lead && members.includes(lead) ? lead : (members[0] ?? null),
       count: this.messages.count(thread), last: last && { who: last.who, name: last.name, text: gistOf(last) }
     }

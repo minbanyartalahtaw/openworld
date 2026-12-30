@@ -1,11 +1,11 @@
 import type { Town } from '../../shared/town'
-import { type Check, shape, text, town } from './checks'
+import { type Check, savedTown, shape, text } from './checks'
 import { type Report, readOrSetAside, setAside, writeJson } from './files'
 import type { StorePaths } from './paths'
 
 interface TownFile extends Town { imported: string | null }
 const townFile: Check<TownFile> = (value, at) => ({
-  ...town(value, at),
+  ...savedTown(value, at),
   imported: shape<{ imported: string | null }>({ imported: (v, where) => (v === undefined || v === null ? null : text(40)(v, where)) })(value, at).imported
 })
 

@@ -1,10 +1,10 @@
-import { type Good, type Priced, burnRules, goodOf, isPriced, offers, pricedNames, sceneryNames, spotOf } from '../../../shared/shop'
+import { type ChannelStyle, type Good, type Priced, burnRules, firstStyle, goodOf, isFree, isPriced, offers, pricedNames, sceneryNames, spotOf, styleNames } from '../../../shared/shop'
 import { type Decor, type Look, decorNames } from '../../../shared/town'
 import { buy, loadPurse, mayPlace, purse } from '../state/purse'
 import { residents } from '../state/town'
 import { decors } from '../world/plan'
 import { bare, pic, safe, why } from './html'
-import { gardenOf, houseOf, icons, itemOf } from './icons'
+import { gardenOf, houseOf, icons, itemOf, meetingOf } from './icons'
 import type { Shell } from './shell'
 
 const aisles = { house: 'House design', decor: 'Decorations', channel: 'Channel style' }
@@ -16,6 +16,7 @@ const model: Look = { id: '', kind: 'coordinator', name: '', color: '#f0503f', t
 export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, place: (item: Decor) => void) => {
   let tried: Priced = pricedNames[0]
   let viewed: Decor = sceneryNames[0]
+  let met: ChannelStyle = styleNames.find((item) => !isFree(item)) ?? firstStyle
   let guest = ''
   let aisle: Aisle = 'house'
 
@@ -45,12 +46,20 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
       <h3>Buy with Burn <small>${left.length}</small></h3>${left.length ? `<ul class="goods">${left.map((item) => card(item, pic(item), item === viewed)).join('')}</ul>` : '<p>You have everything. New decorations will come here.</p>'}`
   }
 
+  const channelStand = () => {
+    const sold = styleNames.filter((item) => !isFree(item))
+    if (!sold.length) return bare(sign('channel'), 'Nothing here yet', 'New styles for the meeting places of your channels will come here.', '')
+    const image = (item: ChannelStyle) => photo(meetingOf(item, model.color))
+    const deal = purse.owned.includes(met) ? '<p>This is yours. Choose it in the Settings of a channel.</p>' : `<p>Buy it once for <b>${offers[met].price} Burn</b>, then use it for as many channels as you want.</p>`
+    return `${scene([meetingOf(met, model.color), offers[met].name])}<div class="deal">${deal}</div><h3>Meeting places</h3><ul class="goods">${sold.map((item) => card(item, image(item), item === met)).join('')}</ul>`
+  }
+
   const sign = (one: Aisle) => one === 'house' ? photo(houseOf({ ...(host() ?? model), beside: 'none' })) : pic(one === 'decor' ? 'tree' : 'channel')
   const tabs = () => aisleNames.map((one) => `<button data-aisle="${one}" aria-pressed="${one === aisle}">${sign(one)}<span>${aisles[one]}</span></button>`).join('')
   const stands: Record<Aisle, () => string> = {
     house: houseStand,
     decor: decorStand,
-    channel: () => bare(sign('channel'), 'Nothing here yet', 'New styles for the meeting places of your channels will come here.', '')
+    channel: channelStand
   }
 
   const count = () => { hud.querySelector('#purse b')!.textContent = String(purse.burn) }
@@ -80,6 +89,7 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
   }
   const choose = (item: string) => {
     if (aisle === 'decor') viewed = item as Decor
+    else if (aisle === 'channel') met = item as ChannelStyle
     else tried = item as Priced
   }
   const press = ({ try: look, buy: item, aisle: next, place: spot }: DOMStringMap) => {
@@ -95,7 +105,7 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
       choose(good)
       attempt(() => buy(good), () => {
         renew()
-        tell(`Bought: ${offers[good].name}. ${`Press Place in town to put it on the map${isPriced(good) ? ', or choose it on the Appearance page of an agent' : ''}.`}`)
+        tell(`Bought: ${offers[good].name}. ${aisle === 'channel' ? 'Choose it in the Settings of a channel.' : `Press Place in town to put it on the map${isPriced(good) ? ', or choose it on the Appearance page of an agent' : ''}.`}`)
       })
     } else if (spot) place(spot as Decor)
     return Boolean(look ?? item ?? next ?? spot)

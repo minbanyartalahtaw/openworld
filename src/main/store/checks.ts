@@ -1,11 +1,11 @@
 import { isAbsolute } from 'node:path'
 import {
-  type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type Sending, type SkillText, type Spot, type Terminal, type Thread, type Town,
+  type AgentChanges, type Beside, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type Sending, type SkillText, type Spot, type Terminal, type Thread, type Town,
   agentKinds, besideNames, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, shades, textNames, views, ways } from '../../shared/agent-events'
 import { webAddress } from '../../shared/link'
-import { type Good, goodNames } from '../../shared/shop'
+import { type Good, goodNames, styleNames } from '../../shared/shop'
 import { agentId, channelId } from './ids'
 
 /** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
@@ -104,6 +104,7 @@ export const agentIds = unique(listOf(anAgentId, limits.agents))
 const cell = whole(0, 80 * 64 - 1)
 const spot = shape<Spot>({ x: whole(-200, 200), z: whole(-200, 200), turn: whole(0, 3) })
 const ref = text(40)
+const known = <T extends string>(names: readonly T[]) => (name: string): name is T => names.some((one) => one === name)
 const map = shape<MapSnapshot>({
   kind: oneOf(['open-world-map']), version: oneOf([2]), auto: flag, own: flag,
   fed: listOf(ref, 1000), away: listOf(ref, 1000),
@@ -112,6 +113,12 @@ const map = shape<MapSnapshot>({
   sites: shape({ mine: spot, library: spot }), spots: listOf(tuple(ref, spot), 100)
 })
 export const town = shape<Town>({ map, time: oneOf(times), color })
+export const savedTown: Check<Town> = (value, at = 'value') => {
+  const fields = fieldsOf(value, at)
+  const saved = fieldsOf(fields['map'], `${at}.map`)
+  const decor = listOf(tuple<[number, string]>(cell, text(40)), 80 * 64)(saved['decor'], `${at}.map.decor`)
+  return town({ ...fields, map: { ...saved, decor: decor.filter(([, name]) => known(decorNames)(name)) } }, at)
+}
 
 /** Names that AI services give to themselves, their models and their thinking levels. */
 export const providerId = match(/^[a-z][a-z0-9-]{0,30}$/, 'the name of an AI provider')
@@ -160,14 +167,18 @@ export const linkFile = shape<{ ways: Record<string, Way | null> }>({
 })
 
 const beside = maybe(oneOf(besideNames))
+const savedBeside: Check<Beside | null> = (value, at) => {
+  const name = maybe(text(40))(value, at)
+  return name !== null && known(besideNames)(name) ? name : null
+}
 /** The parts of an agent that live in `agent.json`. Lengths are free here: a person may have edited the file. */
 export const agentFields = {
-  kind: oneOf(agentKinds), name: line(200), color, beside: orElse(beside, () => null), trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind), terminal: orElse(terminal, ownTerminal), browser: orElse(flag, () => false),
+  kind: oneOf(agentKinds), name: line(200), color, beside: orElse(savedBeside, () => null), trait: text(), slot: whole(-1, 1e6), mind: orElse(mind, townMind), terminal: orElse(terminal, ownTerminal), browser: orElse(flag, () => false),
   switches: taskList, tasks: taskList,
   routines: listOf(tuple<[string, string]>(text(), text()))
 }
 export interface BurnFile { burn: number; owned: Good[] }
-export const burnFile = shape<BurnFile>({ burn: whole(0, Number.MAX_SAFE_INTEGER), owned: unique(listOf(oneOf(goodNames))) })
+export const burnFile = shape<BurnFile>({ burn: whole(0, Number.MAX_SAFE_INTEGER), owned: (value, at) => unique(listOf(text(40)))(value, at).filter(known(goodNames)) })
 export const oneLink = shape<{ url: string }>({ url: (value, at = 'value') => webAddress(text(2000)(value, at)) ?? fail(at, 'the address of a web page') })
 export const oneGood = shape<{ item: Good }>({ item: oneOf(goodNames) })
 
@@ -205,7 +216,7 @@ export const changedSkill = shape<SkillText & { place: Owner; id: string | null 
 export const skillSwitch = shape<{ owner: Owner; place: Owner; id: string; on: boolean }>({ owner: anOwner, place: anOwner, id: fileId, on: flag })
 export const oneFile = shape<{ id: number }>({ id: anId })
 
-const channelFields = { name: line(limits.name), about: text(limits.about), color, members: unique(listOf(anAgentId, limits.members)), lead: maybe(anAgentId) }
+const channelFields = { name: line(limits.name), about: text(limits.about), color, style: oneOf(styleNames), members: unique(listOf(anAgentId, limits.members)), lead: maybe(anAgentId) }
 const leadIsMember = <T extends NewChannel>(check: Check<T>): Check<T> => (value, at = 'value') => {
   const good = check(value, at)
   return good.lead === null || good.members.includes(good.lead) ? good : fail(`${at}.lead`, 'a member')
