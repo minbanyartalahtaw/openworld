@@ -1,3 +1,5 @@
+<img src="src/renderer/src/ui/logo.svg" alt="The Open World logo: a blue house with scribbled eyes inside a white O" width="112">
+
 # Open World
 
 **Your AI agents live in a cozy 3D town. Walk over and say hello.**
