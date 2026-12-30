@@ -1,0 +1,28 @@
+name: Items only
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  items-only:
+    if: github.event.pull_request.author_association != 'OWNER'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FILES: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files
+          COUNT: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          if [ "$COUNT" -gt 100 ]; then echo 'Too many files for new items.'; exit 1; fi
+          files=$(gh api --paginate "$FILES" --jq '.[] | .filename, (.previous_filename // empty)')
+          core=$(grep -vE '^src/items/[a-z0-9-]+\.ts$' <<< "$files" || true)
+          if [ -n "$core" ]; then
+            echo 'Only the .ts files in src/items/ may change. These are core files:'
+            echo "$core"
+            exit 1
+          fi
