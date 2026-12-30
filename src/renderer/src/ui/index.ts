@@ -63,7 +63,7 @@ const drawHud = (hud: HTMLElement) => {
 export const startUi = (game: Game) => {
   drawHud(find('#hud'))
   const shell = makeShell(game)
-  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt, touch, keep, leaveOpen, status, stir, hold, over } = shell
+  const { panel, hud, state, tally, badge, close, scroller, enter, leave, frame, apply, tell, hush, attempt, touch, keep, leaveOpen, status, stir, hold, over, whole } = shell
   const [actions, prompt, hour] = ['.actions', '#prompt', '#time'].map((q) => hud.querySelector<HTMLElement>(q)!)
   let calm = 0
 
@@ -232,7 +232,7 @@ export const startUi = (game: Game) => {
 
   document.addEventListener('click', (e) => {
     const hit = (e.target as HTMLElement).closest<HTMLButtonElement>('button')
-    if (e.target === panel) return state.touched || state.view === 'messages' ? undefined : close()
+    if (e.target === panel) return state.touched || (state.view === 'messages' && !whole()) ? undefined : close()
     const beside = state.view === 'messages' && !panel.hidden
     if (beside && over.matches && (e.target as HTMLElement).closest('#talk') && !hit?.matches('.pc')) {
       if (!leaveOpen()) close()
