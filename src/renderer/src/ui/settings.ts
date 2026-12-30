@@ -73,7 +73,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   const welcome = () => {
     const { model, thinking } = brains.settings
     const on = linked() === 'yes'
-    open('connect', on ? 'Your AI is connected' : 'Connect an AI', pic('gear'), `<p class="top">${on ? 'Your agents can answer now. You can change this later in App Settings.' : 'Your agents need an AI to think and answer. Choose which one they may use. Nothing is connected until you press Connect.'}</p><div id="services">${services()}</div>${on ? `<h3>Choose a model</h3><div class="mind" data-of="town">${lists(model, thinking, model)}</div>` : ''}<div class="ask foot">${on ? button('Continue', 'main', 'data-close') : button('Not now', 'plain', 'data-close')}</div>`, privacyNote)
+    open('connect', on ? 'Your AI is connected' : 'Connect an AI', pic('gear'), `<p class="top">${on ? 'Your agents can answer now. You can change this later in App Settings.' : 'Your agents need an AI to think and answer. Choose which one they may use. Nothing is connected until you press Connect.'}</p><div id="services">${services()}</div>${on ? `<h3>Choose a model</h3><div class="mind" data-of="town">${lists(model, thinking, model)}</div>` : ''}<div class="ask foot">${on ? button('Continue', 'main', state.trail.at(-1)?.page === 'manual' ? 'data-back' : 'data-close') : button('Not now', 'plain', 'data-close')}</div>`, privacyNote)
   }
 
   const typed = () => touch([...panel.querySelectorAll<HTMLInputElement>('#services input')].some((input) => input.value))

@@ -146,13 +146,15 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     drawLeft()
     stored()
   }
-  const settle = (name: string, instructions: string) => {
+  const settle = (name: string, instructions: string, talk: (id: string) => void) => {
+    const asked = state.trail.at(-1)?.page === 'manual'
     const draft = Object.assign(state.born!, { name, instructions })
     attempt(() => saveAgent(draft), (look) => {
       if (!look) return tell('The map has no free place for a new house. Make room in Layout.')
       close()
       apply()
-      if (state.view === 'messages') desk.show(look.id)
+      if (asked) talk(look.id)
+      else if (state.view === 'messages') desk.show(look.id)
       else if (!game.designing) {
         if (game.room) game.leave()
         frame()

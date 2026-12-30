@@ -16,6 +16,7 @@ import { makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
 import { icons } from './icons'
 import { makeLibrary } from './library'
+import { makeManual } from './manual'
 import { makeMessages } from './messages'
 import { makeMind } from './mind'
 import { makeTerminal } from './terminal'
@@ -54,7 +55,7 @@ const drawHud = (hud: HTMLElement) => {
     <div class="dock">${dock.map((set) => `<div class="tiles">${set.map(([a, i, t, about]) => `<button class="tile" data-open="${a}" aria-label="${t}" aria-describedby="tip-${a}">${pic(i)}<span>${t}</span><small class="tip" id="tip-${a}" role="tooltip">${about}</small></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
     <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
-    <button class="btn plain x" id="help" data-open="help" aria-label="How to move around" title="How to move around"><span>?</span></button>
+    <button class="btn plain" id="help" data-open="manual" title="Ask your agents about this app"><span>? Manual</span></button>
     <button class="btn plain x" id="gear" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button>
     <button id="time" data-time><span class="faces">${times.map((t) => `<img src="${icons[t]}" alt="" data-face="${t}" draggable="false">`).join('')}</span><span class="when"><b></b><span class="dots">${times.map(() => '<i></i>').join('')}</span></span></button>
     <button class="btn go" id="prompt" data-open="near" hidden></button>`
@@ -84,6 +85,7 @@ export const startUi = (game: Game) => {
   const mind = makeMind(shell)
   setInterval(freshLeft, 60_000)
   const settings = makeSettings(shell, mind, () => void renewLeft())
+  const manual = makeManual(shell)
   const shop = makeShop(shell, (item) => {
     hush()
     if (state.view === 'messages') messages.turn('world')
@@ -119,17 +121,13 @@ export const startUi = (game: Game) => {
     else team.show(id, calm)
   })
 
-  const keys = (rows: [string, ...string[]][]) => `<ul class="facts keys">${rows.map(([what, ...how]) => `<li><b>${what}</b><span>${how.map((one) => (one.length > 5 ? one : `<kbd>${one}</kbd>`)).join('')}</span></li>`).join('')}</ul>`
-  const help = () => shell.open('help', 'How to move around', pic('player'), `<h3>With the mouse</h3>${keys([['Walk', 'Right click'], ['Choose a house or an agent', 'Left click'], ['Go in', 'Double click'], ['Move the map', 'Hold left click'], ['Zoom', 'Scroll wheel']])}
-    <h3>With the keyboard</h3>${keys([['Walk', 'W', 'A', 'S', 'D'], ['Go in, open or talk', 'E'], ['Find me', 'Space'], ['Close or go out', 'Esc']])}`)
-
   /** Opens whatever a button or a thing in a room stands for. */
   const openThing = (what: string) => {
     const { picked } = state
     const place = game.room?.place
     const agent = residents.find((r) => r.id === (place ? place.owner?.id : picked?.id))
     if (what === 'near') return game.act()
-    if (what === 'help') return help()
+    if (what === 'manual') return manual.show()
     if (what === 'none') return game.select(null)
     if (what === 'leave') return leave()
     if (what === 'me') return game.findMe()
@@ -387,6 +385,7 @@ export const startUi = (game: Game) => {
     if (field.id !== 'search') return
     if (state.showing === 'files') library.sift({ word: field.value })
     else if (state.showing === 'agents') agents.search(field.value)
+    else if (state.showing === 'manual') manual.search(field.value)
     else if (state.showing === 'channels') team.find(field.value)
     else if (state.showing.startsWith('memory ')) shelf.searchMemory(field.value)
     else house.search(field.value)
@@ -425,7 +424,7 @@ export const startUi = (game: Game) => {
       }
       if (!text || nameTaken(text)) return wrong(input, text ? 'Another agent has this name.' : 'Write a name.')
       if (!area.value.trim()) return wrong(area, 'Write what this agent should do.')
-      return agents.settle(text, area.value.trim())
+      return agents.settle(text, area.value.trim(), (id) => chat.chat(residents.find((r) => r.id === id)!))
     }
     if (!text) return
     if (form.dataset.form === 'draft' && state.draft) team.settle(text)
