@@ -31,8 +31,8 @@ Prerequisite: Phases 1–6 done. Final app name decided; icon delivered by Logo 
    `asarUnpack` for native modules (SQLite is built into Electron, so it needs none) and anything the Agent SDK needs.
 4. CI workflow `.github/workflows/build.yml` (manual trigger): Linux job (AppImage, deb,
    rpm) + Windows job (nsis). Upload artifacts.
-5. Release checklist in `docs/release.md`.
-6. Sign-in (decided in Phase 4): before others get the app, make the API key the normal way to sign in and
+5. Release checklist in `docs/release.md` (done 2026-12-30).
+6. Sign-in (rules checked 2026-12-30; the user keeps "Claude Code" in the installed app; approval from Anthropic is open; decided in Phase 4): before others get the app, make the API key the normal way to sign in and
    check Anthropic's current rules for apps that use the Agent SDK. See `docs/agent-sdk-notes.md`.
 7. The Windows build needs the engine package `claude-agent-sdk-win32-x64`. Test it on Windows.
 

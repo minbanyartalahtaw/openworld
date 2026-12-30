@@ -62,3 +62,14 @@ Unpackaged build, 1920×1080 on a hidden Wayland display, 5,000 real files.
 - A new file showed after 1.4 to 4 s. Other programs had used all 128 file watchers of this computer
   (`fs.inotify.max_user_instances`), so the app looked by itself every 4 s. With a free watcher it looks 0.3 s after
   a change; that was not measured here.
+
+## 2026-12-30, first Linux beta (0.1.0-beta.1)
+
+| File | Download | Installed |
+|---|---|---|
+| `.deb` | 349 MB | 876 MB |
+| `.AppImage` | 397 MB | runs from the one file |
+
+- The Claude engine (326 MB) and the OpenCode engine (275 MB) are most of it.
+- From start to an open town: 0.5 to 0.8 s with the AppImage on the developer laptop, on a hidden screen. About 5 s in a
+  container that has no graphics card.

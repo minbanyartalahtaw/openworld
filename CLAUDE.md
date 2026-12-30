@@ -53,7 +53,7 @@ Agents physically walk to each other when they talk.
 
 **Product**
 - Cozy and calm, not mission-based. Fun to leave open all day.
-- Platforms: **Windows** (`.exe` NSIS installer) and **Linux** (`AppImage` only for now).
+- Platforms: **Windows** (`.exe` NSIS installer) and **Linux** (`.deb` and `AppImage`).
   **macOS** (`.dmg`) configured but not built or signed yet. No Android.
 - **Fully local, no server of ours.** All agent data (instructions, memory, skills,
   workspace, chats) is saved on the user's machine. Talking to an AI still goes over the
@@ -201,7 +201,7 @@ npm run typecheck    # tsc for main, preload, renderer
 npm run lint         # eslint
 npm test             # vitest
 npm run build        # bundle main/preload/renderer into out/
-npm run dist:linux   # AppImage into release/
+npm run dist:linux   # .deb and AppImage into release/
 npm run dist:win     # Windows NSIS installer into release/
 ```
 
@@ -381,3 +381,6 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-30 — agents — the free OpenCode models make no channel summaries. Models and thinking levels come from the engine, not from a list in our code.
 - 2026-12-30 — ui polish — an agent's chat shows what is left of the plan of the AI that agent uses, as small round meters beside its Browser button (`ui/left.ts`), at most four. They change with the agent's model. A channel has none, because its agents can use different AIs. How full the context window is stands in the agent's settings. The numbers come from the provider (`left` in `AgentProvider`). A key, or a provider that gives no numbers, has no meters; we never guess one.
 - 2026-12-30 — logo — the logo is a blue house with scribbled white eyes inside a white O on yellow, by Logo Desginer. The vector file is `src/renderer/src/ui/logo.svg`, shown while the town opens and in the README. `build/icon.ico`, `build/icon.icns` and `build/icons/` are for the installers, and `resources/icon.png` is the Linux window icon. Sizes up to 48 px use a simpler drawing with thicker lines, so never make them by shrinking the big one.
+- 2026-12-30 — phase 7 — Linux ships as **.deb and AppImage** (replaces "AppImage only"). The .deb is the main one, because it sets up the Chromium sandbox on Ubuntu 24.04 and newer. The first beta is `0.1.0-beta.1`.
+- 2026-12-30 — phase 7 — an installed app never runs without the Chromium sandbox: it shows a message and closes when it is started with `--no-sandbox`, which the AppImage starter adds by itself on systems that block user namespaces.
+- 2026-12-30 — phase 7 — the installed app offers "Claude Code" (the user's Claude plan) too, by the user's decision. Anthropic's rules for the Agent SDK do not allow this in apps for others without its approval, so settle it before a public release.
