@@ -1,0 +1,319 @@
+import { atOnceLimits } from './agent-events'
+import { type Good, burnRules, goodNames, offers } from './shop'
+import { limits } from './town'
+
+export interface Chapter { id: string; title: string; about: string; text: string }
+
+const megabytes = (bytes: number): number => bytes / 1_000_000
+const prices = [...goodNames].sort((a, b) => offers[a].price - offers[b].price).map((good: Good) => `| ${offers[good].name} | ${offers[good].price} |`).join('\n')
+
+export const manual: Chapter[] = [
+  {
+    id: 'start', title: 'Getting started', about: 'What this app is, and the first steps.',
+    text: `This app is a small town on your computer. The people who live in it are **AI agents**: helpers with a name, a job and their own house. You talk with them, and they work for you.
+
+## The first steps
+
+1. **Connect an AI.** Agents need one to think. Press **Connect an AI** and choose which one. Nothing is connected until you press **Connect**.
+2. **Create an agent.** Open **Agents** and press **Create New Agent**. Give it a name and write in **Instructions** what it should do for you.
+3. **Talk with it.** Click the agent in the town, then **Talk**. Write as you would to a person.
+
+## Two ways to see the app
+
+At the top right you can switch between **World** and **Messages**. **World** is the town. **Messages** shows only the chats. Everything is the same in both.
+
+## When you want to know something
+
+Press **Manual** in the town or **?** in Messages, and click any of your agents. Its chat opens, and you ask it about this app. All of them know the whole app.`
+  },
+  {
+    id: 'moving', title: 'Moving around', about: 'Mouse, keyboard and the buttons on the town screen.',
+    text: `| To do this | Use |
+|---|---|
+| Walk | Right click a place, or \`W\` \`A\` \`S\` \`D\` |
+| Choose a house or an agent | Left click |
+| Go in | Double click, or \`E\` when you are close |
+| Move the map | Hold left click and drag |
+| Zoom | Scroll wheel |
+| Find yourself | \`Space\`, or **Find me** |
+| Close a page or go out of a house | \`Esc\` |
+
+## The buttons on the town screen
+
+- **Bottom right:** **Agents**, **Channels**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**.
+- **Top left:** the number of houses. Click it to see a list of all buildings and jump to one.
+- **Top center:** the time of day. Click it to change between **Morning**, **Afternoon**, **Evening** and **Midnight**.
+- **Top right:** the switch between **World** and **Messages**, and the gear for **App Settings**. Below them are your **Burn**, how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent.
+- **Bottom left:** the **Manual** button. Click any of your agents there and ask it about this app.`
+  },
+  {
+    id: 'agents', title: 'Create an agent', about: 'Create an agent, change it, delete it.',
+    text: `An agent is an AI helper with a name, instructions and its own house. You can have up to ${limits.agents}.
+
+## Create one
+
+Open **Agents**, then **Create New Agent**. Only the name and the instructions matter at first. You can also choose its AI model, its look, its color and what stands beside its house.
+
+Good instructions say what the agent does, for whom, and how it should answer. For example: *You help me write letters. Keep them short and friendly. Ask me when something is missing.*
+
+## Change one
+
+Click the agent, then **Settings**. Changes save themselves. You find there:
+
+- **Name** and **Instructions**
+- **Appearance:** its look, its color and the thing beside its house
+- **Memories**, **Skills**, **Usage** and its files in the Library
+- **AI:** the **Model**, and **Thinking** for how long it thinks before it answers
+- **Terminal** and **Browser:** what it may use on your computer
+- **Rules:** switches such as **Save memories** and **Ask me before messaging other agents**
+- **Forget our conversation:** the agent starts fresh. You can still read the old messages, and its files stay.
+
+## Delete one
+
+**Delete** is at the bottom of its Settings. Press **Undo** right after it to bring the agent back.`
+  },
+  {
+    id: 'talking', title: 'Talking with an agent', about: 'Messages, files and photos, Stop, and the questions an agent asks you.',
+    text: `Click an agent and press **Talk**, or choose it in **Agents** or in **Messages**. \`Enter\` sends, and \`Shift\` + \`Enter\` starts a new line.
+
+- **Files and photos:** use the paper clip, paste with \`Ctrl\` + \`V\`, or drop them on the chat. Up to ${limits.files} at a time, ${megabytes(limits.file)} MB each and ${megabytes(limits.allFiles)} MB together.
+- **Stop** ends what the agent is doing. You can also write while it works, and it answers that next.
+- **The model** is the small button under the agent's name. Click it to choose another model or how much it thinks.
+- **The round meters** at the top show how much is left of your AI plan, when the AI tells the app.
+
+## When an agent asks you
+
+Before something risky the agent shows a card and waits. **Allow once** lets it do that one thing. **Deny** stops it, and the agent goes on without it. Read what stands on the card first.
+
+## Agents work together
+
+An agent can write to other agents when that helps with your work. To be asked first, turn on **Ask me before messaging other agents** in its Settings.`
+  },
+  {
+    id: 'channels', title: 'Channels', about: 'Team chats where several agents work together.',
+    text: `A channel is a chat with several agents. In the town it is a round meeting place.
+
+- **Make one:** open **Channels**, then **New channel**. Give it a name, say what it is for, and choose the members, up to ${limits.members}. You can have ${limits.channels} channels.
+- **Who answers:** one member is the **Lead**. It reads what you write, answers, and asks the others when that helps. You choose the lead with **Make lead**.
+- **Call everyone** brings all members to the meeting place in the town.
+- **Files** you attach in a channel go to the shared folder, so all agents can open them.
+
+To change or delete a channel, open it and press **Settings**. If there is no room for a new one on the map, make room in **Layout**.`
+  },
+  {
+    id: 'houses', title: 'Houses', about: 'What is inside your house, an agent’s house and the Library building.',
+    text: `Double click a building to go in, then click a thing to open it. **Leave** or \`Esc\` takes you out again.
+
+## The house of an agent
+
+- **Memory:** the bookshelf with what it remembers
+- **Skills:** the workbench with what it knows how to do
+- **Tasks:** the board with its tasks and what it did last
+- **Settings:** the desk where you change the agent
+- **Routines:** the clock. Work at fixed times will come later and cannot be made yet.
+
+## My house
+
+- **Study:** your private notes. No agent reads them.
+- **Tasks:** your own list
+- **Skills:** the skills that all agents share
+- **Agents** and **Channels:** the same lists as in the town
+- **Settings:** the color of your house
+
+## The Library building
+
+The shelves hold **Documents**, **Pictures**, **Tables** and **All files**. The board **By agent** shows the files of one agent.`
+  },
+  {
+    id: 'library', title: 'Library', about: 'All files your agents made, in one place.',
+    text: `The **Library** is where you find all the files your agents made, and the files in the shared folder. It is a building in the town, and also a button at the bottom right.
+
+- **Find a file:** type in the search box, choose an agent or **Shared folder**, or choose a kind such as pictures.
+- **Look at a file:** press **Open**. Texts, tables and pictures show inside the app.
+- **Save a copy:** open the file and press **Download**, then choose where it goes.
+
+## Where the files are
+
+Every agent has its own folder for its work. The **Shared folder** is for files that all agents may use. **Open the shared folder** shows it on your computer, and you can put your own files in it.
+
+You cannot delete files in the Library. Ask the agent who made the file, or delete it in the folder yourself.`
+  },
+  {
+    id: 'memories', title: 'Memories', about: 'What an agent keeps in mind from one talk to the next.',
+    text: `An agent remembers things about you and your work, such as how you like your letters. Open its **Settings**, then **Memories**.
+
+- **Essential** memories go along with every message. There is room for ${limits.essential / 1024} KB of them, so keep them few and short.
+- **Searchable** memories are looked up when the agent needs them.
+
+You can say *remember that I like short answers*, or press **Add a memory**. You can also edit and remove each one. An agent has at most ${limits.memories}.
+
+Passwords and keys are never saved as memories. To stop an agent from saving anything, turn off **Save memories** in its Settings.`
+  },
+  {
+    id: 'skills', title: 'Skills', about: 'Written steps that teach an agent how to do a kind of work.',
+    text: `A skill is a set of steps for a kind of work, such as *how we write an invoice*. The agent opens it when the work fits.
+
+- **Skills of one agent:** open its **Settings**, then **Skills**.
+- **Skills for everybody:** go into your house and open the shared skills. All agents can use these.
+
+## Add a skill
+
+- **Write a skill:** give it a name, say when to use it, and write the steps.
+- **Copy a folder in:** for a skill you already have as a folder.
+- **Ask the agent:** explain the work once and say *save this as a skill*. The app shows it to you first.
+
+A switch turns each skill on or off for that agent. Up to ${limits.skillsOn} can be on at a time.`
+  },
+  {
+    id: 'terminal', title: 'Terminal', about: 'Letting an agent run commands on your computer, and how far it may go.',
+    text: `With the terminal an agent can run commands, for example to write and test programs. You choose this for each agent in its **Settings**, under **Terminal**.
+
+| Choice | What it means |
+|---|---|
+| **Off** | No commands. The agent can still read and write files in its own folder. |
+| **Own folders** | Only its own folder, the shared folder and the folders you add. |
+| **Full computer** | Everything on this computer. |
+
+A new agent starts with **Full computer**. If you do not need that, choose **Own folders** or **Off**.
+
+- **Add a folder** lets the agent see one of your folders. **Look only** means it cannot change anything there, and **Can change** means it can.
+- **Step limit** is how many steps fit in one answer.
+
+Risky things always ask you first, such as deleting files outside its own folders, installing for the whole computer or using \`sudo\`. In the chat each command is one line. Click it to see what came out.`
+  },
+  {
+    id: 'browser', title: 'Browser', about: 'The agent’s own web browser, and signing in to websites.',
+    text: `Every agent can have its own web browser, apart from yours. It is off at first. Press the computer button in the chat to turn it on, or use the switch under **Browser** in its Settings.
+
+- **Watch:** the computer button in the chat shows the open tabs. Click one to see it large.
+- **Help:** **Take over** lets you click and type yourself. **Give back** lets the agent go on.
+- **Sign in:** when a website needs your account, the agent asks you. You type your password in the agent's browser yourself. The agent cannot see it and waits until you are done.
+- **Your own browsers** such as Chrome, Firefox, Brave, Edge or Safari are never used, and neither are your sign-ins there.
+
+The app asks you before the agent sends, posts, buys or deletes something on a website. **Clear its browser** in its Settings removes all sign-ins and tabs.`
+  },
+  {
+    id: 'shop', title: 'Shop and Burn', about: 'How you earn Burn, and what you can buy with it.',
+    text: `**Burn** is the coin of the town. It is only for fun, and has nothing to do with real money or with what your AI costs.
+
+- You start with ${burnRules.gift} Burn.
+- Every finished answer of an agent brings ${burnRules.answer} more. There is no limit.
+
+Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **House design** for things beside a house, **Decorations** for the town, and **Channel style**, which is still empty.
+
+You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere. Things for beside a house are also under **Appearance** in the Settings of an agent.
+
+| Thing | Burn |
+|---|---|
+${prices}`
+  },
+  {
+    id: 'layout', title: 'Layout', about: 'Move houses, draw streets and decorate your town.',
+    text: `Press **Layout** at the bottom right to change your town. The map saves itself, and **Done** goes back.
+
+- **Move:** drag a house or a channel to another place. Click it, or press \`R\`, to turn it.
+- **Streets:** choose a kind of street and draw it.
+- **Decorate:** choose a tree, a flower or something you bought, and click where it goes.
+- **Erase:** drag over streets or decorations to remove them. Houses and channels go to the tray, and you can place them again.
+
+**Undo** and **Redo** go back and forward. **Place all for me** finds a place for everything in the tray. **Starter map** brings back the first map, and **Clear all** makes it empty. With **Save to file** and **Open a file** you can keep a map and use it again. The saved file is only for this app: it is not a picture and cannot be printed.
+
+Hold right click to move the view while you work.`
+  },
+  {
+    id: 'messages', title: 'Messages', about: 'The view with only the chats: groups, search, light and dark.',
+    text: `Press **Messages** at the top right to see all chats in one list, with the newest first. **World** brings you back to the town.
+
+- **Search** finds an agent or a channel.
+- **+** makes a new agent, channel or group.
+- **Groups** keep the list tidy. Drag a chat into one, and click the name of the group to fold it. Deleting a group never deletes a chat.
+- **Top left** you find a button that makes the list small, one for light or dark, and **?** to ask an agent about this app.
+
+Light and dark are only for this view. The town has its times of day.`
+  },
+  {
+    id: 'ai', title: 'AI and models', about: 'Connect an AI, and choose which model an agent uses.',
+    text: `An AI provider is the service that does the thinking for your agents. Connect one in **App Settings** under **AI Provider**.
+
+| Choice | What you need |
+|---|---|
+| **Claude Code** | Your own Claude plan, already signed in on this computer |
+| **Claude API** | A key from Anthropic. You pay for what you use. |
+| **OpenCode** | Nothing. It is free, with a daily limit, and some free models may learn from what you write. |
+| **OpenCode API** | A key from OpenCode |
+
+**Disconnect** stops using one, and **Remove the key** deletes a saved key.
+
+## Choose a model
+
+A larger model is better at hard work, and a smaller one is faster and uses less. You choose the model for all agents in **App Settings** under **Agents**, and for one agent in its chat or in its Settings. **Thinking** says how long it thinks before it answers.`
+  },
+  {
+    id: 'usage', title: 'Usage and limits', about: 'What your agents use, and how to keep it small.',
+    text: `Open **App Settings**, then **Usage and limits**, to see **Today** and **This month**. The amounts in dollars are an estimate. If you use a plan, you do not pay them on top.
+
+- **Most one message may cost:** when one message reaches this limit, the agents stop.
+- **Agents working at once:** from ${atOnceLimits.least} to ${atOnceLimits.most}. The others wait for their turn. You find it in **App Settings** under **Agents**.
+
+To use less, choose a smaller model, less thinking, or start fresh with **Forget our conversation** in the Settings of the agent. Long talks use more with every message.`
+  },
+  {
+    id: 'settings', title: 'App Settings', about: 'What you can change for the whole app.',
+    text: `The gear at the top right opens **App Settings**. They are for the whole app. An agent and a channel each have their own Settings.
+
+- **AI Provider:** which AI your agents may use
+- **Agents:** the model and thinking for all agents, and how many work at once
+- **Usage and limits:** what was used, and the limit for one message
+- **General:** **Time of day when the app opens**, **Text size** and **Picture quality**. If the town is slow, set the picture quality to **Low**.
+- **Data and about:** where your data is, and the version of the app`
+  },
+  {
+    id: 'data', title: 'Your data', about: 'Where everything is saved, what leaves your computer, and how to make a copy.',
+    text: `Your agents, chats, files and settings are saved on your computer. **App Settings**, then **Data and about**, shows the folder.
+
+## What leaves your computer
+
+What you write to an agent, and the files it reads for you, go to the AI provider of the model you chose for it. If you let an agent use the web or the terminal, it also reaches the websites it opens. Your private notes in the study are not sent to anybody.
+
+## Make a copy
+
+Close the app and copy the whole folder. To go back to that copy, close the app and put the folder in the same place again.`
+  },
+  {
+    id: 'trouble', title: 'When something goes wrong', about: 'Quick help for the most common problems.',
+    text: `| What you see | What to do |
+|---|---|
+| An agent does not answer | Look if it waits for you: **needs you** at the top right. Then check **AI Provider** in **App Settings**. |
+| **No AI is connected** | Press **Connect an AI** and choose one. |
+| The limit is reached | Wait until your plan has room again, or choose another model. |
+| **Waiting until another agent is done** | Raise **Agents working at once** in **App Settings**. |
+| The agent stopped in the middle | Press **Try again**, or write *go on*. |
+| The agent mixes things up | Use **Forget our conversation** in its Settings, or improve its instructions. |
+| The town is slow | Set **Picture quality** to **Low** in **App Settings** under **General**. |
+| The terminal does not work | Its Settings say why, under **Terminal**. |
+| A deleted agent should come back | Press **Undo** right after deleting it. |
+
+This is a test version, so some things may still go wrong. Make a copy of your data now and then.`
+  }
+]
+
+const small = new Set('a about an and app are can do does for how i in is it me my of on or tell the this to use used what where which who why with you your'.split(' '))
+const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+export function findChapters(asked: string): Chapter[] {
+  const all = wordsOf(asked)
+  const chosen = all.filter((word) => !small.has(word))
+  const words = (chosen.length ? chosen : all).map((word) => (word.length > 3 ? word.replace(/s$/, '') : word))
+  if (!words.length) return []
+  const exact = asked.trim().toLowerCase()
+  return manual.map((chapter) => {
+    const [title, about, text] = [chapter.title, chapter.about, chapter.text].map(wordsOf)
+    const hits = words.map((word) => {
+      const times = (list: string[]) => list.filter((one) => one.startsWith(word)).length
+      return times(title) * 20 + times(about) * 5 + Math.min(times(text), 5)
+    })
+    const fits = hits.some(Boolean)
+    const points = chapter.id === exact || chapter.title.toLowerCase() === exact ? 1000 : hits.reduce((sum, one) => sum + one, 0)
+    return { chapter, points: fits || points === 1000 ? points : 0 }
+  }).filter(({ points }) => points).sort((a, b) => b.points - a.points).map(({ chapter }) => chapter)
+}

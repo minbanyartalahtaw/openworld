@@ -182,8 +182,28 @@ test('an agent that another one asked can look things up, but changes nothing ab
   store.agents.memory(bo).add('Has a cat', false)
   store.skills('me').save(null, { name: 'Letters', about: 'Letters', text: 'Dear' })
   await say(ann, 'Go')
-  expect(offered).toEqual(['search_memories', 'use_skill'])
+  expect(offered).toEqual(['search_memories', 'use_skill', 'read_manual'])
   expect(shelf(bo)).toEqual([['Has a cat', false]])
+})
+
+test('an agent can look things up in the manual, and may still save memories without a question', async () => {
+  const got: { ok: boolean; text: string }[] = []
+  start({
+    Ann: async (use) => {
+      for (const chapter of ['what is the Library?', '', 'zebra']) got.push(await use('read_manual', { chapter }))
+      return (await use('remember', { text: 'Likes the Library', kind: 'searchable' })).text
+    }
+  })
+  await say(agent('Ann'), 'What is the Library in this app?')
+  expect(got.map((one) => one.ok)).toEqual([true, true, false])
+  expect(got[0].text).toMatch(/^# Library\n\nThe \*\*Library\*\* is where/)
+  for (const one of [got[1], got[2]]) expect(one.text).toContain('- Shop and Burn: ')
+  expect(cards).toEqual([])
+  const shown = events.flatMap(({ payload }) => {
+    const { event } = payload as Partial<IpcEvents['agent:event']>
+    return event?.type === 'tool_use' && event.name === 'manual' ? [event.label] : []
+  })
+  expect(shown).toEqual(['Library', '', ''])
 })
 
 test('what other agents answered counts like a file: saving it needs an Allow', async () => {

@@ -1,4 +1,5 @@
 import type { Doing } from '../../shared/agent-events'
+import { findChapters, manual } from '../../shared/manual'
 import { type Skill, limits } from '../../shared/town'
 import type { Store } from '../store'
 import type { Happened } from '../store/records'
@@ -62,6 +63,20 @@ const short = (text: string, most: number): string => {
   const line = text.replace(/\s+/g, ' ')
   return line.length > most ? `${line.slice(0, most)}…` : line
 }
+
+const chapterList = manual.map(({ title, about }) => `- ${title}: ${about}`).join('\n')
+const readManual = (doing: Desk['doing']): Tool => ({
+  name: 'read_manual',
+  about: 'Opens the manual of the app you live in: what everything is and where the user clicks. Read it before you answer a question about the app, its buttons, pages or settings.',
+  fields: { chapter: 'The title of a chapter, or a few words about what you want to know. Leave it empty for the list of chapters.' },
+  call: ({ chapter: given }) => {
+    const asked = word(given).slice(0, 200)
+    const [best, ...others] = findChapters(asked)
+    doing('manual', best?.title ?? '')
+    if (!best) return Promise.resolve(asked ? no(`The manual has nothing about this. If no chapter fits, tell the user that the manual does not say. The chapters:\n${chapterList}`) : yes(`The chapters:\n${chapterList}`))
+    return Promise.resolve(yes(`# ${best.title}\n\n${best.text}${others.length ? `\n\nOther chapters that may fit: ${others.slice(0, 4).map(({ title }) => title).join(', ')}.` : ''}`))
+  }
+})
 
 /** The tools for memories, rules and skills. Work for another agent gets only those that change nothing about the agent. */
 export function ownTools(desk: Desk): Tool[] {
@@ -260,6 +275,7 @@ export function ownTools(desk: Desk): Tool[] {
   return [
     ...(forOther ? [] : [...(saves ? [remember, update] : []), forget, rule, learn, drop]),
     ...(has || !forOther ? [search] : []),
-    ...(skills().length ? [use] : [])
+    ...(skills().length ? [use] : []),
+    readManual(desk.doing)
   ]
 }

@@ -12,7 +12,7 @@ export type FileDoing = 'read' | 'write' | 'edit' | 'search' | 'list'
  * Everything an agent does: things with files, writing to another agent, looking through its memories, saving,
  * changing or forgetting one, adding a rule to its instructions, using a skill, and writing or removing one.
  */
-export type Doing = FileDoing | 'message' | 'recall' | 'remember' | 'change' | 'forget' | 'rule' | 'skill' | 'learn' | 'unlearn' | 'run' | 'browse' | 'use' | 'signin'
+export type Doing = FileDoing | 'message' | 'recall' | 'remember' | 'change' | 'forget' | 'rule' | 'skill' | 'learn' | 'unlearn' | 'run' | 'browse' | 'use' | 'signin' | 'manual'
 
 export type Trouble = 'signin' | 'limit' | 'busy' | 'offline' | 'model' | 'billing' | 'steps' | 'refused' | 'budget' | 'other'
 

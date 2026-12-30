@@ -24,10 +24,10 @@ const doing: Record<Doing, (label: string) => string> = {
   search: (f) => (f ? `Searching in ${f}` : 'Searching its files'), list: (f) => (f ? `Looking into ${f}` : 'Looking at its files'), message: (f) => `Writing to ${f}`,
   recall: () => 'Looking through its memories', remember: () => 'Remembering', change: () => 'Changing a memory', forget: () => 'Forgetting something',
   rule: () => 'Changing its instructions', skill: (f) => `Using the skill ${f}`, learn: (f) => `Writing the skill ${f}`, unlearn: (f) => `Removing the skill ${f}`, run: (f) => `Running ${short(f)}`,
-  browse: (f) => `Opening ${f}`, use: (f) => (f ? `Using ${f}` : 'Using its browser'), signin: (f) => `Waiting until you are signed in at ${f}`
+  browse: (f) => `Opening ${f}`, use: (f) => (f ? `Using ${f}` : 'Using its browser'), signin: (f) => `Waiting until you are signed in at ${f}`, manual: (f) => (f ? `Reading the manual: ${f}` : 'Looking into the manual')
 }
 /** What an agent asks for, after its name. The text it wants to write stands below. */
-const wishes: Record<Exclude<Doing, 'recall' | 'skill'>, (label: string) => string> = {
+const wishes: Record<Exclude<Doing, 'recall' | 'skill' | 'manual'>, (label: string) => string> = {
   run: () => 'wants to run this:', read: (f) => `wants to read ${f}.`, search: (f) => `wants to search in ${f}.`, list: (f) => `wants to look into ${f}.`,
   write: (f) => `wants to replace ${f}.`, edit: (f) => `wants to change ${f}.`, message: (f) => `wants to write to ${f}:`,
   remember: () => 'wants to remember this:', change: () => 'wants to change a memory to this:', forget: () => 'wants to forget this:',

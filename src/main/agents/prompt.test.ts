@@ -13,6 +13,10 @@ test('the system prompt has the name, the place, the day and the instructions', 
   expect(text.endsWith('Always answer in rhymes.')).toBe(true)
 })
 
+test('every agent knows that there is a manual, and its chapters', () => {
+  for (const self of [ann, { ...ann, forOther: true }]) for (const part of ['read_manual', 'Library', 'Shop and Burn']) expect(systemPrompt(self)).toContain(part)
+})
+
 test('a running conversation only gets what is new', () => {
   expect(chatPrompt(chat, 2, false)).toEqual({ text: 'Plant roses\n\nRed ones', last: 4, fresh: [3, 4] })
   expect(chatPrompt(chat, 3, false)).toEqual({ text: 'Red ones', last: 4, fresh: [4] })
