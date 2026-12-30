@@ -1,6 +1,6 @@
 # How to release a beta (Linux)
 
-1. Change `version` in `package.json` and run `npm install --package-lock-only`. A beta is called `0.1.0-beta.2`. Change the file names in `README.md` too.
+1. Change `version` in `package.json` and run `npm install --package-lock-only`. A beta is called `0.1.0-beta.2`.
 2. Run `npm run typecheck`, `npm run lint` and `npm test`.
 3. Install `rpm` once with `sudo apt install rpm`: the `.rpm` cannot be made without it. Run `npm run dist:linux`. The `.deb`, the `.rpm` and the `.AppImage` land in `release/`, and with them `latest-linux.yml`. Installed apps read that file to find the update. Nothing is uploaded.
    - For macOS, run `npm run dist:mac-on-linux`. It needs `zip` and the program `rcodesign` from https://github.com/indygreg/apple-platform-rs/releases on your `PATH`. The two `.zip` files land in `release/`. Try them on a real Mac before you offer them. The app has no Apple signature, so the user has to allow it in the settings of the Mac.
@@ -19,6 +19,7 @@
    - Do not push the tag before that. Apps would see it and find no files.
    - Do not rename or replace a file after publishing. `latest-linux.yml` holds the checksums of the files, so the update would be refused. Make a new version instead.
    - Installed apps show the Update button the next time they open.
+9. After publishing, change the version in the download links and commands of `README.md`, push it, and click every download link once. Before that the new links would lead nowhere.
 
 ## Before a release that is not a beta
 
