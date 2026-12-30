@@ -146,7 +146,7 @@ Your agents need an AI to answer. Nothing is connected until you press **Connect
 | Zoom | Scroll wheel |
 | Find yourself | `Space`, or **Find me** |
 
-The **?** button in the app shows the same help.
+The **Manual** button (**?** in Messages) shows all of your agents. Click one and ask it about the app: *What is the Library?* They all know the whole manual and help you step by step.
 
 ## Your data
 
