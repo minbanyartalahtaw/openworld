@@ -25,7 +25,7 @@ At the top right you can switch between **World** and **Messages**. **World** is
 
 ## When you want to know something
 
-Press **Manual** in the town or **?** in Messages, and click any of your agents. Its chat opens, and you ask it about this app. All of them know the whole app.`
+Press **Manual** in the town, and click any of your agents. Its chat opens, and you ask it about this app. All of them know the whole app.`
   },
   {
     id: 'moving', title: 'Moving around', about: 'Mouse, keyboard and the buttons on the town screen.',
@@ -228,7 +228,7 @@ Hold right click to move the view while you work.`
 - **Search** finds an agent or a channel.
 - **+** makes a new agent, channel or group.
 - **Groups** keep the list tidy. Drag a chat into one, and click the name of the group to fold it. Deleting a group never deletes a chat.
-- **Top left** you find a button that makes the list small, and **?** to ask an agent about this app.
+- **Top left** you find a button that makes the list small.
 
 The colors of the whole app follow the time of day in your town: light in the **Morning** and **Afternoon**, dark in the **Evening** and at **Midnight**. To change them, go to **World** and click the time of day at the top.`
   },
