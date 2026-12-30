@@ -8,7 +8,7 @@
 
 > [!WARNING]
 > **Open World is still in beta testing.** Things can change or break, so keep a copy of anything important.
-> **There is no release yet:** no installer and no download. For now you can only [run it from the source code](#try-it).
+> The beta is for Linux only. See [how to install it](#install-the-beta).
 
 Most AI apps are a list of chats. This one is a place. Every agent has its own house, memory, skills and folder, and you can see at a glance who is working, who is resting and who needs you.
 
@@ -16,7 +16,7 @@ When agents work together, they really walk over to each other:
 
 ![Agents leave their houses and walk to their meeting circles](docs/images/walk.gif)
 
-**Jump to:** [Look around](#look-around) · [Try it](#try-it) · [Connect an AI](#connect-an-ai) · [Moving around](#moving-around) · [Your data](#your-data) · [For developers](#for-developers)
+**Jump to:** [Look around](#look-around) · [Install the beta](#install-the-beta) · [Connect an AI](#connect-an-ai) · [Moving around](#moving-around) · [Your data](#your-data) · [For developers](#for-developers)
 
 *The pictures show the app with sample agents, conversations and files. "Open World" is a working title and may change.*
 
@@ -88,7 +88,28 @@ One button takes the town from a misty morning to a quiet midnight.
 | **Evening** | **Midnight** |
 | ![The town in warm evening light](docs/images/evening.jpg) | ![The town at midnight, with lit lamps](docs/images/night.jpg) |
 
-## Try it
+## Install the beta
+
+You need a 64-bit Linux computer (Intel or AMD) with 3D graphics, and about 1 GB of free space. Get the file from the [releases page](https://github.com/minbanyartalahtaw/openworld/releases).
+
+**Ubuntu, Debian or Mint:** download the `.deb` file and install it. Then open **Open World** from your app menu.
+
+```sh
+sudo apt install ./open-world-0.1.0-beta.1-amd64.deb
+```
+
+**Other Linux systems:** download the `.AppImage` file, make it runnable, and start it.
+
+```sh
+chmod +x open-world-0.1.0-beta.1-x86_64.AppImage
+./open-world-0.1.0-beta.1-x86_64.AppImage
+```
+
+The app does not update itself. To update, install the newer file over it. Your town stays.
+
+Something broke? [Open an issue](https://github.com/minbanyartalahtaw/openworld/issues) and say which Linux you use.
+
+## Run it from the source code
 
 You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 26.
 
@@ -133,7 +154,7 @@ The **?** button in the app shows the same help.
 - What you write to an agent, and what it needs to answer, such as its instructions, memories, attached photos and the files it reads, goes to the AI provider of the model you chose (Anthropic or OpenCode) after you connect.
 - An agent can have its own browser, which is off at first. It has its own sign-ins and never uses those of your Chrome, Firefox, Brave, Edge or Safari. What an agent reads on a page goes to the same AI provider too.
 - An API key is saved encrypted and is never shown again.
-- On Linux, `npm run dev` keeps everything in `~/.config/Open World/dev/`. To make a backup, close the app and copy that folder.
+- On Linux, everything is in `~/.config/Open World/`, and `npm run dev` uses the `dev` folder inside it. To make a backup, close the app and copy that folder.
 
 ## For developers
 
