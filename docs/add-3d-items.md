@@ -13,7 +13,7 @@ Only the `.ts` files in `src/items/`:
 
 | You want | Price and name | 3D model |
 |---|---|---|
-| **House design**: stands beside a house, or in the town | `src/items/prices.ts` | `src/items/house-design.ts` |
+| **Agents**: a new look for an agent, together with its house | `src/items/prices.ts` | `src/items/agent-design.ts` |
 | **Decorations**: stand in the town | `src/items/prices.ts` | `src/items/decorations.ts` |
 | **Channel style**: the place where the agents of a channel meet | `src/items/prices.ts` | `src/items/channel-style.ts` |
 
@@ -76,7 +76,8 @@ beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
 - **Change:** edit its model or its line in `prices.ts`.
 - **Delete:** remove its line in `prices.ts`, its line in the model list, and its drawing code. Users who had it lose
   it and do not get their Burn back, so ask before you delete an item of somebody else.
-- Always keep the first Channel style, which is free, and at least two items in House design and in Decorations.
+- Always keep the first Channel style, which is free, and at least two items in Agents and in Decorations.
+- When an agent design is deleted, the agents that wore it get a free look.
 
 ## How to draw
 
@@ -89,7 +90,7 @@ beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
 
 **Materials:** `wood` `stone` `plaster` `roof` `straw` `leaf` `cloth` `skin` (smooth, also for fruit and flowers) `metal` `glow` (light at night)
 
-**Colors:** `'#f0503f'`, or a color of the town such as `c.wood`, `c.leaf`, `c.stone`, `c.gold`, `c.ink`. A House design or Channel style
+**Colors:** `'#f0503f'`, or a color of the town such as `c.wood`, `c.leaf`, `c.stone`, `c.gold`, `c.ink`. An Agents or Channel style
 model also gets `color`, which the user chose: `(s: Sculpt, color: string) => …`. The color may never change which shapes there are.
 
 | Shape | What it makes |
@@ -116,9 +117,20 @@ put things in a circle. The models that are there already show how to use them.
 | `solid` | how much ground nobody can walk on, from the middle. 0 is walk through | 0.3 to 0.8 |
 | `size` | how large it is in the town | 0.9 to 1 |
 | `still: true` | always faces the front. Leave it out for things that look good from all sides | |
-| `beside` | House design only: how large it is beside a house | 0.7 to 0.8 |
-| `town: { fade, reach, solid, size }` | House design only: the numbers for the town. Every new item needs it | |
 | `posts: [[x, z], …]` | Channel style only: places of thin posts nobody can walk through | |
+
+**Agents** is a character and its house, sold as one item. Its line in `prices.ts` also says what it `carries`. The body, face, arms
+and legs are drawn for you. You add the clothes and the house:
+
+| Number | What it is |
+|---|---|
+| `skin`, `hair` | two colors |
+| `wide`, `tall` | how wide the body is (0.8 to 1.3), and how high the name stands above the agent (2.2 to 2.8) |
+| `roof` | how high the name stands above the house: its height and a little more, at most 5.6 |
+| `head` | a hat, hair or helmet. `0, 0, 0` is the middle of the head, its top is at about 0.45, and the face looks to the front: keep it free |
+| `body` | clothes. The ground is at 0, the neck at 0.7, the chest is 0.35 to the front |
+| `tool` | the thing in its hand. `0, 0, 0` is the hand, up to 1.2 above it and 0.5 below |
+| `house` | 3.5 to 5 high and within 1.8 of its middle, the door in front. |
 
 **Channel style** is a whole meeting place, up to 3.2 high:
 
@@ -138,14 +150,16 @@ Burn is the coin of the town. It is not real money. A user starts with 50 and ge
 
 | Level | Price | Answers | Items we have |
 |---|---|---|---|
-| Small: one simple thing | 50 to 75 | 10 to 15 | Barrel, Sunflowers, Mailbox |
+| Small: one simple thing | 50 to 75 | 10 to 15 | Sunflowers, Garden gnome, Mailbox |
 | Nice: larger, or a few things together | 100 to 150 | 20 to 30 | Fruit crates, Picnic table, Star pine |
 | Special: a character, a tree in bloom, a little scene | 200 to 250 | 40 to 50 | Campfire, Snowman, Duck pond |
 | Big: a building, or something large | 300 to 400 | 60 to 80 | Wishing well, Windmill |
 | Star: the best thing in the Shop | 500 | 100 | Fountain, Lucky cat |
 
+An agent design is a character and a house, so it starts at Big (300).
+
 2. **Start at the lowest price of the level and add 25** for each of these, up to the highest price of the level:
-   it has a face or an animal · it glows · it is taller than 2 · it uses the color of the user.
+   it has a face or an animal · it glows · it is taller than 2 · an agent design or Channel style uses the color of the user.
 3. **Compare** it with the items next to it in the list. Would you pay that much more for it?
 
 *Beehive: Nice (100) + a face (25) = **125 Burn**, or 25 answers.*
@@ -180,7 +194,7 @@ The message is one plain sentence that says what changes:
 |---|---|
 | ✓ | `Add a beehive to Decorations` |
 | ✓ | `Make the windmill cheaper` |
-| ✓ | `Remove the snowman from House design` |
+| ✓ | `Remove the snowman from Decorations` |
 | ✗ | `feat: new items`: no labels such as `feat:` or `fix:` |
 | ✗ | `Add a beehive, fix the lamp and new prices`: make three commits |
 | ✗ | `update`: says nothing |
