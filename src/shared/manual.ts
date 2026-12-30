@@ -44,7 +44,7 @@ Press **Manual** in the town or **?** in Messages, and click any of your agents.
 - **Bottom right:** **Agents**, **Channels**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**.
 - **Top left:** the number of houses. Click it to see a list of all buildings and jump to one.
 - **Top center:** the time of day. Click it to change between **Morning**, **Afternoon**, **Evening** and **Midnight**.
-- **Top right:** the switch between **World** and **Messages**, and the gear for **App Settings**. Below them are your **Burn**, how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent.
+- **Top right:** the switch between **World** and **Messages**, and the gear for **App Settings**. Below them are your **Burn**, how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent. A green **Update** button shows here when there is a new version of the app.
 - **Bottom left:** the **Manual** button. Click any of your agents there and ask it about this app.`
   },
   {
@@ -266,7 +266,11 @@ To use less, choose a smaller model, less thinking, or start fresh with **Forget
 - **Agents:** the model and thinking for all agents, and how many work at once
 - **Usage and limits:** what was used, and the limit for one message
 - **General:** **Time of day when the app opens**, **Text size** and **Picture quality**. If the town is slow, set the picture quality to **Low**.
-- **Data and about:** where your data is, and the version of the app`
+- **Data and about:** where your data is, the version of the app, and **Check for updates**
+
+## Update the app
+
+The installed app looks for a new version when it opens. When there is one, a green **Update** button shows at the top right. Click it and the app downloads the new version. If the app was installed with the .deb or .rpm file, the computer then asks for its password. The AppImage needs no password: it replaces its own file, which keeps its name and place. At the end, press **Restart to update**. Nothing is installed without your click, and your town and chats stay.`
   },
   {
     id: 'data', title: 'Your data', about: 'Where everything is saved, what leaves your computer, and how to make a copy.',
@@ -274,7 +278,7 @@ To use less, choose a smaller model, less thinking, or start fresh with **Forget
 
 ## What leaves your computer
 
-What you write to an agent, and the files it reads for you, go to the AI provider of the model you chose for it. If you let an agent use the web or the terminal, it also reaches the websites it opens. Your private notes in the study are not sent to anybody.
+What you write to an agent, and the files it reads for you, go to the AI provider of the model you chose for it. If you let an agent use the web or the terminal, it also reaches the websites it opens. Your private notes in the study are not sent to anybody. The installed app also asks GitHub if there is a newer version. It sends nothing about you or your town.
 
 ## Make a copy
 
@@ -292,6 +296,7 @@ Close the app and copy the whole folder. To go back to that copy, close the app 
 | The agent mixes things up | Use **Forget our conversation** in its Settings, or improve its instructions. |
 | The town is slow | Set **Picture quality** to **Low** in **App Settings** under **General**. |
 | The terminal does not work | Its Settings say why, under **Terminal**. |
+| An update does not work | Press the **Update** button again. Without internet, wait until you are online and press **Check for updates** in **App Settings** under **Data and about**. The app keeps working with the version you have. |
 | A deleted agent should come back | Press **Undo** right after deleting it. |
 
 This is a test version, so some things may still go wrong. Make a copy of your data now and then.`
