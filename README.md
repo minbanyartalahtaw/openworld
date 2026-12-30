@@ -8,7 +8,7 @@
 
 > [!WARNING]
 > **Open World is still in beta testing.** Things can change or break, so keep a copy of anything important.
-> The beta is for Linux only. See [how to install it](#install-the-beta).
+> The beta is for Linux. A macOS version is there too, but nobody has tried it on a Mac yet. See [how to install it](#install-the-beta).
 
 Most AI apps are a list of chats. This one is a place. Every agent has its own house, memory, skills and folder, and you can see at a glance who is working, who is resting and who needs you.
 
@@ -95,19 +95,30 @@ You need a 64-bit Linux computer (Intel or AMD) with 3D graphics, and about 1 GB
 **Ubuntu, Debian or Mint:** download the `.deb` file and install it. Then open **Open World** from your app menu.
 
 ```sh
-sudo apt install ./open-world-0.1.0-beta.1-amd64.deb
+sudo apt install ./open-world-0.1.0-beta.2-amd64.deb
 ```
+
+**Fedora or openSUSE:** from version 0.1.0-beta.2 on, download the `.rpm` file and install it.
+
+```sh
+sudo dnf install ./open-world-0.1.0-beta.2-x86_64.rpm
+sudo zypper install --allow-unsigned-rpm ./open-world-0.1.0-beta.2-x86_64.rpm
+```
+
+The first line is for Fedora, the second for openSUSE.
 
 **Other Linux systems:** download the `.AppImage` file, make it runnable, and start it.
 
 ```sh
-chmod +x open-world-0.1.0-beta.1-x86_64.AppImage
-./open-world-0.1.0-beta.1-x86_64.AppImage
+chmod +x open-world-0.1.0-beta.2-x86_64.AppImage
+./open-world-0.1.0-beta.2-x86_64.AppImage
 ```
 
-The app does not update itself. To update, install the newer file over it. Your town stays.
+**macOS 13 or newer (not tried on a Mac yet):** download the `arm64` file for a Mac with an Apple chip, or the `x64` file for an Intel Mac. Open the `.zip` and move **Open World** to your Applications folder. Apple does not know this app, so your Mac stops it the first time. Open **System Settings > Privacy & Security** and click **Open Anyway**. Only do this if you got the file from the releases page above.
 
-Something broke? [Open an issue](https://github.com/minbanyartalahtaw/openworld/issues) and say which Linux you use.
+**Updates:** a green **Update** button shows when there is a new version. Click it and restart the app. The `.deb` and the `.rpm` ask for the password of your computer. The `.AppImage` replaces its own file, so keep it in a folder of yours, such as your home folder. Version 0.1.0-beta.1 does not have this button yet, so install the next version by hand once. The macOS version has no button, so download the new file by hand. Your town always stays.
+
+Something broke? [Open an issue](https://github.com/minbanyartalahtaw/openworld/issues) and say which system you use.
 
 ## Run it from the source code
 
@@ -120,7 +131,7 @@ npm install
 npm run dev
 ```
 
-So far the app has only been tested on Linux. Windows is planned, and macOS comes later.
+So far the app has only been tested on Linux. The macOS version is built but not tried yet, and Windows is planned.
 
 ## Connect an AI
 
