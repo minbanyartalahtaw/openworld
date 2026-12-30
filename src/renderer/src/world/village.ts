@@ -93,10 +93,10 @@ const pave = (street: Street) => {
   if (!paved.has(street)) paved.set(street, matte(paint(1024, style.streets[street].base, style.streets[street].draw)))
   return paved.get(street)!
 }
-export const swatch = (street: Street) => {
+export const swatch = (street: Street, size = 120) => {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 120
-  canvas.getContext('2d')!.drawImage(pave(street).map!.image as HTMLCanvasElement, 0, 0, 512, 512, 0, 0, 120, 120)
+  canvas.width = canvas.height = size
+  canvas.getContext('2d')!.drawImage(pave(street).map!.image as HTMLCanvasElement, 0, 0, 512, 512, 0, 0, size, size)
   return canvas.toDataURL()
 }
 

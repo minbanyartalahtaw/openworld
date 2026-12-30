@@ -12,8 +12,10 @@ export const faceOf = (look: Look) => (icons[look.kind + look.color] ??= shooter
 /** The whole agent with its tool, and the house it lives in. */
 export const figureOf = (look: Look) => (icons[`figure ${look.kind}${look.color}`] ??= shooter.figure(style.makePerson(look)))
 export const houseOf = (look: Look) => (icons[`house ${look.kind}${look.color}`] ??= shooter.icon((s) => style.house(s, look)))
+export const portraitOf = (item: Decor) => (icons[`portrait ${item}`] ??= shooter.icon(style.icons[item]))
 export const gardenOf = (item: Decor) => (icons[`garden ${item}`] ??= shooter.icon((s) => style.garden(s, style.decor[item])))
 export const pavingOf = (street: Street) => (icons[`paving ${street}`] ??= swatch(street))
+export const closeUpOf = (street: Street) => (icons[`close ${street}`] ??= swatch(street, 480))
 export const avenueOf = (street: Street) => (icons[`avenue ${street}`] ??= shooter.view(avenue(street), 2.2))
 export const meetingOf = (name: ChannelStyle, color: string) => (icons[`meeting ${name}${color}`] ??= shooter.icon((s) => style.plaza(s, style.meeting[name], color)))
 
@@ -22,4 +24,5 @@ export const makeIcons = () => {
   shooter = makeShooter()
   for (const [name, draw] of Object.entries(style.icons)) icons[name] = shooter.icon(draw)
   for (const look of [player, ...agents]) icons[look.id] = faceOf(look)
+  shooter.sharpen()
 }

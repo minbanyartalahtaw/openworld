@@ -202,6 +202,8 @@ The app asks you before the agent sends, posts, buys or deletes something on a w
 
 Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **Agents** for new agent designs, **Decorations** for the town, with **Things** and **Streets**, and **Channel style** for the meeting places of channels${forChannels ? '' : ', which is still empty'}.
 
+Each part shows what is **Purchased** and what is **Unpurchased**. Click one of these two headings to open or fold it. What is free is under **Purchased** from the start.
+
 You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere, or to draw with a street you bought. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a channel.' : ''}
 
 | Thing | Burn |

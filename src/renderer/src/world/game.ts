@@ -82,6 +82,7 @@ export const makeShooter = () => {
     },
     face: (person: Person) => shoot(person.root, new THREE.Vector3(0, 1.72, 0), 1),
     figure: (person: Person) => shoot(person.root, new THREE.Vector3(0, 1.35, 0), 1.75),
+    sharpen: () => renderer.setPixelRatio(2),
     end: () => renderer.dispose()
   }
 }
