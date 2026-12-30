@@ -2,7 +2,9 @@ import { expect, test } from 'vitest'
 import { agentDesigns } from '../../../../items/agent-design'
 import { channelStyles } from '../../../../items/channel-style'
 import { decorations } from '../../../../items/decorations'
-import { type V3, Sculpt } from './shapes'
+import { streetStyles } from '../../../../items/street-style'
+import type { Pen } from './paint'
+import { type V3, Sculpt, random } from './shapes'
 import type { Tinted } from './types'
 
 const measure = (draw: Tinted, color = '#f0503f') => {
@@ -83,6 +85,34 @@ test.each(designs)('the house of %s fits its place', (name, { house, roof }) => 
   const { top, low } = measure(house)
   between(low, -0.1, 0.05, `${name}: the lowest point of the house`)
   between(roof, top - 0.3, top + 0.8, `${name}: roof, for a house ${top.toFixed(2)} high`)
+})
+
+const painted = (draw: (g: Pen, dice: () => number) => void) => {
+  const steps: string[] = []
+  const numbers: number[] = []
+  const note = (name: string, values: unknown[]) => {
+    steps.push(`${name} ${values.join(' ')}`)
+    numbers.push(...values.filter((value) => typeof value === 'number'))
+  }
+  const pen = new Proxy({}, {
+    get: (_, name) => (...values: unknown[]) => note(String(name), values),
+    set: (_, name, value) => {
+      note(String(name), [value])
+      return true
+    }
+  }) as Pen
+  draw(pen, random(21))
+  return { steps, numbers }
+}
+
+test.each(Object.entries(streetStyles))('%s is a sound street', (name, { base, tile = 4, draw }) => {
+  const { steps, numbers } = painted(draw)
+  expect(base, `${name}: base is a color`).toMatch(/^#[0-9a-f]{6}$/)
+  expect([2, 4, 8], `${name}: tile`).toContain(tile)
+  between(steps.length, 10, 60000, `${name}: the number of steps to draw it`)
+  expect(numbers.every(Number.isFinite), `${name}: every number is a real one`).toBe(true)
+  expect(steps.filter((step) => step.startsWith('save')).length, `${name}: each save has a restore`).toBe(steps.filter((step) => step.startsWith('restore')).length)
+  expect(painted(draw).steps, `${name}: the same every time`).toEqual(steps)
 })
 
 const models = import.meta.glob<string>('../../../../items/*.ts', { query: '?raw', import: 'default', eager: true })

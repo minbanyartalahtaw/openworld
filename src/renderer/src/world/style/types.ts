@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
-import type { Decor, Kind, Look } from '../../../../shared/town'
+import type { Decor, Kind, Look, Street } from '../../../../shared/town'
 import type { ChannelStyle } from '../../../../shared/shop'
+import type { Pavement } from './paint'
 import type { Part, Sculpt, V2 } from './shapes'
 
 export type { Kind, Look }
@@ -52,6 +53,7 @@ export interface StylePack {
   post: Draw
   wall: (s: Sculpt, long: number) => void
   decor: Record<Decor, Plant>
+  streets: Record<Street, Pavement>
   /** One decoration on a small piece of the town, for its picture in the Shop. */
   garden: (s: Sculpt, plant: Plant) => void
   plaza: (s: Sculpt, meeting: Meeting, color: string) => void

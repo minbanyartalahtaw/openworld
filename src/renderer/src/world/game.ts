@@ -53,9 +53,9 @@ export const makeShooter = () => {
   const scene = new THREE.Scene()
   light(scene, renderer).sun.position.set(-3, 5, 5)
   const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 60)
-  const shoot = (thing: THREE.Object3D, middle: THREE.Vector3, reach: number) => {
+  const shoot = (thing: THREE.Object3D, middle: THREE.Vector3, reach: number, high = 1.3) => {
     scene.add(thing)
-    camera.position.set(middle.x + reach * 1.4, middle.y + reach * 1.3, middle.z + reach * 5.4)
+    camera.position.set(middle.x + reach * 1.4, middle.y + reach * high, middle.z + reach * 5.4)
     camera.lookAt(middle)
     daylight(style.stuff.glow, () => renderer.render(scene, camera))
     scene.remove(thing)
@@ -68,6 +68,17 @@ export const makeShooter = () => {
       const thing = s.done(style.stuff, 0, false)
       const ball = new THREE.Box3().setFromObject(thing).getBoundingSphere(new THREE.Sphere())
       return shoot(thing, ball.center, ball.radius * 1.03)
+    },
+    view: (thing: THREE.Object3D, reach: number) => {
+      const frame = (w: number, h: number) => {
+        renderer.setSize(w, h)
+        camera.aspect = w / h
+        camera.updateProjectionMatrix()
+      }
+      frame(480, 330)
+      const picture = shoot(thing, new THREE.Vector3(), reach, 4.2)
+      frame(176, 176)
+      return picture
     },
     face: (person: Person) => shoot(person.root, new THREE.Vector3(0, 1.72, 0), 1),
     figure: (person: Person) => shoot(person.root, new THREE.Vector3(0, 1.35, 0), 1.75),

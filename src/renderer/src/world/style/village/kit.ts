@@ -1,8 +1,11 @@
-import type { AgentDesign, ChannelStyle, Scenery } from '../../../../../shared/shop'
+import type { AgentDesign, ChannelStyle, Scenery, StreetStyle } from '../../../../../shared/shop'
+import type { Pavement } from '../paint'
 import { type Sculpt, type V3, blob } from '../shapes'
 import type { Meeting, Plant, Tinted } from '../types'
 import { palette as c } from './tokens'
 
+export type { Pen } from '../paint'
+export { daub, pick, slab, slabs, spread, star } from '../paint'
 export type { Sculpt, V2, V3 } from '../shapes'
 export { archShape, blob, box, chip, cut, drum, flameShape, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
 export { barrel, bloom, bush, crate, drawEmblem, flowers, lamp, pine, rock, stump, tree } from './props'
@@ -11,6 +14,7 @@ export { chimney, door, gable, pane, plinth, shell, spire, tower } from './walls
 
 export type AgentDesigns = Record<AgentDesign, { skin: string; hair: string; wide: number; tall: number; roof: number; head: Tinted; body: Tinted; tool: Tinted; house: Tinted }>
 export type Decorations = Record<Scenery, Plant>
+export type StreetStyles = Record<StreetStyle, Pavement>
 export type ChannelStyles = Record<ChannelStyle, Meeting>
 
 export const lying: V3 = [Math.PI / 2, 0, 0]

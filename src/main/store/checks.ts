@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import {
   type AgentKind, type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type Sending, type SkillText, type Spot, type Terminal, type Thread, type Town,
-  agentKinds, decorNames, freeKinds, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
+  agentKinds, decorNames, freeKinds, freeStreets, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, textNames, views, ways } from '../../shared/agent-events'
 import { webAddress } from '../../shared/link'
@@ -117,7 +117,9 @@ export const savedTown: Check<Town> = (value, at = 'value') => {
   const fields = fieldsOf(value, at)
   const saved = fieldsOf(fields['map'], `${at}.map`)
   const decor = listOf(tuple<[number, string]>(cell, text(40)), 80 * 64)(saved['decor'], `${at}.map.decor`)
-  return town({ ...fields, map: { ...saved, decor: decor.filter(([, name]) => known(decorNames)(name)) } }, at)
+  const roads = listOf(tuple<[number, string]>(cell, text(40)), 80 * 64)(saved['roads'], `${at}.map.roads`)
+  const paved = roads.map(([place, name]) => [place, known(streetNames)(name) ? name : freeStreets[0]])
+  return town({ ...fields, map: { ...saved, roads: paved, decor: decor.filter(([, name]) => known(decorNames)(name)) } }, at)
 }
 
 /** Names that AI services give to themselves, their models and their thinking levels. */

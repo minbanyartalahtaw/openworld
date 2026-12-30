@@ -1,5 +1,5 @@
-import type { Decor, MapSnapshot, Site, Spot, Street } from '../../../shared/town'
-import { type Placed, placeOf, scenery, sceneryNames } from '../../../shared/shop'
+import type { Decor, FreeStreet, MapSnapshot, Site, Spot, Street } from '../../../shared/town'
+import { type Placed, type StreetStyle, pavingNames, placeOf, scenery, sceneryNames, streetStyles } from '../../../shared/shop'
 import { type V2, random } from './style/shapes'
 
 export const cell = 2
@@ -8,7 +8,9 @@ export const rows = 64
 export const room = 100
 export const reach = 5
 
-export const streets = { sand: 'Sand brick', cobble: 'Cobblestone', brick: 'Red brick', plank: 'Wood planks', slab: 'White stone', dirt: 'Dirt path' } satisfies Record<Street, string>
+const freeStreets = { sand: 'Sand brick', cobble: 'Cobblestone', brick: 'Red brick', plank: 'Wood planks', slab: 'White stone', dirt: 'Dirt path' } satisfies Record<FreeStreet, string>
+export const streets = { ...freeStreets, ...(Object.fromEntries(pavingNames.map((item) => [item, streetStyles[item].name])) as Record<StreetStyle, string>) } satisfies Record<Street, string>
+export const isStreet = (name: string): name is Street => name in streets
 const free = { oak: 'Round tree', lime: 'Light tree', pine: 'Pine tree', bush: 'Bush', flower: 'Flowers', rock: 'Rock', stump: 'Stump', lamp: 'Lamp', barrel: 'Barrel', crate: 'Crate' } satisfies Record<Exclude<Decor, Placed>, string>
 export const decors = { ...free, ...(Object.fromEntries(sceneryNames.map((item) => [placeOf(item), scenery[item].name])) as Record<Placed, string>) } satisfies Record<Decor, string>
 export const sites = { mine: 4, library: 4 } satisfies Record<Site, number>

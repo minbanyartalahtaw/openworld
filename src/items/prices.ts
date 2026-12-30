@@ -28,6 +28,19 @@ export const decorations = {
   fountain: { name: 'Fountain', price: 500 }
 } as const satisfies Record<string, Offer>
 
+export const streetStyles = {
+  stepping: { name: 'Stepping stones', price: 50 },
+  leaves: { name: 'Autumn leaves', price: 50 },
+  petals: { name: 'Petal path', price: 75 },
+  herringbone: { name: 'Herringbone', price: 100 },
+  checker: { name: 'Chess board', price: 100 },
+  candy: { name: 'Candy stripes', price: 150 },
+  ocean: { name: 'Ocean tiles', price: 150 },
+  rainbow: { name: 'Rainbow', price: 200 },
+  starry: { name: 'Starry night', price: 250 },
+  golden: { name: 'Golden bricks', price: 250 }
+} as const satisfies Record<string, Offer>
+
 export const channelStyles = {
   gate: { name: 'Garden gate', price: 0 }
 } as const satisfies Record<string, Offer>

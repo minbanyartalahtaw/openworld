@@ -1,12 +1,14 @@
 /** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
 import { plain } from './plain'
-import { type ChannelStyle, designNames, placedNames } from './shop'
+import { type ChannelStyle, designNames, pavingNames, placedNames } from './shop'
 
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
 export type Time = (typeof times)[number]
 
-export const streetNames = ['sand', 'cobble', 'brick', 'plank', 'slab', 'dirt'] as const
+export const freeStreets = ['sand', 'cobble', 'brick', 'plank', 'slab', 'dirt'] as const
+export type FreeStreet = (typeof freeStreets)[number]
+export const streetNames = [...freeStreets, ...pavingNames] as const
 export type Street = (typeof streetNames)[number]
 export const freeDecor = ['oak', 'lime', 'pine', 'bush', 'flower', 'rock', 'stump', 'lamp', 'barrel', 'crate'] as const
 export const decorNames = [...freeDecor, ...placedNames] as const

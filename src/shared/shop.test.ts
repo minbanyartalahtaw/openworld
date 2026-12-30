@@ -1,18 +1,18 @@
 import { expect, test } from 'vitest'
-import { agentDesigns, channelStyles } from '../items/prices'
-import { designNames, firstStyle, goodNames, goodOf, goodsIn, isFree, offers, placedNames, scenery, sceneryNames, styleNames } from './shop'
-import { agentKinds, decorNames, freeDecor, freeKinds } from './town'
+import { agentDesigns, channelStyles, streetStyles } from '../items/prices'
+import { designNames, firstStyle, goodNames, goodOf, goodsIn, goodsOf, isFree, offers, pavingNames, placedNames, scenery, sceneryNames, styleNames } from './shop'
+import { agentKinds, decorNames, freeDecor, freeKinds, freeStreets, streetNames } from './town'
 
 test('every item has a key and a name of its own', () => {
   const names = goodNames.map((item) => offers[item].name)
   expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length)
-  expect(goodNames.length).toBe(designNames.length + sceneryNames.length + styleNames.length)
+  expect(goodNames.length).toBe(designNames.length + sceneryNames.length + pavingNames.length + styleNames.length)
   for (const item of goodNames) expect(item, item).toMatch(/^[a-z]{2,20}$/)
   for (const name of names) expect(name, name).toMatch(/^[A-Z][A-Za-z' ]{1,23}$/)
 })
 
 test('every price is fair, and each list goes from cheap to expensive', () => {
-  const lists: Record<string, Record<string, { price: number }>> = { agentDesigns, decorations: scenery, channelStyles }
+  const lists: Record<string, Record<string, { price: number }>> = { agentDesigns, decorations: scenery, streetStyles, channelStyles }
   for (const [list, items] of Object.entries(lists)) {
     const prices = Object.values(items).map(({ price }) => price)
     expect([...prices].sort((a, b) => a - b), `${list} goes from cheap to expensive`).toEqual(prices)
@@ -28,6 +28,13 @@ test('every decoration can stand in the town under a name of its own', () => {
   expect(new Set(decorNames).size).toBe(decorNames.length)
   expect(decorNames).toEqual([...freeDecor, ...placedNames])
   expect(placedNames.map(goodOf)).toEqual(sceneryNames)
+})
+
+test('every street has a name of its own, and only bought styles count as goods', () => {
+  expect(streetNames).toEqual([...freeStreets, ...pavingNames])
+  expect(new Set([...streetNames, ...decorNames]).size).toBe(streetNames.length + decorNames.length)
+  const [first, second] = pavingNames
+  expect(goodsOf({ decor: [[1, 'oak'], [2, placedNames[0]]], roads: [[3, 'sand'], [4, second], [5, first], [6, second]] })).toEqual([sceneryNames[0], second, first])
 })
 
 test('an agent design is a look of its own beside the free ones', () => {

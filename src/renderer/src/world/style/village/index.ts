@@ -8,11 +8,12 @@ import { stuff } from './materials'
 import { Person, blobShadow, statue } from './people'
 import { garden, plaza } from './garden'
 import { banner, barrel, crown, curb, drawEmblem, drawTool, lamp, mailbox, post, wall } from './props'
+import { streets } from './streets'
 import { palette, signals } from './tokens'
 import { pane } from './walls'
 
 export const village: StylePack = {
-  palette, signals, stuff, blobShadow, statue, decor, garden, plaza, icons,
+  palette, signals, stuff, blobShadow, statue, decor, streets, garden, plaza, icons,
   makePerson: (look) => new Person(look),
   house: (s, look) => { home(s, look) },
   roofOf,

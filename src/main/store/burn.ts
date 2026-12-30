@@ -1,4 +1,4 @@
-import { type Good, type Wallet, burnRules, goodsIn, isForSale, isFree, offers } from '../../shared/shop'
+import { type Good, type Wallet, burnRules, goodsOf, isForSale, isFree, offers } from '../../shared/shop'
 import type { Town } from '../../shared/town'
 import { type BurnFile, burnFile } from './checks'
 import { type Report, readOrSetAside, writeJson } from './files'
@@ -12,7 +12,7 @@ export class Burn {
     this.now = saved ?? { burn: burnRules.gift, owned: [] }
     if (!saved) this.write(this.now)
     this.keep(used)
-    this.add(goodsIn(town?.map.decor ?? []))
+    if (town) this.add(goodsOf(town.map))
   }
 
   load(): Wallet {
@@ -43,7 +43,7 @@ export class Burn {
   }
 
   checkTown({ map }: Town): void {
-    for (const item of goodsIn(map.decor)) this.mine(item)
+    for (const item of goodsOf(map)) this.mine(item)
   }
 
   private mine(item: Good): void {

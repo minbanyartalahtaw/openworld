@@ -1,6 +1,7 @@
 import type { ChannelStyle } from '../../../shared/shop'
-import type { Decor } from '../../../shared/town'
+import type { Decor, Street } from '../../../shared/town'
 import { makeShooter } from '../world/game'
+import { avenue, swatch } from '../world/village'
 import { type Look, style } from '../world/style'
 import { agents, player } from '../world/style/looks'
 
@@ -12,6 +13,8 @@ export const faceOf = (look: Look) => (icons[look.kind + look.color] ??= shooter
 export const figureOf = (look: Look) => (icons[`figure ${look.kind}${look.color}`] ??= shooter.figure(style.makePerson(look)))
 export const houseOf = (look: Look) => (icons[`house ${look.kind}${look.color}`] ??= shooter.icon((s) => style.house(s, look)))
 export const gardenOf = (item: Decor) => (icons[`garden ${item}`] ??= shooter.icon((s) => style.garden(s, style.decor[item])))
+export const pavingOf = (street: Street) => (icons[`paving ${street}`] ??= swatch(street))
+export const avenueOf = (street: Street) => (icons[`avenue ${street}`] ??= shooter.view(avenue(street), 2.2))
 export const meetingOf = (name: ChannelStyle, color: string) => (icons[`meeting ${name}${color}`] ??= shooter.icon((s) => style.plaza(s, style.meeting[name], color)))
 
 /** Photographs the style pack's models, so every button picture matches the town. */

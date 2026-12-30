@@ -1,10 +1,10 @@
-import { type ChannelStyle, type Good, burnRules, designNames, firstStyle, goodOf, isFree, offers, placedNames, styleNames } from '../../../shared/shop'
-import { type AgentKind, type Decor, type Look, decorNames, freeKinds } from '../../../shared/town'
-import { buy, loadPurse, mayPlace, mayWear, purse } from '../state/purse'
+import { type ChannelStyle, type Good, burnRules, designNames, firstStyle, goodOf, isFree, offers, pavingNames, placedNames, styleNames } from '../../../shared/shop'
+import { type AgentKind, type Decor, type Look, type Street, decorNames, freeKinds, streetNames } from '../../../shared/town'
+import { buy, loadPurse, mayPave, mayPlace, mayWear, purse } from '../state/purse'
 import { limit, residents } from '../state/town'
-import { decors } from '../world/plan'
+import { decors, isStreet, streets } from '../world/plan'
 import { bare, find, pic, safe, why } from './html'
-import { figureOf, gardenOf, houseOf, icons, meetingOf } from './icons'
+import { avenueOf, figureOf, gardenOf, houseOf, icons, meetingOf, pavingOf } from './icons'
 import { wardrobe, wearOf } from './looks'
 import type { Shell } from './shell'
 
@@ -20,9 +20,9 @@ const aisleNames = Object.keys(aisles) as Aisle[]
 const goodFor = (key: string) => goodOf(key) ?? (key as Good)
 const model: Look = { id: '', kind: 'coordinator', name: '', color: '#f0503f', trait: '' }
 
-export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (item: Decor) => void) => {
+export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (item: Decor | Street) => void) => {
   let worn: AgentKind = designNames[0] ?? freeKinds[0]
-  let viewed: Decor = placedNames[0]
+  let viewed: Decor | Street = placedNames[0]
   let met: ChannelStyle = styleNames.find((item) => !isFree(item)) ?? firstStyle
   let guest = ''
   let aisle: Aisle = 'agent'
@@ -33,7 +33,7 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
   const halves = (views: string, deal: string, wares: string) => `<div class="seen">${views}${deal ? `<div class="deal">${deal}</div>` : ''}</div><div class="wares">${wares}</div>`
   const wallet = () => `${pic('flame')}<b>${purse.burn} Burn</b>${why('burn', 'How to get Burn', `Just talk to your agents. The more you talk, the more Burn you earn. Each finished answer brings ${burnRules.answer}.`)}`
   const look = (item: string, name: string, image: string, on: boolean) => `<button class="try" data-try="${item}" aria-pressed="${on}" aria-label="Look at ${name}">${image}<b>${name}</b></button>`
-  const card = (key: Good | Decor, image: string, on: boolean) => {
+  const card = (key: Good | Decor | Street, image: string, on: boolean) => {
     const item = goodFor(key)
     const { name, price } = offers[item]
     const short = price - purse.burn
@@ -53,11 +53,24 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
     return halves(scene([figureOf(seen), `${name}, with ${carries.toLowerCase()}`], [houseOf(seen), 'Its house']), deal, `<h3>What you have <small>${mine.length}</small></h3><ul class="goods mine">${mine.map((kind) => `<li>${look(kind, wearOf(kind).name, image(kind), kind === worn)}</li>`).join('')}</ul>
       <h3>Buy with Burn <small>${left.length}</small></h3>${left.length ? `<ul class="goods">${left.map((item) => card(item, image(item), item === worn)).join('')}</ul>` : '<p>You have every design. New ones will come here.</p>'}`)
   }
+  const nextDecor = () => placedNames.find((item) => !mayPlace(item)) ?? placedNames[0]
+  const nextStreet = () => pavingNames.find((item) => !mayPave(item)) ?? pavingNames[0]
   const decorStand = () => {
+    const racks = `<div class="seg racks" role="group" aria-label="Show">${[['decor', 'Things'], ['street', 'Streets']].map(([id, text]) => `<button data-rack="${id}" aria-pressed="${(id === 'street') === isStreet(viewed)}">${text}</button>`).join('')}</div>`
+    return isStreet(viewed) ? streetRack(viewed, racks) : gardenRack(viewed, racks)
+  }
+  const streetRack = (street: Street, racks: string) => {
+    const mine = streetNames.filter(mayPave)
+    const left = pavingNames.filter((item) => !mayPave(item))
+    const deal = mayPave(street) ? `<p>This is yours. Draw it as often as you want.</p><button class="btn go" data-place="${street}"><span>Place in town</span></button>` : `<p>Buy it once for <b>${offers[street as Good].price} Burn</b>, then draw it as often as you want.</p>`
+    return halves(scene([avenueOf(street), streets[street]]).replace('scene', 'scene wide'), deal, `${racks}<h3>What you have <small>${mine.length}</small></h3><ul class="goods mine paved">${mine.map((item) => `<li>${look(item, streets[item], photo(pavingOf(item)), item === street)}</li>`).join('')}</ul>
+      <h3>Buy with Burn <small>${left.length}</small></h3>${left.length ? `<ul class="goods paved">${left.map((item) => card(item, photo(pavingOf(item)), item === street)).join('')}</ul>` : '<p>You have every street. New ones will come here.</p>'}`)
+  }
+  const gardenRack = (viewed: Decor, racks: string) => {
     const mine = decorNames.filter(mayPlace)
     const left = placedNames.filter((item) => !mayPlace(item))
     const deal = mayPlace(viewed) ? `<p>This is yours. Place it as often as you want.</p><button class="btn go" data-place="${viewed}"><span>Place in town</span></button>` : `<p>Buy it once for <b>${offers[goodOf(viewed)!].price} Burn</b>, then place it as often as you want.</p>`
-    return halves(scene([icons[viewed], decors[viewed]], [gardenOf(viewed), 'In your town']), deal, `<h3>What you have <small>${mine.length}</small></h3><ul class="goods mine">${mine.map((item) => `<li>${look(item, decors[item], pic(item), item === viewed)}</li>`).join('')}</ul>
+    return halves(scene([icons[viewed], decors[viewed]], [gardenOf(viewed), 'In your town']), deal, `${racks}<h3>What you have <small>${mine.length}</small></h3><ul class="goods mine">${mine.map((item) => `<li>${look(item, decors[item], pic(item), item === viewed)}</li>`).join('')}</ul>
       <h3>Buy with Burn <small>${left.length}</small></h3>${left.length ? `<ul class="goods">${left.map((item) => card(item, pic(item), item === viewed)).join('')}</ul>` : '<p>You have everything. New decorations will come here.</p>'}`)
   }
 
@@ -100,7 +113,7 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
     else if (page !== 'shop') guest = ''
     if (page !== 'shop') {
       worn = designNames.find((item) => !mayWear(item)) ?? worn
-      viewed = placedNames.find((item) => !mayPlace(item)) ?? viewed
+      viewed = nextDecor()
       aisle = 'agent'
     }
     open('shop', 'Shop', pic('shop'), `<div class="seg aisles" role="group" aria-label="Categories">${tabs()}</div><div class="stand">${stands[aisle]()}</div>`)
@@ -109,15 +122,19 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
   }
   const choose = (item: string) => {
     if (aisle === 'agent') worn = item as AgentKind
-    else if (aisle === 'decor') viewed = item as Decor
+    else if (aisle === 'decor') viewed = item as Decor | Street
     else met = item as ChannelStyle
   }
-  const press = ({ try: look, buy: item, aisle: next, place: spot }: DOMStringMap) => {
+  const press = ({ try: look, buy: item, aisle: next, place: spot, rack }: DOMStringMap) => {
     if (next) {
       aisle = next as Aisle
       panel.querySelectorAll<HTMLElement>('[data-aisle]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aisle === aisle)))
       renew()
       panel.querySelector('.body')!.scrollTop = 0
+    } else if (rack) {
+      viewed = rack === 'street' ? nextStreet() : nextDecor()
+      renew()
+      panel.querySelector<HTMLElement>(`[data-rack=${rack}]`)?.focus()
     } else if (look) {
       choose(look)
       renew()
@@ -128,8 +145,8 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
         renew()
         tell(`Bought: ${offers[good].name}. ${after[aisle]}`)
       })
-    } else if (spot) place(spot as Decor)
-    return Boolean(look ?? item ?? next ?? spot)
+    } else if (spot) place(spot as Decor | Street)
+    return Boolean(look ?? item ?? next ?? spot ?? rack)
   }
   count()
   return { show, press, renew }

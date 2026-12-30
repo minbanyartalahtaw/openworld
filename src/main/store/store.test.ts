@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Settings } from '../../shared/agent-events'
-import { type Good, burnRules, designNames, firstStyle, offers, placeOf, sceneryNames } from '../../shared/shop'
-import { type Decor, type MapSnapshot, type NewAgent, type Town, freeKinds, limits, saveMemories } from '../../shared/town'
+import { type Good, burnRules, designNames, firstStyle, offers, pavingNames, placeOf, sceneryNames } from '../../shared/shop'
+import { type Decor, type MapSnapshot, type NewAgent, type Street, type Town, freeKinds, freeStreets, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
 import type { Lock } from './keys'
@@ -375,6 +375,25 @@ test('a decoration is placed only after it was bought, and what is in the saved 
   rmSync(join(root, 'burn.json'))
   reopen()
   expect(store.burn.load()).toEqual({ burn: 50, owned: [plant, bigger, third] })
+})
+
+test('a street style is drawn only after it was bought, and a deleted one becomes a free street', () => {
+  const [style, other] = pavingNames
+  const paved = (...names: string[]): Town => ({ ...townOf(), map: { ...map, decor: [], roads: names.map((name, i) => [i, name as Street]) } })
+  saveBurn(offers[style].price)
+  store.burn.checkTown(paved(...freeStreets))
+  expect(() => store.burn.checkTown(paved('sand', style))).toThrow('not bought')
+  expect(store.burn.buy(style)).toEqual({ burn: 0, owned: [style] })
+  store.burn.checkTown(paved(style, 'sand', style))
+  expect(() => store.burn.checkTown(paved(other))).toThrow('not bought')
+  store.town.save(paved(style, 'brick', other))
+  const file = join(root, 'town.json')
+  writeFileSync(file, readFileSync(file, 'utf8').replace(`"${style}"`, '"gone"'))
+  rmSync(join(root, 'burn.json'))
+  reopen()
+  expect(store.problems()).toEqual([])
+  expect(store.town.load()?.map.roads).toEqual([[0, freeStreets[0]], [1, 'brick'], [2, other]])
+  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [other] })
 })
 
 test('what was bought for beside a house is still yours, as a decoration', () => {

@@ -1,7 +1,7 @@
-import { agentDesigns as designs, channelStyles, decorations as scenery } from '../items/prices'
+import { agentDesigns as designs, channelStyles, decorations as scenery, streetStyles } from '../items/prices'
 
 interface Offer { name: string; price: number }
-export { designs, scenery }
+export { designs, scenery, streetStyles }
 
 export type AgentDesign = keyof typeof designs
 export const designNames = Object.keys(designs) as AgentDesign[]
@@ -17,15 +17,21 @@ const isMoved = (item: Scenery): item is Moved => moved.some((one) => one === it
 export const placeOf = (item: Scenery): Placed => (isMoved(item) ? `beside-${item}` : item)
 export const placedNames = sceneryNames.map(placeOf)
 
+export type StreetStyle = keyof typeof streetStyles
+export const pavingNames = Object.keys(streetStyles) as StreetStyle[]
+export const isPaving = (street: string): street is StreetStyle => pavingNames.some((one) => one === street)
+
 export type ChannelStyle = keyof typeof channelStyles
 export const styleNames = Object.keys(channelStyles) as ChannelStyle[]
 export const firstStyle = styleNames[0]
 export const knownStyle = (style: unknown): ChannelStyle => styleNames.find((one) => one === style) ?? firstStyle
 
-export type Good = AgentDesign | Scenery | ChannelStyle
+export type Good = AgentDesign | Scenery | StreetStyle | ChannelStyle
 export const goodOf = (decor: string): Scenery | null => sceneryNames.find((item) => placeOf(item) === decor) ?? null
 export const goodsIn = (decor: Iterable<readonly [number, string]>) => [...new Set([...decor].map(([, name]) => goodOf(name)))].filter((item) => item !== null)
-export const offers: Record<Good, Offer> = { ...designs, ...scenery, ...channelStyles }
+export const goodsOf = ({ decor, roads }: { decor: Iterable<readonly [number, string]>; roads: Iterable<readonly [number, string]> }): Good[] =>
+  [...goodsIn(decor), ...new Set([...roads].map(([, name]) => name).filter(isPaving))]
+export const offers: Record<Good, Offer> = { ...designs, ...scenery, ...streetStyles, ...channelStyles }
 export const goodNames = Object.keys(offers) as Good[]
 export const isFree = (item: Good) => offers[item].price === 0
 export const isForSale = (item: string | null | undefined): item is Good => goodNames.some((one) => one === item && !isFree(one))

@@ -200,9 +200,9 @@ The app asks you before the agent sends, posts, buys or deletes something on a w
 - You start with ${burnRules.gift} Burn.
 - Every finished answer of an agent brings ${burnRules.answer} more. There is no limit.
 
-Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **Agents** for new agent designs, **Decorations** for the town, and **Channel style** for the meeting places of channels${forChannels ? '' : ', which is still empty'}.
+Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **Agents** for new agent designs, **Decorations** for the town, with **Things** and **Streets**, and **Channel style** for the meeting places of channels${forChannels ? '' : ', which is still empty'}.
 
-You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a channel.' : ''}
+You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere, or to draw with a street you bought. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a channel.' : ''}
 
 | Thing | Burn |
 |---|---|
@@ -213,7 +213,7 @@ ${prices}`
     text: `Press **Layout** at the bottom right to change your town. The map saves itself, and **Done** goes back.
 
 - **Move:** drag a house or a channel to another place. Click it, or press \`R\`, to turn it.
-- **Streets:** choose a kind of street and draw it.
+- **Streets:** choose a kind of street and draw it. More kinds are in the **Shop**, under **Decorations**. **Use on all streets** changes every street at once.
 - **Decorate:** choose a tree, a flower or something you bought, and click where it goes.
 - **Erase:** drag over streets or decorations to remove them. Houses and channels go to the tray, and you can place them again.
 
