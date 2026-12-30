@@ -4,6 +4,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 const oneProvider = { group: ['@anthropic-ai/*'], message: 'Only src/main/agents/claude/ may use the Claude SDK.' }
+const onlyModels = 'src/items/ holds only names, prices and models. See docs/add-3d-items.md.'
 
 export default defineConfig(
   globalIgnores(['out/', 'release/', 'coverage/']),
@@ -30,6 +31,18 @@ export default defineConfig(
       'no-restricted-syntax': ['error', { selector: "ImportExpression[source.value=/^@anthropic-ai/]", message: 'Only src/main/agents/claude/ may use the Claude SDK.' }]
     }
   },
+  {
+    files: ['src/items/**'],
+    linterOptions: { noInlineConfig: true },
+    rules: {
+      'no-undef': 'error',
+      'no-restricted-globals': ['error', ...['eval', 'Function', 'globalThis', 'Reflect', 'Proxy'].map((name) => ({ name, message: onlyModels }))],
+      'no-restricted-imports': ['error', { patterns: [{ regex: String.raw`^(?!\./[a-z0-9-]+$|\.\./renderer/src/world/style/village/kit$)`, message: onlyModels }] }],
+      'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'A model looks the same every time.' }, ...['constructor', '__proto__', 'prototype'].map((property) => ({ property, message: onlyModels }))],
+      'no-restricted-syntax': ['error', { selector: 'ImportExpression, MetaProperty, TSImportType', message: onlyModels }]
+    }
+  },
+  { files: ['src/items/prices.ts'], rules: { 'no-restricted-syntax': ['error', { selector: 'ImportDeclaration, ImportExpression, CallExpression, FunctionDeclaration, ArrowFunctionExpression', message: 'Only names and prices.' }] } },
   {
     // The town only draws. A chat-style view uses the same state and the same panels without it.
     files: ['src/renderer/src/state/**', ...['agents', 'chat', 'html', 'manual', 'messages', 'mind', 'settings', 'shelf'].map((name) => `src/renderer/src/ui/${name}.ts`)],
