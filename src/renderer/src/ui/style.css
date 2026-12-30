@@ -259,7 +259,7 @@ select.field::picker-icon { display: none }
 .whole #panel .window { width: 100%; height: 100% !important; max-height: 100%; border-radius: 0; box-shadow: inset 0 4px var(--shine) } .whole .window > header { padding: 6px 8px 10px } .whole #panel header:has(> #toast) > img:not(#toast) { display: block } .whole #panel header:has(> #toast) > h2:not(#toast) { display: -webkit-box } .whole .window > header > #toast { flex: 0 1 auto; max-width: 60% }
 
 /* Opening screen */
-#opening { position: fixed; inset: 0; display: grid; place-items: center; background: #8fcbe8; color: #fff; font: 34px/1 'Lilita One', 'Rubik Variable', sans-serif; text-shadow: var(--cut); transition: opacity .3s }
+#opening { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; background: #8fcbe8; color: #fff; font: 34px/1 'Lilita One', 'Rubik Variable', sans-serif; text-shadow: var(--cut); transition: opacity .3s }
 #opening.done { opacity: 0; pointer-events: none }
 
 /* Tools for development only */
