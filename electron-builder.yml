@@ -74,6 +74,10 @@ mac:
   target: [dmg]
   icon: build/icon.icns
   category: public.app-category.games
+  artifactName: open-world-${version}-mac-${arch}.${ext}
+  extraResources:
+    - from: build/third-party.txt
+      to: LICENSES.third-party.txt
 toolsets:
   appimage: 1.0.3
 publish:

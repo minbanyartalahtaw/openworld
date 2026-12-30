@@ -17,7 +17,8 @@
     "test": "vitest run",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist:mac": "npm run build && electron-builder --mac --publish never"
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:mac-on-linux": "bash build/mac-on-linux.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
