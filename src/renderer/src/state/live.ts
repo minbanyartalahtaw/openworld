@@ -17,6 +17,7 @@ export const statusWords: Record<AgentStatus, string> = {
   idle: 'Resting', queued: 'Waiting', thinking: 'Working', tool: 'Working', needs_user: 'Needs you', error: 'Could not answer', done: 'Resting'
 }
 const working = (live: Live | undefined) => Boolean(live && ['queued', 'thinking', 'tool', 'needs_user'].includes(live.status))
+export const anyWorking = () => [...lives.values()].some(working)
 
 /** The agents somebody asked and waits for, in all chains or in those that started in one chat. */
 export const waitsFor = (who: string, root?: string) =>

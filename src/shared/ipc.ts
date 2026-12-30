@@ -1,6 +1,7 @@
 import type { Browsing, Move, Place } from './browser'
 import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, PlanLimit, ProviderInfo, Settings, TerminalReady, UsageReport, Walk, Way } from './agent-events'
 import type { Good, Wallet } from './shop'
+import type { Update } from './update'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Sending, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
 export type Platform = 'linux' | 'win32' | 'darwin' | 'other'
@@ -27,6 +28,11 @@ export interface IpcContract {
   'app:problems': { req: void; res: string[] }
   /** The renderer's answer to the `app:closing` event, after its last save. */
   'app:readyToClose': { req: void; res: void }
+
+  'update:load': { req: void; res: Update }
+  'update:check': { req: void; res: void }
+  'update:start': { req: void; res: void }
+  'update:restart': { req: void; res: void }
 
   'town:load': { req: void; res: Town | null }
   'town:save': { req: Town; res: void }
@@ -167,6 +173,7 @@ export interface IpcEvents {
   'library:changed': void
   'burn:changed': Wallet
   'browser:changed': Browsing
+  'update:changed': Update
 }
 export type IpcEvent = keyof IpcEvents
 
@@ -177,6 +184,7 @@ type Call<C extends IpcChannel> = IpcRequest<C> extends void
 /** What the preload puts on `window.openworld`. */
 export interface OpenWorldApi {
   app: { info: Call<'app:info'>; openFolder: Call<'app:openFolder'>; openLink: Call<'app:openLink'>; problems: Call<'app:problems'>; readyToClose: Call<'app:readyToClose'> }
+  update: { load: Call<'update:load'>; check: Call<'update:check'>; start: Call<'update:start'>; restart: Call<'update:restart'> }
   town: { load: Call<'town:load'>; save: Call<'town:save'>; setAside: Call<'town:setAside'>; import: Call<'town:import'> }
   agents: {
     list: Call<'agents:list'>

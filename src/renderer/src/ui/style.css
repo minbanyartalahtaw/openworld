@@ -222,6 +222,8 @@ select.field::picker-icon { display: none }
 
 /* The switch between the town and the messages, and the view with all chats */
 #views { position: fixed; right: 82px; top: 18px; border-radius: 14px; box-shadow: var(--edge), 0 6px 0 1px #0003 } #views button { position: relative; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 18px 0 10px; font: 19px/1 'Lilita One' } #views img { width: 34px } #views button:hover:not([aria-pressed=true]) { background: var(--hover) } #views button:focus-visible { outline: 3px solid var(--info); outline-offset: -5px } body:has(.planner:not([hidden])) #views { display: none }
+#views { anchor-name: --views } #update { position: fixed; right: 18px; top: 84px; min-width: 150px } #update[hidden], body:has(.planner:not([hidden])) #update { display: none } #update[aria-disabled=true] { cursor: default; filter: none; transform: none } #update.loading { background: linear-gradient(90deg, var(--go) var(--part), #8d867d var(--part)) } #update span { font-variant-numeric: tabular-nums }
+body:has(#update:not([hidden])) :is(.counts, .out) { top: 146px } .texting #update { position-anchor: --views; right: anchor(left); top: 18px; margin-right: 16px } .texting:has(#update:not([hidden])) #toast { top: 80px; max-width: calc(100vw - 228px) }
 .news { flex: none; min-width: 24px; padding: 4px 7px 5px; border-radius: 12px; font: 700 14px/1 'Rubik Variable' !important; text-align: center; color: #fff; background: #d63a2a; box-shadow: 0 0 0 2px var(--line) }
 .texting { --list: 350px; --side: 460px } .texting.folded { --list: 104px }
 .texting :is(#world, #air, #labels, #hud) { visibility: hidden }

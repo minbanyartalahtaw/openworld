@@ -4,9 +4,11 @@ import { limits, times } from '../../../shared/town'
 import { brains, linked, loadProviders, modelOf, movedTo, saveSettings, townWith } from '../state/mind'
 import { readUsage } from '../state/records'
 import { api } from '../state/store'
+import { update } from '../state/update'
 import { button, find, pic, safe } from './html'
 import { type makeMind, costNote, lists, option, select, sums } from './mind'
 import type { Shell } from './shell'
+import { aboutUpdate } from './update'
 
 export type Section = 'ai' | 'agents' | 'usage' | 'general' | 'about'
 const sections: [Section, string][] = [['ai', 'AI Provider'], ['agents', 'Agents'], ['usage', 'Usage and limits'], ['general', 'General'], ['about', 'Data and about']]
@@ -60,7 +62,8 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
       + choices('text', 'Text size', textNames, 'For windows, chats, buttons and the names in the town.')
       + choices('picture', 'Picture quality', pictures, 'Automatic fits the picture to the speed of your computer. Low is for slow computers. High always keeps the sharpest picture.')],
     about: () => [`<h3>Your data</h3><p>Your agents, chats, files and settings are saved in this folder on your computer.</p><p class="brief gap">${safe(info?.dataRoot ?? 'Looking…')}</p><div class="ask">${button('Open the folder', 'info', 'data-root')}</div>
-      <h3>About</h3><ul class="facts"><li><b>App</b><span>${safe(info?.name ?? '')}</span></li><li><b>Version</b><span>${safe(info?.version ?? '')}</span></li></ul>`]
+      <h3>About</h3><ul class="facts"><li><b>App</b><span>${safe(info?.name ?? '')}</span></li><li><b>Version</b><span>${safe(info?.version ?? '')}</span></li></ul>
+      <h3>Updates</h3>${aboutUpdate(update)}`]
   }
 
   const draw = () => {
@@ -169,5 +172,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   const disconnect = (provider: string) => drop(() => api().providers.disconnect({ provider }), () => (linked() === 'yes' ? 'Disconnected. Agents that used it need another model now.' : 'Disconnected. Your agents cannot answer until you connect an AI again.'))
   const removeKey = (provider: string) => drop(() => api().providers.removeKey({ provider }), () => 'The key was removed.')
 
-  return { show, welcome, pick, connect, disconnect, removeKey, typed, refresh }
+  const renew = () => redraw('about')
+
+  return { show, renew, welcome, pick, connect, disconnect, removeKey, typed, refresh }
 }

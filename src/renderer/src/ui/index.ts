@@ -28,6 +28,7 @@ import { brains } from '../state/mind'
 import { makeShelf } from './shelf'
 import { makeShop } from './shop'
 import { makeShell } from './shell'
+import { makeUpdate } from './update'
 
 /** How the town shows what an agent does. */
 const jobs: Partial<Record<AgentStatus, Job>> = { queued: 'wait', thinking: 'work', tool: 'work', needs_user: 'alert', error: 'stuck' }
@@ -86,6 +87,7 @@ export const startUi = (game: Game) => {
   const mind = makeMind(shell)
   setInterval(freshLeft, 60_000)
   const settings = makeSettings(shell, mind, () => void renewLeft())
+  const update = makeUpdate(shell, settings.renew)
   const manual = makeManual(shell)
   const shop = makeShop(shell, (item) => {
     hush()
@@ -242,6 +244,7 @@ export const startUi = (game: Game) => {
     if (browser.press(hit.dataset)) return
     state.outside = Boolean(hit.closest('#desk, #talk'))
     if (e.detail && (hit === hour || hit.dataset.view || hit.dataset.knob)) hit.blur()
+    if ('update' in hit.dataset) return update.press()
     if (hit.dataset.knob) return messages.press(hit.dataset.knob, hit.dataset.at)
     const exits = state.showing === 'choices' && !hit.hasAttribute('aria-current') ? ['back', 'settings'] : []
     if (exits.some((key) => key in hit.dataset) && leaveOpen()) return
@@ -491,6 +494,7 @@ export const startUi = (game: Game) => {
     burn: shop.renew,
     pages: browser.hear
   }
+  void update.start()
   void settings.refresh().then(() => {
     if (brains.providers.length && brains.providers.every((p) => !p.way) && (!state.showing || messages.resting()) && !game.designing) settings.welcome()
   })

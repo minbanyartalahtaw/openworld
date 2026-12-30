@@ -261,8 +261,8 @@ export const makeShell = (game: Game) => {
     berth()
     Object.assign(state, { back: null, warned: false })
   }
-  const ask = (title: string, body: string, act: string, then: () => void) => {
-    open('ask', title, pic('bin'), `${body}<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button(act, 'stop', 'data-yes')}</div>`, '')
+  const ask = (title: string, body: string, act: string, then: () => void, icon = 'bin') => {
+    open('ask', title, pic(icon), `${body}<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button(act, 'stop', 'data-yes')}</div>`, '')
     state.yes = then
   }
 

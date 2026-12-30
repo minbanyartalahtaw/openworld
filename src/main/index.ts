@@ -13,6 +13,8 @@ import { keyLock } from './key-lock'
 import { dataRoot } from './paths'
 import { applySecurity } from './security'
 import { openStore } from './store'
+import { Updates } from './update'
+import { updateSource } from './update/github'
 import { announce, createMainWindow, scaleText } from './window'
 
 const unprotected = 'This computer does not let the app protect itself, so it stays closed. On Ubuntu, Debian and Mint, install the .deb file instead. It sets this up for you.'
@@ -54,13 +56,15 @@ async function start(): Promise<void> {
     browsers.close()
     store.close()
   })
-  registerIpc(store, runner, providers, browsers)
+  const updates = new Updates(updateSource(), (now) => announce('update:changed', now))
+  registerIpc(store, runner, providers, browsers, updates)
   store.library.onChange = () => announce('library:changed', undefined)
   browsers.sweep(app.getPath('userData'), store.agents.list().map(({ id }) => id))
   scaleText(textSizes[store.settings.load().text])
   createMainWindow()
   // Reading every folder takes a moment, so the window does not wait for it.
   setImmediate(() => store.library.start())
+  void updates.check()
 }
 
 if (app.requestSingleInstanceLock()) {

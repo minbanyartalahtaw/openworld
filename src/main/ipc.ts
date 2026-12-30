@@ -11,6 +11,9 @@ import { secret } from './agents/private'
 import { isSecret, openings } from './agents/secrets'
 import { BadSkill } from './store/skills'
 import type { Store } from './store'
+import type { Updates } from './update'
+import { appImage } from './update/github'
+import { openAfter } from './update/install'
 import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
@@ -57,7 +60,7 @@ async function openPath(path: string): Promise<void> {
   if (problem) throw new Error(problem)
 }
 
-export function registerIpc(store: Store, runner: Runner, providers: Providers, browsers: Browsers): void {
+export function registerIpc(store: Store, runner: Runner, providers: Providers, browsers: Browsers, updates: Updates): void {
   handle('app:info', noPayload, () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -70,6 +73,17 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
   handle('app:openLink', oneLink, ({ url }) => shell.openExternal(url))
   handle('app:problems', noPayload, () => store.problems())
   handle('app:readyToClose', noPayload, finishClosing)
+
+  handle('update:load', noPayload, () => updates.load())
+  handle('update:check', noPayload, () => { void updates.check() })
+  handle('update:start', noPayload, () => { void updates.start() })
+  handle('update:restart', noPayload, () => {
+    if (!updates.isReady()) throw new Error('No update is installed')
+    const [image, args] = [appImage(), process.argv.slice(1)]
+    if (image) app.once('quit', () => openAfter(process.pid, image, args))
+    else app.relaunch({ execPath: process.execPath, args })
+    app.quit()
+  })
 
   handle('town:load', noPayload, () => store.town.load())
   handle('town:save', town, (next) => {

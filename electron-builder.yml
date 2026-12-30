@@ -37,6 +37,7 @@ deb:
     - libxss1
     - libxtst6
     - xdg-utils
+    - pkexec | policykit-1
     - libatspi2.0-0
     - libuuid1
     - libsecret-1-0
@@ -55,4 +56,7 @@ mac:
   category: public.app-category.games
 toolsets:
   appimage: 1.0.3
-publish: null
+publish:
+  provider: github
+  owner: minbanyartalahtaw
+  repo: openworld
