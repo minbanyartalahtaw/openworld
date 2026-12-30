@@ -168,4 +168,6 @@ Built with Electron, TypeScript, three.js, SQLite, the Claude Agent SDK and the 
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the code, without making an installer |
 
+**Want to make things for the Shop?** You can add 3D things for beside a house, decorations and meeting places, without touching the core: see [Add your own 3D items](docs/add-3d-items.md).
+
 The full plan is in [docs/SPEC.md](docs/SPEC.md), and each phase is in [docs/phases](docs/phases).

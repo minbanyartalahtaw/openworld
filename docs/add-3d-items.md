@@ -1,0 +1,178 @@
+# Add your own 3D items
+
+You can add, change and delete the things people buy in the Shop. A model is made of simple shapes in
+code, so you do not need Blender or any 3D files.
+
+**Working with an AI agent?** Open it in this folder and say:
+
+> Read `src/items/CLAUDE.md` and `docs/add-3d-items.md`, then add a beehive to Decorations.
+
+## What you may change
+
+Only the `.ts` files in `src/items/`:
+
+| You want | Price and name | 3D model |
+|---|---|---|
+| **House design**: stands beside a house, or in the town | `src/items/prices.ts` | `src/items/house-design.ts` |
+| **Decorations**: stand in the town | `src/items/prices.ts` | `src/items/decorations.ts` |
+| **Channel style**: the place where the agents of a channel meet | `src/items/prices.ts` | `src/items/channel-style.ts` |
+
+Everything else is core code. Please do not change it: the check on GitHub refuses it. If your idea needs
+more, [open an issue](https://github.com/minbanyartalahtaw/openworld/issues) first.
+
+## Start
+
+You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 26. Press **Fork** on GitHub, then:
+
+```sh
+git clone https://github.com/YOUR-NAME/openworld.git
+cd openworld
+npm install
+git switch -c my-item
+npm run dev
+```
+
+You do not need to connect an AI to make items.
+
+## Add an item
+
+This adds a beehive to Decorations.
+
+**1. Give it a key, a name and a price** in `src/items/prices.ts`. Put it in the right list, between a cheaper
+and a more expensive item.
+
+```ts
+beehive: { name: 'Beehive', price: 125 },
+```
+
+The key (`beehive`) is 2 to 20 small letters. It is kept in the saves of users, so **never change a key later**. A name can change.
+
+**2. Draw the model** in `src/items/decorations.ts`, above the list at the end. If a shape is not in the
+`import` line at the top yet, add it there.
+
+```ts
+const beehive = (s: Sculpt) => {
+  for (const k of [-1, 1]) s.add('wood', c.woodDark, box(0.12, 0.42, 0.5), { p: [k * 0.3, 0, 0] })
+  s.add('wood', c.wood, box(0.95, 0.1, 0.75), { p: [0, 0.4, 0] })
+  const rings = [[0.4, 0.36], [0.44, 0.4], [0.38, 0.44], [0.26, 0.38]]
+  rings.forEach(([top, bottom], i) => s.add('straw', i % 2 ? '#e0a02c' : c.straw, drum(top, bottom, 0.24, 20, 0.08), { p: [0, 0.5 + i * 0.22, 0] }))
+  s.add('skin', c.ink, blob(0.2, 0.22, 0.08), { p: [0, 0.72, 0.4] })
+  eyes(s, 0.12, 1.06, 0.4, 0.06)
+}
+```
+
+**3. Add it to the list** at the end of the same file, with the same key.
+
+```ts
+beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
+```
+
+**4. Look at it.** Open the **Shop**, choose the category and click your item. You can see it before you buy it.
+
+**5. Check it**, see [below](#check-it). The Shop, Layout, settings and the manual of the agents pick the item up by themselves.
+
+### Change or delete an item
+
+- **Change:** edit its model or its line in `prices.ts`.
+- **Delete:** remove its line in `prices.ts`, its line in the model list, and its drawing code. Users who had it lose
+  it and do not get their Burn back, so ask before you delete an item of somebody else.
+- Always keep the first Channel style, which is free, and at least two items in House design and in Decorations.
+
+## How to draw
+
+`s.add(material, color, shape, { p, r, s })` puts one shape in place.
+
+- `p` is the place `[x, y, z]`: **x** is right, **y** is up, **z** is to the front. The ground is `y = 0` and the front looks to **+z**.
+- `r` turns it `[x, y, z]` in radians (`Math.PI / 2` is a quarter turn), `s` makes it larger or smaller.
+- `s.within({ p, r, s }, () => { … })` moves a group of shapes together.
+- Size: an agent is about 2 high. Keep an item under 3 high and within 1.3 of its middle.
+
+**Materials:** `wood` `stone` `plaster` `roof` `straw` `leaf` `cloth` `skin` (smooth, also for fruit and flowers) `metal` `glow` (light at night)
+
+**Colors:** `'#f0503f'`, or a color of the town such as `c.wood`, `c.leaf`, `c.stone`, `c.gold`, `c.ink`. A House design or Channel style
+model also gets `color`, which the user chose: `(s: Sculpt, color: string) => …`. The color may never change which shapes there are.
+
+| Shape | What it makes |
+|---|---|
+| `box(w, h, d)` | a box with round edges, standing on its place |
+| `drum(top, bottom, h)` | a cylinder or cone, standing. The first two are the radius |
+| `turn([[radius, y], …])` | a vase, bowl or roof: a line spun around |
+| `chip(w, h, d)` | a small box around its place |
+| `blob(w, h, d)` | a ball or egg around its place |
+| `puff(radius, seed)` | a bushy ball of leaves |
+| `tube([[x, y, z], …], from, to)` | a bent tube with the thickness at both ends |
+| `hoop(radius, thickness)` | a ring that stands. Lay it down with `r: lying` |
+| `cut('name', shape, depth)` | a flat shape with a thickness. The name must be new. Shapes: `poly([[x, y], …])`, `starShape(outer, inner)`, `archShape(w, h)`, `flameShape` |
+
+**Ready pieces:** `tree` `pine` `bush` `flowers` `bloom` `rock` `stump` `barrel` `crate` `lamp` `duck` `eyes` `drawEmblem`, and `ring(count, radius, place)` to
+put things in a circle. The models that are there already show how to use them.
+
+### The numbers in the lists
+
+| Number | What it does | Usual |
+|---|---|---|
+| `fade` | how high the soft shade at the foot goes | 0.6 |
+| `reach` | how far the model reaches, so it does not vanish at the edge of the screen. Take its height or more | 1.3 to 2.4 |
+| `solid` | how much ground nobody can walk on, from the middle. 0 is walk through | 0.3 to 0.8 |
+| `size` | how large it is in the town | 0.9 to 1 |
+| `still: true` | always faces the front. Leave it out for things that look good from all sides | |
+| `beside` | House design only: how large it is beside a house | 0.7 to 0.8 |
+| `town: { fade, reach, solid, size }` | House design only: the numbers for the town. Every new item needs it | |
+| `posts: [[x, z], …]` | Channel style only: places of thin posts nobody can walk through | |
+
+**Channel style** is a whole meeting place, up to 3.2 high:
+
+```text
+0 to 1.7 from the middle     your centerpiece, such as a table or a fire
+1.7 to 3.1                   keep free: the agents stand here
+3.1 to 3.9                   gates and posts, but keep the way in free (front, 1.6 wide, 1.8 high)
+```
+
+## What should it cost?
+
+Burn is the coin of the town. It is not real money. A user starts with 50 and gets 5 for each finished answer of an agent, so:
+
+> **price ÷ 5 = the answers a user needs for it**
+
+1. **Choose the level** by how special the item is.
+
+| Level | Price | Answers | Items we have |
+|---|---|---|---|
+| Small: one simple thing | 50 to 75 | 10 to 15 | Barrel, Sunflowers, Mailbox |
+| Nice: larger, or a few things together | 100 to 150 | 20 to 30 | Fruit crates, Picnic table, Star pine |
+| Special: a character, a tree in bloom, a little scene | 200 to 250 | 40 to 50 | Campfire, Snowman, Duck pond |
+| Big: a building, or something large | 300 to 400 | 60 to 80 | Wishing well, Windmill |
+| Star: the best thing in the Shop | 500 | 100 | Fountain, Lucky cat |
+
+2. **Start at the lowest price of the level and add 25** for each of these, up to the highest price of the level:
+   it has a face or an animal · it glows · it is taller than 2 · it uses the color of the user.
+3. **Compare** it with the items next to it in the list. Would you pay that much more for it?
+
+*Beehive: Nice (100) + a face (25) = **125 Burn**, or 25 answers.*
+
+A Channel style is a whole place, so it starts at Special (200). Prices go in steps of 25, from 50 to 1000. Ask the owner before
+you go above 500. The owner has the last word on prices.
+
+## Check it
+
+```sh
+npm run typecheck
+npm run lint
+npm test
+git status --short
+```
+
+All must pass, and the last one may show only files in `src/items/`. The tests also check the size, the price, the names and the free
+space in a meeting place, and say what is wrong. Then look at the item in the Shop once more, from a normal distance.
+
+## Send it
+
+```sh
+git add src/items
+git commit -m "Add a beehive"
+git push -u origin my-item
+```
+
+Open a **pull request** on GitHub with a picture of the item. The owner looks at it and decides.
+
+**Only send your own work.** No characters, logos or models from other games or films.
