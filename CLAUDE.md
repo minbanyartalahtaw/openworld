@@ -82,12 +82,14 @@ Bad    changes
 
 **Product**
 - Cozy and calm, not mission-based. Fun to leave open all day.
-- Platforms: **Windows** (`.exe` NSIS installer) and **Linux** (`.deb` and `AppImage`).
-  **macOS** (`.dmg`) configured but not built or signed yet. No Android.
+- Platforms: **Windows** (`.exe` NSIS installer) and **Linux** (`.deb`, `.rpm` and `AppImage`).
+  **macOS** (`.zip`, built on Linux with `npm run dist:mac-on-linux`) has no Apple signature and was
+  never tried on a Mac. No Android.
 - **Fully local, no server of ours.** All agent data (instructions, memory, skills,
   workspace, chats) is saved on the user's machine. Talking to an AI still goes over the
   internet to its provider (Anthropic or OpenCode), and only after the user connected it in
-  the app; that is the only network call the app makes.
+  the app. The only other network call is the installed app looking for a newer version on
+  GitHub Releases when it opens, and downloading it after a click.
 - AI goes through the **Claude Agent SDK** (`@anthropic-ai/claude-agent-sdk`) or the
   **OpenCode engine** (`@opencode/cli-*`), both behind a **provider adapter** so other services (Codex, local models via Ollama) can be added.
 
@@ -230,7 +232,7 @@ npm run typecheck    # tsc for main, preload, renderer
 npm run lint         # eslint
 npm test             # vitest
 npm run build        # bundle main/preload/renderer into out/
-npm run dist:linux   # .deb and AppImage into release/
+npm run dist:linux   # .deb, .rpm and AppImage into release/ (needs the system package `rpm`)
 npm run dist:win     # Windows NSIS installer into release/
 ```
 
@@ -417,3 +419,6 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-30 — items — everything the Shop sells is in `src/items/`, the only folder contributors and their agents change. `prices.ts` has names and prices, and the other files the models, which use only the toolkit `village/kit.ts`. ESLint, the tests and `.github/workflows/items-only.yml` hold the border. How to make an item and set its price: `docs/add-3d-items.md`.
 - 2026-12-30 — items — an item may be deleted. When saved files are read, an item the app does not know is dropped and the rest stays. A key is never renamed, and the Burn spent on a deleted item is not given back.
 - 2026-12-30 — items — a channel has a `style`, its meeting place. The first one (Garden gate) is free and stays; a bought one is chosen in the Settings of the channel. While there is only the free one, the Shop says "Nothing here yet" and channels show no choice.
+- 2026-12-30 — phase 7 — the installed `.deb` updates itself from GitHub Releases, by the user's decision. This replaces the "no auto-update" answer of phase 7. It looks once when it opens and only shows a button; downloading, the password and the restart each need the user. `electron-updater` looks, downloads and checks the file; `src/main/update/install.ts` installs it with `pkexec apt-get`, because the package's own installer freezes the window during the password. The AppImage and development runs never look. No token is in the app, and local builds never upload (`--publish never`).
+- 2026-12-30 — phase 7 — Linux also ships as **.rpm**, and the `.rpm` and the AppImage update themselves like the `.deb`, by the user's decision (replaces "the AppImage never looks"). `src/main/update/install.ts` installs the `.rpm` with `pkexec` and zypper, dnf or yum. It swaps the AppImage in one step for the new file, under the same name and without a password, and the restart opens that file. rpm runs the old package's remove script after an update, so ours (`build/rpm-after-remove.sh`) only cleans up when the app is really removed. The packages are not signed: `electron-updater` checks the checksum before anything is installed.
+- 2026-12-30 — phase 7 — **macOS** is a `.zip` for Apple silicon and one for Intel, made on Linux by `build/mac-on-linux.sh`, because a `.dmg` can only be made on a Mac. The app has only an ad-hoc signature, without which Apple silicon starts nothing, so a Mac warns at the first start. The engines keep the signatures of their makers. It does not update itself: that needs a paid Apple Developer account.
