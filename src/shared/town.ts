@@ -1,7 +1,7 @@
 /** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
 import { plain } from './plain'
-import { type ChannelStyle, pricedNames, sceneryNames, yardNames } from './shop'
+import { type ChannelStyle, designNames, placedNames } from './shop'
 
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
 export type Time = (typeof times)[number]
@@ -9,17 +9,17 @@ export type Time = (typeof times)[number]
 export const streetNames = ['sand', 'cobble', 'brick', 'plank', 'slab', 'dirt'] as const
 export type Street = (typeof streetNames)[number]
 export const freeDecor = ['oak', 'lime', 'pine', 'bush', 'flower', 'rock', 'stump', 'lamp', 'barrel', 'crate'] as const
-export const decorNames = [...freeDecor, ...sceneryNames, ...yardNames] as const
+export const decorNames = [...freeDecor, ...placedNames] as const
 export type Decor = (typeof decorNames)[number]
 export type Site = 'mine' | 'library'
-/** The looks an agent can have. */
-export const agentKinds = ['coordinator', 'frontend', 'logo', 'build', 'research'] as const
+export const freeKinds = ['coordinator', 'frontend', 'logo', 'build', 'research'] as const
+export type FreeKind = (typeof freeKinds)[number]
+/** The looks an agent can have: the free ones, and the agent designs of the Shop. */
+export const agentKinds = [...freeKinds, ...designNames] as const
 export type AgentKind = (typeof agentKinds)[number]
 export type Kind = 'player' | AgentKind
-export const besideNames = ['banner', 'brush', 'pencil', 'hammer', 'lens', ...pricedNames, 'none'] as const
-export type Beside = (typeof besideNames)[number]
 /** What every view needs to show somebody. The style pack decides what a kind looks like. */
-export interface Look { id: string; kind: Kind; name: string; color: string; trait: string; beside?: Beside | null }
+export interface Look { id: string; kind: Kind; name: string; color: string; trait: string }
 
 /** Limits on what can be made and typed. Main refuses anything over them. */
 export const limits = {
@@ -112,7 +112,6 @@ export interface NewAgent {
   kind: AgentKind
   name: string
   color: string
-  beside: Beside | null
   trait: string
   slot: number
   instructions: string

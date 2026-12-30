@@ -18,7 +18,7 @@ afterEach(() => {
   rmSync(root, { recursive: true })
   vi.restoreAllMocks()
 })
-const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', beside: null, trait: '', slot: store.agents.list().length, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false }).id
+const agent = (name: string) => store.agents.create({ kind: 'logo', name, color: '#f0503f', trait: '', slot: store.agents.list().length, instructions: 'Help.', mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false }).id
 const put = (place: string, path: string, text = 'x') => writeFileSync(join(place === 'shared' ? store.shared : store.agents.workspace(place), path), text)
 const paths = () => store.library.list().map((f) => f.path).sort()
 const byPath = (path: string) => store.library.list().find((f) => f.path === path)!

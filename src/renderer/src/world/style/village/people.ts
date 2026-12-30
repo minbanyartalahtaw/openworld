@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { drawTool } from './props'
+import { agentDesigns } from '../../../../../items/agent-design'
+import { isDesign } from '../../../../../shared/shop'
 import { dyed } from './materials'
 import type { Look, Mood, Stuff } from '../types'
 import { type Part, Sculpt, type V3, detail, dye, isMesh, blob, box, chip, cut, drum, hoop, mix, starShape, tube, turn } from '../shapes'
-import { type Figure, dress, palette as c } from './tokens'
+import { type Figure, carry, dress } from './dress'
+import { palette as c } from './tokens'
 
 const pi = Math.PI
 
@@ -89,6 +91,12 @@ const drawHead = (s: Sculpt, { kind, skin, hair, color }: Figure) => {
     brow(hair, 0.27)
     smile()
   }
+  if (isDesign(kind)) {
+    mop(hair)
+    brow(hair)
+    smile()
+    agentDesigns[kind].head(s, color)
+  }
 }
 
 const drawEyes = (s: Sculpt) => {
@@ -138,6 +146,7 @@ const drawBody = (s: Sculpt, { kind, color, wide }: Figure) => {
     for (const [x, tone] of [[-0.15, '#fff3d9'], [0.08, '#ffd23d']] as [number, string][]) s.add('cloth', tone, drum(0.07, 0.07, 0.6, 12), { p: [x, 0.55, -0.44], r: [0, 0, -x] })
     s.add('wood', c.woodDark, tube([[-0.28, 0.66, 0.05], [0, 0.42, 0.36], [0.3, 0.2, 0.3]], 0.045, 0.045, 8))
   }
+  if (isDesign(kind)) agentDesigns[kind].body(s, color)
 }
 
 const archCape = () => {
@@ -181,7 +190,7 @@ const carve = (look: Look) => {
     left: make((s, l) => drawArm(s, l, 1)),
     right: make((s, l) => drawArm(s, l, -1)),
     leg: make(drawLeg),
-    tool: make((s, l) => drawTool(s, l.tool, l.color))
+    tool: make(carry)
   }
   parts.set(key, all)
   return all
@@ -221,7 +230,7 @@ export class Person {
       }
       return group
     }
-    const w = dress(look).wide
+    const { wide: w, tall } = dress(look)
     this.head = limb(p.head)
     this.eyes = limb(p.eyes)
     this.left = limb(p.left)
@@ -250,7 +259,7 @@ export class Person {
       shadow.renderOrder = 1
       this.root.add(shadow)
     }
-    this.height = look.kind === 'logo' ? 2.75 : look.kind === 'coordinator' ? 2.55 : 2.25
+    this.height = tall
     this.clock = look.name.length * 1.7
   }
 

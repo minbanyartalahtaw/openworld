@@ -53,7 +53,7 @@ Press the **?** button at the bottom left of the town, and click any of your age
 
 ## Create one
 
-Open **Agents**, then **Create New Agent**. Only the name and the instructions matter at first. You can also choose its AI model, its look, its color and what stands beside its house.
+Open **Agents**, then **Create New Agent**. Only the name and the instructions matter at first. You can also choose its AI model, its look, which also gives it its house, and its color.
 
 Good instructions say what the agent does, for whom, and how it should answer. For example: *You help me write letters. Keep them short and friendly. Ask me when something is missing.*
 
@@ -62,7 +62,7 @@ Good instructions say what the agent does, for whom, and how it should answer. F
 Click the agent, then **Settings**. Changes save themselves. You find there:
 
 - **Name** and **Instructions**
-- **Appearance:** its look, its color and the thing beside its house
+- **Appearance:** its look with its house, and its color
 - **Memories**, **Skills**, **Usage** and its files in the Library
 - **AI:** the **Model**, and **Thinking** for how long it thinks before it answers
 - **Terminal** and **Browser:** what it may use on your computer
@@ -200,9 +200,9 @@ The app asks you before the agent sends, posts, buys or deletes something on a w
 - You start with ${burnRules.gift} Burn.
 - Every finished answer of an agent brings ${burnRules.answer} more. There is no limit.
 
-Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **House design** for things beside a house, **Decorations** for the town, and **Channel style** for the meeting places of channels${forChannels ? '' : ', which is still empty'}.
+Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **Agents** for new agent designs, **Decorations** for the town, and **Channel style** for the meeting places of channels${forChannels ? '' : ', which is still empty'}.
 
-You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere. Things for beside a house are also under **Appearance** in the Settings of an agent.${forChannels ? ' A meeting place is chosen in the Settings of a channel.' : ''}
+You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a channel.' : ''}
 
 | Thing | Burn |
 |---|---|

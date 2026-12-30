@@ -1,5 +1,5 @@
-import type { Emblem, Look, Tool } from '../types'
-import { dress, palette as c } from './tokens'
+import type { Emblem, Tool } from '../types'
+import { palette as c } from './tokens'
 import { type Sculpt, type V3, blob, box, chip, cut, drum, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
 
 const pi = Math.PI
@@ -132,11 +132,6 @@ export const post = (s: Sculpt) => {
   s.add('stone', c.stone, box(0.74, 1.05, 0.74, 0.12, 0.92))
   s.add('stone', '#dedad6', box(0.9, 0.22, 0.9, 0.09), { p: [0, 0.98, 0] })
   s.add('metal', c.gold, blob(0.4, 0.4, 0.4), { p: [0, 1.33, 0] })
-}
-
-export const sign = (s: Sculpt, look: Look) => {
-  s.add('stone', c.stone, blob(0.95, 0.5, 0.85, 3, 14), { p: [0, 0.12, 0] })
-  s.within({ p: [0, 0.75, 0], r: [0, 0.15, 0.1], s: 1.25 }, () => drawTool(s, dress(look).tool, look.color))
 }
 
 export const bloom = (s: Sculpt, tone: string, stem = 0, [x, y, z]: V3 = [0, 0, 0]) => {

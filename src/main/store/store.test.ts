@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Settings } from '../../shared/agent-events'
-import { burnRules, firstStyle, offers, pricedNames, sceneryNames, yardNames } from '../../shared/shop'
-import { type Decor, type MapSnapshot, type NewAgent, type Town, limits, saveMemories } from '../../shared/town'
+import { type Good, burnRules, designNames, firstStyle, offers, placeOf, sceneryNames } from '../../shared/shop'
+import { type Decor, type MapSnapshot, type NewAgent, type Town, freeKinds, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
 import type { Lock } from './keys'
@@ -26,13 +26,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const [thing, other] = pricedNames
-const [plant, bigger] = sceneryNames
+const [thing, other] = sceneryNames
+const [plant, bigger, third] = sceneryNames.filter((item) => placeOf(item) === item) as Extract<Decor, Good>[]
 const saveBurn = (burn: number, owned: string[] = []) => {
   writeFileSync(join(root, 'burn.json'), JSON.stringify({ version: 1, burn, owned }))
   reopen()
 }
-const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', beside: null, trait: 'Your agent', slot, instructions: `Help with ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false })
+const draft = (name: string, slot: number): NewAgent => ({ kind: 'logo', name, color: '#f0503f', trait: 'Your agent', slot, instructions: `Help with ${name}.`, mind: { model: null, thinking: null }, terminal: { mode: 'off', see: [], steps: null }, browser: false })
 const map: MapSnapshot = {
   kind: 'open-world-map', version: 2, auto: true, own: false, fed: [], away: [], roads: [[3, 'sand']], decor: [], homes: [],
   sites: { mine: { x: 0, z: 0, turn: 0 }, library: { x: 8, z: 0, turn: 1 } }, spots: []
@@ -60,17 +60,15 @@ test('changing an agent keeps its folder, and leaves files alone that did not ch
   expect(files('agents')).toEqual([id])
 })
 
-test('the item beside a house is kept, and an agent file from before that goes with the look', () => {
+test('an agent that had a thing beside its house loads without it', () => {
   const { id } = store.agents.create(draft('Ann', 0))
-  store.agents.update(id, { beside: thing })
-  reopen()
-  expect(store.agents.list()[0].beside).toBe(thing)
+  store.close()
   const path = join(root, 'agents', id, 'agent.json')
-  const { beside, ...old } = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
-  expect(beside).toBe(thing)
-  writeFileSync(path, JSON.stringify(old))
-  reopen()
-  expect(store.agents.list()[0]).toMatchObject({ id, name: 'Ann', beside: null })
+  writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>), beside: 'campfire' }))
+  store = openStore(root)
+  expect(store.problems()).toEqual([])
+  expect(store.agents.list()[0]).toMatchObject({ id, name: 'Ann' })
+  expect(store.agents.list()[0]).not.toHaveProperty('beside')
 })
 
 test('names, houses and the size of the town are guarded', () => {
@@ -358,7 +356,7 @@ test('a thing is bought once, only with enough Burn, and stays bought', () => {
   expect(() => store.burn.buy(thing)).toThrow('yours already')
   reopen()
   expect(store.burn.load()).toEqual({ burn: 3, owned: [thing] })
-  for (const free of [thing, 'banner', 'none', firstStyle, null, undefined]) store.burn.check(free)
+  for (const free of [thing, 'banner', firstStyle, null, undefined]) store.burn.check(free)
   expect(() => store.burn.check(other)).toThrow('not bought')
   expect(() => store.burn.buy(firstStyle)).toThrow('yours already')
 })
@@ -366,41 +364,60 @@ test('a thing is bought once, only with enough Burn, and stays bought', () => {
 const townOf = (...names: Decor[]): Town => ({ map: { ...map, decor: names.map((name, i) => [i, name]) }, time: 'midnight', color: '#20b978' })
 
 test('a decoration is placed only after it was bought, and what is in the saved town is yours', () => {
-  const [spot] = yardNames
-  const inYard = pricedNames.find((name) => `beside-${name}` === spot)!
   saveBurn(offers[plant].price)
   store.burn.checkTown(townOf('oak', 'pine', 'lamp', 'barrel'))
   expect(() => store.burn.checkTown(townOf('oak', plant))).toThrow('not bought')
   expect(store.burn.buy(plant)).toEqual({ burn: 0, owned: [plant] })
   expect(() => store.burn.buy(bigger)).toThrow('Not enough Burn')
   store.burn.checkTown(townOf(plant, 'oak', plant))
-  expect(() => store.burn.checkTown(townOf(spot))).toThrow('not bought')
-  store.town.save(townOf(plant, 'pine', bigger, bigger, spot))
+  expect(() => store.burn.checkTown(townOf(third))).toThrow('not bought')
+  store.town.save(townOf(plant, 'pine', bigger, bigger, third))
   rmSync(join(root, 'burn.json'))
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 50, owned: [plant, bigger, inYard] })
+  expect(store.burn.load()).toEqual({ burn: 50, owned: [plant, bigger, third] })
 })
 
-test('what already stands beside a house is yours, also when its agent comes back later', () => {
-  const [ann, bo] = [store.agents.create({ ...draft('Ann', 0), beside: thing }), store.agents.create({ ...draft('Bo', 1), beside: other })]
-  store.agents.create({ ...draft('Cy', 2), beside: 'hammer' })
-  store.deleteAgents([bo.id])
+test('what was bought for beside a house is still yours, as a decoration', () => {
+  const old = sceneryNames.filter((item) => placeOf(item) !== item)
+  saveBurn(20, ['lamp', ...old, 'barrel'])
+  expect(store.problems()).toEqual([])
+  expect(store.burn.load()).toEqual({ burn: 20, owned: old })
+  store.burn.checkTown(townOf(...old.map(placeOf), 'lamp', 'barrel'))
+  saveBurn(20)
+  for (const item of old) expect(() => store.burn.checkTown(townOf(placeOf(item))), item).toThrow('not bought')
+})
+
+test('an agent design is worn only after it was bought, and what an agent wears is yours', () => {
+  const [design] = designNames
+  saveBurn(offers[design].price)
+  expect(() => store.burn.check(design)).toThrow('not bought')
+  for (const kind of freeKinds) store.burn.check(kind)
+  expect(store.burn.buy(design)).toEqual({ burn: 0, owned: [design] })
+  store.burn.check(design)
+  store.agents.create({ ...draft('Ann', 0), kind: design })
   rmSync(join(root, 'burn.json'))
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 50, owned: [thing] })
-  store.restoreAgents([{ id: bo.id, slot: 1 }])
-  expect(store.burn.load().owned).toEqual([thing, other])
-  expect(ann.beside).toBe(thing)
+  expect(store.burn.load()).toEqual({ burn: 50, owned: [design] })
+})
+
+test('an agent whose design is gone from the app gets a free look', () => {
+  const [design] = designNames
+  const { id } = store.agents.create({ ...draft('Ann', 0), kind: design })
+  store.close()
+  const path = join(root, 'agents', id, 'agent.json')
+  writeFileSync(path, readFileSync(path, 'utf8').replace(`"${design}"`, '"gone"'))
+  store = openStore(root)
+  expect(store.problems()).toEqual([])
+  expect(store.agents.list()[0]).toMatchObject({ name: 'Ann', kind: freeKinds[0] })
 })
 
 test('an item that is gone from the app takes nothing else with it', () => {
-  const { id } = store.agents.create({ ...draft('Ann', 0), beside: thing })
+  const { id } = store.agents.create(draft('Ann', 0))
   const channel = store.channels.create({ name: 'Team', about: '', color: '#f0503f', style: firstStyle, members: [id], lead: id })
   store.town.save(townOf('oak', plant))
   store.close()
   const change = (path: string, from: string) => writeFileSync(path, readFileSync(path, 'utf8').replace(`"${from}"`, '"gone"'))
   change(join(root, 'town.json'), plant)
-  change(join(root, 'agents', id, 'agent.json'), thing)
   writeFileSync(join(root, 'burn.json'), JSON.stringify({ version: 1, burn: 700, owned: ['gone', plant] }))
   const db = new DatabaseSync(join(root, 'openworld.sqlite'))
   db.exec("UPDATE channels SET style = 'gone'")
@@ -409,7 +426,7 @@ test('an item that is gone from the app takes nothing else with it', () => {
   expect(store.problems()).toEqual([])
   expect(store.burn.load()).toEqual({ burn: 700, owned: [plant] })
   expect(store.town.load()?.map.decor).toEqual([[0, 'oak']])
-  expect(store.agents.list()[0]).toMatchObject({ name: 'Ann', beside: null })
+  expect(store.agents.list()[0]).toMatchObject({ name: 'Ann' })
   expect(store.channels.list()[0]).toEqual(channel)
 })
 

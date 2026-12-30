@@ -243,8 +243,8 @@ export class Agents {
   }
 
   private show({ id, file, instructions, memory }: Entry): Agent {
-    const { kind, name, color, beside, trait, slot, mind, terminal, browser, tasks, routines } = file
-    return structuredClone({ id, kind, name, color, beside, trait, slot, instructions, mind, terminal, browser, profile: { switches: file.rules, memory: memory.list(), tasks, routines } })
+    const { kind, name, color, trait, slot, mind, terminal, browser, tasks, routines } = file
+    return structuredClone({ id, kind, name, color, trait, slot, instructions, mind, terminal, browser, profile: { switches: file.rules, memory: memory.list(), tasks, routines } })
   }
 
   private get(id: string): Entry {

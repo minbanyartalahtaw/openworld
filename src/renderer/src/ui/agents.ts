@@ -5,13 +5,11 @@ import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nam
 import { figureOf, houseOf } from './icons'
 import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
 import { contextRow, drawContext, drawLeft } from './left'
+import { wardrobe, wearOf } from './looks'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
 import { browserFields } from './surf'
 import { terminalFields } from './terminal'
-
-const hats: [AgentKind, string, string][] = [['coordinator', 'Crown', 'Banner'], ['frontend', 'Beret', 'Paintbrush'], ['logo', 'Pointed hat', 'Pencil'], ['build', 'Helmet', 'Hammer'], ['research', 'Explorer hat', 'Magnifying glass']]
-const hatName = (r: Look) => hats.find(([kind]) => kind === r.kind)?.[1] ?? ''
 
 /** The agent list, the page with everything about one agent, and creating and deleting agents. */
 export const makeAgents = ({ game, panel, state, desk, open, close, keep, applySoon, stored, retitle, frame, apply, tell, ask, attempt, status }: Shell, checkTerminal: () => void) => {
@@ -38,7 +36,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     if (!residents.length) return open('agents', 'Agents', pic('agent'), bare(pic('agent'), 'No agents yet', 'An agent is a helper with a name, instructions and its own house in your town.', create))
     open('agents', 'Agents', pic('agent'), `<input class="field" id="search" aria-label="Search agents" placeholder="Search agents"><ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask foot">${create}</div>`)
   }
-  const looks = (r: Look) => `<h3>Look</h3><div class="hats">${hats.map(([kind, text, tool]) => `<button type="button" aria-pressed="${kind === r.kind}" data-hat="${kind}">${face({ ...r, kind })}<b>${text}</b><span>${tool}</span></button>`).join('')}</div>
+  const looks = (r: Resident) => `<h3>Look</h3><div class="hats">${wardrobe(r.kind).map((kind) => `<button type="button" aria-pressed="${kind === r.kind}" data-hat="${kind}">${face({ ...r, kind })}<b>${wearOf(kind).name}</b><span>${wearOf(kind).carries}</span></button>`).join('')}</div>
       <h3>Color <span id="tone">${toneName(r.color)}</span></h3>${toneButtons(tones, r.color, 'paint')}`
   const more = '<ul class="facts"><li><button data-open="shop"><b>Get more in the Shop</b><i></i></button></li></ul>'
   const scene = (r: Look) => `<figure><img src="${figureOf(r)}" alt="" draggable="false"><figcaption>In town</figcaption></figure><figure><img src="${houseOf(r)}" alt="" draggable="false"><figcaption>Its house</figcaption></figure>`
@@ -60,7 +58,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     if (!r) return
     const mine = channelsOf(id)
     open(`agent ${id}`, safe(r.name), `<span id="face">${face(r)}</span>`, `<p class="top">House ${r.slot + 1}. ${status(id)}</p>${fields(r)}
-      <ul class="facts"><li><button data-looks="${id}"><b>Appearance</b><span>${hatName(r)}<s style="--c:${r.color}"></s><i></i></span></button></li>
+      <ul class="facts"><li><button data-looks="${id}"><b>Appearance</b><span>${wearOf(r.kind).name}<s style="--c:${r.color}"></s><i></i></span></button></li>
       <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-skills="${id}"><b>Skills</b><span><i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
       <h3>AI</h3>${mindFields(r.mind)}${contextRow(id)}
       ${terminalFields(r.terminal)}
@@ -113,8 +111,8 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     const { born } = state
     const r = residents.find((o) => o.id === born?.id)
     if (born && r && state.showing === `look ${r.id}`) {
-      if (r.kind === born.kind && r.color === born.color && r.beside === born.beside) return
-      Object.assign(r, { kind: born.kind, color: born.color, beside: born.beside })
+      if (r.kind === born.kind && r.color === born.color) return
+      Object.assign(r, { kind: born.kind, color: born.color })
       applySoon()
       return stored()
     }

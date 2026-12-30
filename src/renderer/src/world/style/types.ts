@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { Beside, Decor, Kind, Look } from '../../../../shared/town'
+import type { Decor, Kind, Look } from '../../../../shared/town'
 import type { ChannelStyle } from '../../../../shared/shop'
 import type { Part, Sculpt, V2 } from './shapes'
 
@@ -41,8 +41,7 @@ export interface StylePack {
   /** The same character standing still, in few parts, for drawing crowds. */
   statue: (look: Look) => Part[]
   house: (s: Sculpt, look: Look) => void
-  besideOf: (look: Look) => Beside
-  beside: (s: Sculpt, look: Look) => void
+  roofOf: (kind: Kind) => number
   mansion: Tinted
   library: Draw
   meeting: Record<ChannelStyle, Meeting>

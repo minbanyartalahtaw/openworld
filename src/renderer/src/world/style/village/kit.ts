@@ -1,4 +1,4 @@
-import type { ChannelStyle, Outdoor, Priced, Scenery } from '../../../../../shared/shop'
+import type { AgentDesign, ChannelStyle, Scenery } from '../../../../../shared/shop'
 import { type Sculpt, type V3, blob } from '../shapes'
 import type { Meeting, Plant, Tinted } from '../types'
 import { palette as c } from './tokens'
@@ -7,8 +7,9 @@ export type { Sculpt, V2, V3 } from '../shapes'
 export { archShape, blob, box, chip, cut, drum, flameShape, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
 export { barrel, bloom, bush, crate, drawEmblem, flowers, lamp, pine, rock, stump, tree } from './props'
 export { palette } from './tokens'
+export { chimney, door, gable, pane, plinth, shell, spire, tower } from './walls'
 
-export type HouseDesign = Record<Exclude<Priced, Outdoor>, { draw: Tinted; beside: number }> & Record<Outdoor, { draw: Tinted; beside: number; town: Omit<Plant, 'draw' | 'still'> }>
+export type AgentDesigns = Record<AgentDesign, { skin: string; hair: string; wide: number; tall: number; roof: number; head: Tinted; body: Tinted; tool: Tinted; house: Tinted }>
 export type Decorations = Record<Scenery, Plant>
 export type ChannelStyles = Record<ChannelStyle, Meeting>
 

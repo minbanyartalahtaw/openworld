@@ -101,12 +101,12 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
   }
   handle('agents:create', newAgent, (agent) => {
     visible(agent.terminal)
-    store.burn.check(agent.beside)
+    store.burn.check(agent.kind)
     return store.agents.create(agent)
   })
   handle('agents:update', shape({ id: anAgentId, changes: agentChanges }), ({ id, changes }) => {
     visible(changes.terminal)
-    store.burn.check(changes.beside)
+    store.burn.check(changes.kind)
     store.agents.update(id, changes)
     if (changes.browser === false) browsers.leave(id)
   })

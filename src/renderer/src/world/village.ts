@@ -1,11 +1,10 @@
 import * as THREE from 'three'
-import { type Channel, type Decor, type Kind, type Spot, type Street, besideNames } from '../../../shared/town'
+import { type Channel, type Decor, type Kind, type Spot, type Street } from '../../../shared/town'
 import { knownStyle, styleNames } from '../../../shared/shop'
 import { channels, mine, ownerAt, residents } from '../state/town'
 import { type Item, Many, shape } from './many'
 import { type Rect, cell, cols, doorway, inside, key, middle, now, place, rows, taken } from './plan'
 import { type Look, style } from './style'
-import { agents } from './style/looks'
 import { Sculpt, type V2, type V3, dye, isMesh, random } from './style/shapes'
 import { type Pool, airy } from './time'
 import { Walk } from './walk'
@@ -17,8 +16,7 @@ export interface Place { id: string; name: string; about: string; at: V2; turn: 
 const q = Math.PI / 2
 const [edge, south] = [(cols * cell) / 2, (rows * cell) / 2]
 const north = -south
-export const doorX: Record<Kind, number> = { player: 0, coordinator: -0.35, frontend: -0.35, build: -0.35, logo: -0.1, research: -0.45 }
-const tops: Record<Kind, number> = { player: 4, coordinator: 4.4, frontend: 3.9, build: 3.9, logo: 5.4, research: 3.9 }
+export const doorX: Partial<Record<Kind, number>> = { coordinator: -0.35, frontend: -0.35, build: -0.35, logo: -0.1, research: -0.45 }
 export interface Town { places: Place[]; free: number; edge: number; north: number; south: number }
 
 export const ghost = (ref: string) => {
@@ -39,7 +37,7 @@ const ringOf = (r: number, n: number) => Array.from({ length: n }, (_, i): V2 =>
   return [Math.sin(angle) * r, Math.cos(angle) * r]
 })
 
-export const laneOf = (ref: string) => (ref in now.plan.sites || ref.startsWith('c-') ? 0 : doorX[ownerAt(Number(ref.slice(1)))?.kind ?? 'player'])
+export const laneOf = (ref: string) => (ref in now.plan.sites || ref.startsWith('c-') ? 0 : doorX[ownerAt(Number(ref.slice(1)))?.kind ?? 'player'] ?? 0)
 
 const paint = (size: number, fill: string, draw: (g: CanvasRenderingContext2D, dice: () => number) => void) => {
   const canvas = document.createElement('canvas')
@@ -197,8 +195,8 @@ export class Village {
       { id: 'mine', name: 'My house', about: 'Study, skills, tasks and settings', top: 5.4, number: 0, ...settle('mine', plan.sites.mine, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
       { id: 'library', name: 'Library', about: 'Files your agents made', top: 4.6, number: 0, ...settle('library', plan.sites.library, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
       ...residents.filter((r) => !plan.away.has(`h${r.slot}`)).map((owner): Place => {
-        const lane = doorX[owner.kind]
-        return { id: `home-${owner.id}`, name: `${owner.name}'s house`, about: `House ${owner.slot + 1}. ${owner.trait}`, top: tops[owner.kind], number: owner.slot + 1, owner, ...settle(`h${owner.slot}`, plan.homes[owner.slot], lane, 2.25, 0.52, 1.45, [[lane - 1.45, 2.15], [lane - 2.55, 2.5]]) }
+        const lane = doorX[owner.kind] ?? 0
+        return { id: `home-${owner.id}`, name: `${owner.name}'s house`, about: `House ${owner.slot + 1}. ${owner.trait}`, top: style.roofOf(owner.kind), number: owner.slot + 1, owner, ...settle(`h${owner.slot}`, plan.homes[owner.slot], lane, 2.25, 0.52, 1.45, [[lane - 1.45, 2.15], [lane - 2.55, 2.5]]) }
       }),
       ...channels.filter((c) => plan.spots.has(c.id)).map((channel): Place => ({ id: channel.id, name: channel.name, about: headcount(channel), top: 3.2, number: 0, channel, ...settle(channel.id, plan.spots.get(channel.id)!, 0, 3.9, 0.8, 3.7, ringOf(2.5, channel.members.length)) }))
     ].filter((p) => !plan.away.has(p.id))
@@ -288,7 +286,7 @@ export class Village {
     plan.homes.forEach((spot, i) => {
       const owner = ownerAt(i)
       if (!owner || plan.away.has(`h${i}`)) return
-      const [x, z] = place(spot, [doorX[owner.kind] + 0.95, 2.05])
+      const [x, z] = place(spot, [(doorX[owner.kind] ?? 0) + 0.95, 2.05])
       boxes.push({ x, z, color: owner.color, turn: spot.turn * q })
       block(x, z, 0.05)
     })
@@ -334,11 +332,10 @@ export class Village {
     const add = (name: string, draw: (s: Sculpt) => void, items: Item[], fade: number, far: number, shadow = true) => {
       if (items.length) this.many.push(new Many(name, shape(draw, fade), items, far, { shadow }))
     }
-    for (const base of agents) {
-      for (const beside of besideNames) {
-        const items = places.filter((p) => p.owner?.kind === base.kind && style.besideOf(p.owner) === beside).map((p): Item => ({ x: p.at[0], z: p.at[1], turn: p.turn * q, color: p.owner!.color }))
-        if (items.length) this.many.push(new Many(`home-${base.kind}-${beside}`, () => dye((s, color) => style.house(s, { ...base, color, beside }), 2.2), items, 3.6, { tint: true }))
-      }
+    const owners = places.flatMap(({ owner }) => owner ?? [])
+    for (const base of owners.filter(({ kind }, i) => owners.findIndex((one) => one.kind === kind) === i)) {
+      const items = places.filter((p) => p.owner?.kind === base.kind).map((p): Item => ({ x: p.at[0], z: p.at[1], turn: p.turn * q, color: p.owner!.color }))
+      this.many.push(new Many(`home-${base.kind}`, () => dye((s, color) => style.house(s, { ...base, color }), 2.2), items, 3.6, { tint: true }))
     }
     for (const name of styleNames) {
       const here = meets.filter((p) => knownStyle(p.channel!.style) === name)

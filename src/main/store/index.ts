@@ -45,7 +45,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const settings = new SettingsStore(paths, report)
   const keys = new Keys(paths, lock, report)
   const links = new Links(paths, report)
-  const used = () => [...agents.list().map(({ beside }) => beside), ...channels.list().map(({ style }) => style)]
+  const used = () => [...agents.list().map(({ kind }) => kind), ...channels.list().map(({ style }) => style)]
   const burn = new Burn(paths, report, used(), town.load())
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)
@@ -85,7 +85,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     for (const { id, ...agent } of old.residents) {
       const own = ids.get(id)!
       const { switches = [], memory = [], skills = [], tasks = [], routines = [] } = files.get(id) ?? {}
-      if (!agents.has(own)) agents.build(own, { ...agent, beside: null, mind: townMind(), terminal: ownTerminal(), browser: false }, { switches, memory, skills, tasks, routines })
+      if (!agents.has(own)) agents.build(own, { ...agent, mind: townMind(), terminal: ownTerminal(), browser: false }, { switches, memory, skills, tasks, routines })
     }
     for (const note of me.notes.list()) me.notes.remove(note.id)
     for (const text of old.mine.notes) me.notes.add(text)
@@ -119,7 +119,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
       old.residents.every(({ id, ...agent }) => {
         const { profile, id: own, ...found } = agents.list().find((a) => a.id === agentIdFrom(id)) ?? ({} as Agent)
         const file = files.get(id)
-        return isDeepStrictEqual(found, { ...agent, beside: null, mind: townMind(), terminal: ownTerminal(), browser: false, instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && cameOver(agents.skills(own), file?.skills.map(([line]) => line) ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
+        return isDeepStrictEqual(found, { ...agent, mind: townMind(), terminal: ownTerminal(), browser: false, instructions: agent.instructions.trim() }) && isDeepStrictEqual(profile.memory.map((n) => n.text), file?.memory ?? []) && cameOver(agents.skills(own), file?.skills.map(([line]) => line) ?? []) && said({ kind: 'agent', id: own }) === (file?.talk.length ?? 0)
       }) &&
       old.channels.every((c) => channels.has(c.id) && said({ kind: 'channel', id: c.id }) === c.talk.length)
     )
