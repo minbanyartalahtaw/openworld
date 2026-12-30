@@ -15,6 +15,7 @@ Only the `.ts` files in `src/items/`:
 |---|---|---|
 | **Agents**: a new look for an agent, together with its house | `src/items/prices.ts` | `src/items/agent-design.ts` |
 | **Decorations**: stand in the town | `src/items/prices.ts` | `src/items/decorations.ts` |
+| **Streets**: a pattern for the streets, sold under Decorations | `src/items/prices.ts` | `src/items/street-style.ts` |
 | **Channel style**: the place where the agents of a channel meet | `src/items/prices.ts` | `src/items/channel-style.ts` |
 
 Everything else is core code. Please do not change it: the check on GitHub refuses it. If your idea needs
@@ -76,8 +77,8 @@ beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
 - **Change:** edit its model or its line in `prices.ts`.
 - **Delete:** remove its line in `prices.ts`, its line in the model list, and its drawing code. Users who had it lose
   it and do not get their Burn back, so ask before you delete an item of somebody else.
-- Always keep the first Channel style, which is free, and at least two items in Agents and in Decorations.
-- When an agent design is deleted, the agents that wore it get a free look.
+- Always keep the first Channel style, which is free, and at least two items in Agents, in Decorations and in Streets.
+- When an agent design is deleted, the agents that wore it get a free look. A deleted street becomes Sand brick.
 
 ## How to draw
 
@@ -140,6 +141,25 @@ and legs are drawn for you. You add the clothes and the house:
 3.1 to 3.9                   gates and posts, but keep the way in free (front, 1.6 wide, 1.8 high)
 ```
 
+**Streets** are flat patterns, painted on a square of 1024 by 1024 that repeats. One street is half of it wide.
+
+| Part | What it is |
+|---|---|
+| `base` | the color under everything, such as `'#a8623f'` |
+| `curb` | `true` for stone edges along the street, `false` for a path in the grass |
+| `draw: (g, dice) => …` | paints the pattern. `dice()` gives a number from 0 to 1, the same ones every time |
+
+The left edge must fit the right one, and the top must fit the bottom. These do that for you:
+
+| Helper | What it paints |
+|---|---|
+| `slabs(g, dice, across, down, gap, round, colors)` | rows of stones or bricks. Use an even number for `down` |
+| `spread(g, dice, across, (roll) => …)` | small things all over, turned each way, such as leaves. Draw one around `0, 0`, and use `roll` (0 to 1) for its size and color, not `dice`. A last number from 0 to 1 says how far they stray from an even grid |
+| `daub(g, dice, count, colors, small, big)` | soft spots |
+| `slab(g, x, y, w, h, gap, round, color)`, `star(g, points, outer, inner)` | one stone, one star |
+
+Look at a new street in the Shop and on a long street in Layout, where a wrong edge shows as a line.
+
 ## What should it cost?
 
 Burn is the coin of the town. It is not real money. A user starts with 50 and gets 5 for each finished answer of an agent, so:
@@ -163,6 +183,8 @@ An agent design is a character and a house, so it starts at Big (300).
 3. **Compare** it with the items next to it in the list. Would you pay that much more for it?
 
 *Beehive: Nice (100) + a face (25) = **125 Burn**, or 25 answers.*
+
+A street is Small when it is simple (50 to 75), Nice with a pattern (100 to 150), and Special when it shines or has many colors (200 to 250).
 
 A Channel style is a whole place, so it starts at Special (200). Prices go in steps of 25, from 50 to 1000. Ask the owner before
 you go above 500. The owner has the last word on prices.

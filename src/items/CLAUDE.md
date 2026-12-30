@@ -1,6 +1,6 @@
 # Items: the only folder contributors change
 
-You add, change or delete **Agents**, **Decorations** and **Channel style** items here.
+You add, change or delete **Agents**, **Decorations**, **Streets** and **Channel style** items here.
 Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and the price levels.
 
 | File | Holds |
@@ -8,6 +8,7 @@ Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and t
 | `prices.ts` | the name and the price of every item |
 | `agent-design.ts` | agent designs: the look of an agent and its house |
 | `decorations.ts` | models of Decorations |
+| `street-style.ts` | the patterns of street styles, sold under Decorations |
 | `channel-style.ts` | models of Channel style |
 
 - **Only change `.ts` files in this folder.** You may add one, such as `dragon.ts`, for a long model.
