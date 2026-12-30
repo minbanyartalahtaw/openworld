@@ -1,10 +1,8 @@
-import { goods, pricedNames } from '../../../shared/shop'
-import { type AgentKind, type Beside, type Look, limits } from '../../../shared/town'
+import { type AgentKind, type Look, limits } from '../../../shared/town'
 import { readFill } from '../state/live'
-import { mayUse } from '../state/purse'
 import { readSkills } from '../state/shelf'
 import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, tones } from '../state/town'
-import { besideOf, figureOf, houseOf, itemOf } from './icons'
+import { figureOf, houseOf } from './icons'
 import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
 import { contextRow, drawContext, drawLeft } from './left'
 import { mindFields } from './mind'
@@ -13,8 +11,6 @@ import { browserFields } from './surf'
 import { terminalFields } from './terminal'
 
 const hats: [AgentKind, string, string][] = [['coordinator', 'Crown', 'Banner'], ['frontend', 'Beret', 'Paintbrush'], ['logo', 'Pointed hat', 'Pencil'], ['build', 'Helmet', 'Hammer'], ['research', 'Explorer hat', 'Magnifying glass']]
-const items: [Beside, string][] = [['banner', 'Banner'], ['brush', 'Paintbrush'], ['pencil', 'Pencil'], ['hammer', 'Hammer'], ['lens', 'Magnifying glass'], ...pricedNames.map((item): [Beside, string] => [item, goods[item].name]), ['none', 'Nothing']]
-const itemPic = (r: Look, item: Beside) => item === 'none' ? '<i></i>' : `<img src="${itemOf({ ...r, beside: item })}" alt="" draggable="false">`
 const hatName = (r: Look) => hats.find(([kind]) => kind === r.kind)?.[1] ?? ''
 
 /** The agent list, the page with everything about one agent, and creating and deleting agents. */
@@ -43,8 +39,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     open('agents', 'Agents', pic('agent'), `<input class="field" id="search" aria-label="Search agents" placeholder="Search agents"><ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask foot">${create}</div>`)
   }
   const looks = (r: Look) => `<h3>Look</h3><div class="hats">${hats.map(([kind, text, tool]) => `<button type="button" aria-pressed="${kind === r.kind}" data-hat="${kind}">${face({ ...r, kind })}<b>${text}</b><span>${tool}</span></button>`).join('')}</div>
-      <h3>Color <span id="tone">${toneName(r.color)}</span></h3>${toneButtons(tones, r.color, 'paint')}
-      <h3>Beside the house</h3><div class="hats items">${items.filter(([item]) => mayUse(item) || item === besideOf(r)).map(([item, text]) => `<button type="button" aria-pressed="${item === besideOf(r)}" data-item="${item}">${itemPic(r, item)}<b>${text}</b></button>`).join('')}</div>`
+      <h3>Color <span id="tone">${toneName(r.color)}</span></h3>${toneButtons(tones, r.color, 'paint')}`
   const more = '<ul class="facts"><li><button data-open="shop"><b>Get more in the Shop</b><i></i></button></li></ul>'
   const scene = (r: Look) => `<figure><img src="${figureOf(r)}" alt="" draggable="false"><figcaption>In town</figcaption></figure><figure><img src="${houseOf(r)}" alt="" draggable="false"><figcaption>Its house</figcaption></figure>`
   const appearance = (id: string) => {
@@ -112,11 +107,6 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
       b.querySelector('img')!.outerHTML = face(look)
       b.setAttribute('aria-pressed', String(b.dataset.hat === state.born!.kind))
     })
-    panel.querySelectorAll<HTMLElement>('[data-item]').forEach((b) => {
-      const item = b.dataset.item as Beside
-      b.firstElementChild!.outerHTML = itemPic(state.born!, item)
-      b.setAttribute('aria-pressed', String(item === besideOf(state.born!)))
-    })
   }
   /** Saves the open settings. A name or instructions that cannot be used stay as they were. */
   const save = () => {
@@ -172,10 +162,5 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     state.born!.kind = hat
     restyle()
   }
-  const place = (item: Beside) => {
-    const born = state.born!
-    born.beside = item === besideOf({ ...born, beside: null }) ? null : item
-    restyle()
-  }
-  return { list, show, heard, create, remove, save, settle, appearance, restyle, wear, place, search }
+  return { list, show, heard, create, remove, save, settle, appearance, restyle, wear, search }
 }

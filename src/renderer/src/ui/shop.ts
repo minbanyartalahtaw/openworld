@@ -35,7 +35,7 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
   const houseStand = () => {
     const seen = { ...(host() ?? model), beside: tried }
     const deal = purse.owned.includes(tried) ? `<div class="deal"><p>This is yours. Put it beside a house, or anywhere in town.</p><button class="btn go" data-place="${spotOf(tried)}"><span>Place in town</span></button></div>` : ''
-    return `${scene([itemOf(seen), offers[tried].name], [houseOf(seen), host() ? `Beside the house of ${safe(host().name)}` : 'Beside a house'])}${deal}<h3>Beside the house</h3><ul class="goods">${pricedNames.map((item) => card(item, itemPic(item), item === tried)).join('')}</ul><p class="after">Buy a thing once and use it as often as you want: beside the house of an agent (settings of the agent, under Appearance), or anywhere in town with Layout.</p>`
+    return `${scene([itemOf(seen), offers[tried].name], [houseOf(seen), host() ? `Beside the house of ${safe(host().name)}` : 'Beside a house'])}${deal}<h3>Beside the house</h3><ul class="goods">${pricedNames.map((item) => card(item, itemPic(item), item === tried)).join('')}</ul><p class="after">Buy a thing once and use it as often as you want: anywhere in town with Layout.</p>`
   }
   const decorStand = () => {
     const mine = decorNames.filter(mayPlace)
