@@ -22,7 +22,7 @@ Prerequisite: Phases 1–6 done. Final app name decided; icon delivered by Logo 
 
 ## 1. Steps
 
-1. Icons: Logo Desginer delivers a 1024×1024 PNG (and SVG). Generate `build/icon.png`
+1. Icons (done 2026-12-30): Logo Desginer delivers a 1024×1024 PNG (and SVG). Generate `build/icon.png`
    (512+), `build/icon.ico` (Windows, multi-size), `build/icon.icns` (macOS). Set the
    window icon in `createMainWindow` for Linux.
 2. Linux metadata: `.desktop` entry name, comment, category `Game`, `StartupWMClass`
