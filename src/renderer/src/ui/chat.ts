@@ -7,7 +7,7 @@ import { emptied, isBusy, liveOf, nowIn } from '../state/live'
 import { clockOf } from '../state/records'
 import { api } from '../state/store'
 import { type Resident, channels, nameOf, residents } from '../state/town'
-import { computerButton } from './browser'
+import { browserButton } from './browser'
 import { button, face, pic, safe } from './html'
 import { markdown } from './markdown'
 import { drawContext, freshLeft, leftBox } from './left'
@@ -341,7 +341,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     })
   }
   const chat = (agent: Resident, calm = false) => {
-    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `${leftBox(agent)}${computerButton(agent)}${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
+    talkbox(agent.id, safe(agent.name), face(agent), brainButton(agent), `${leftBox(agent)}${browserButton(agent)}${button('Settings', 'plain', `data-agent="${agent.id}"`)}`, '', false, calm)
     stage().querySelector('.window')!.insertAdjacentHTML('beforeend', brainBox(agent))
     freshLeft()
   }

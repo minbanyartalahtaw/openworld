@@ -8,8 +8,7 @@ import { button, find, safe } from './html'
 import type { Shell } from './shell'
 
 const most = 8
-const wood = '<path d="M9.5 18.5h5l1 3.5h-7z" fill="#8a4c26"/><path d="M6.5 22.3h11" fill="none"/>'
-export const computerIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#3a2114" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${wood}<rect x="1.5" y="2" width="21" height="16.5" rx="3" fill="#f0b777"/><rect x="4.3" y="4.8" width="15.4" height="10.6" rx="1.4" fill="#5cc4ff"/></g><path d="M6.5 12.5l5-5.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>`
+const globeIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.6" fill="#4bb4ff"/><path d="M2.5 7.5Q5.5 2.3 11 1.9q1.6 2.1-.4 3.5-.4 1.7-2.5 2.2.6 1.9-1.3 2.7Q4 10.5 1.7 10zM14.5 9.5q2.8-2 7.6-.6 1 3.4-.7 6.7-1.7 3.2-4.3 4.5-1.7-1.7-1.2-4.3-2.7-2.7-1.4-6.3zM5 14.5q3-.8 4.6 1.2.6 2.7-1.3 5.6Q4.5 19.5 2.9 16z" fill="#7ccb3a"/><g fill="none" stroke="#fff" stroke-width="1.2"><ellipse cx="12" cy="12" rx="4.7" ry="10.6"/><path d="M1.5 12h21M3 6.9h18M3 17.1h18"/></g><circle cx="12" cy="12" r="10.6" fill="none" stroke="#3a2114" stroke-width="1.8"/></svg>`
 const line = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 const signs = {
   back: line('M14.5 5L7.5 12l7 7'), forward: line('M9.5 5l7 7-7 7'), reload: line('M19 12a7 7 0 1 1-2.2-5.1M19 3.500v4.500h-4.5'), stop: line('M6.5 6.500l11 11M17.5 6.500l-11 11'),
@@ -17,7 +16,7 @@ const signs = {
 }
 const key = (verb: string, about: string, sign: string, more = '') => `<button type="button" class="key" data-web="${verb}" aria-label="${about}" title="${about}" ${more}>${sign}</button>`
 
-export const computerButton = (agent: Resident) => `<button class="btn plain pc" data-web="switch" aria-label="Browser of ${safe(agent.name)}" title="Browser" aria-expanded="false">${computerIcon}</button>`
+export const browserButton = (agent: Resident) => `<button class="btn plain pc" data-web="switch" aria-label="Browser of ${safe(agent.name)}" title="Browser" aria-expanded="false">${globeIcon}</button>`
 
 /** The computer beside the chat: a column with a picture of every tab. In full size main draws the page itself, exactly over the glass. */
 export const makeBrowser = ({ state, stage, panel, toast, berth, tell, attempt, ask, stored, close: closePage, leaveOpen }: Shell, cards: (agent: Resident) => string) => {
@@ -62,7 +61,7 @@ export const makeBrowser = ({ state, stage, panel, toast, berth, tell, attempt, 
   const card = (tab: Tab, at: number | null) => {
     const site = siteOf(tab.url)
     const name = safe(tab.title || site || 'New tab')
-    const view = tab.trouble ? '<em>This page did not open</em>' : isBlank(tab.url) ? computerIcon : `<img alt="" data-shot="${tab.id}" hidden>`
+    const view = tab.trouble ? '<em>This page did not open</em>' : isBlank(tab.url) ? globeIcon : `<img alt="" data-shot="${tab.id}" hidden>`
     return `<li class="sill${tab.id === at ? ' here' : ''}${tab.loading ? ' busy' : ''}"><button type="button" data-web="tab" data-n="${tab.id}" title="Open in full size" aria-label="Open ${name} in full size"><span class="view">${view}</span><b>${name}</b><small>${tab.loading ? 'Opening…' : safe(site) || 'Nothing open yet'}</small></button><button type="button" class="key" data-web="shut" data-n="${tab.id}" aria-label="Close ${name}" title="Close tab">✕</button></li>`
   }
   const column = (agent: Resident, now: Browsing) => (agent.browser && now.tabs.length ? `<ul class="sills">${now.tabs.map((tab) => card(tab, now.at)).join('')}</ul>` : inside(agent, now))
@@ -97,10 +96,10 @@ export const makeBrowser = ({ state, stage, panel, toast, berth, tell, attempt, 
   }
   const inside = (agent: Resident, now: Browsing) => {
     const who = safe(agent.name)
-    if (!agent.browser) return `<div class="idle">${computerIcon}<h3>The browser is off</h3><p>When it is on, ${who} can open websites. It has its own sign-ins, never the ones of your own browser.</p>${button('Turn on', 'go', 'data-web="on"')}</div>`
+    if (!agent.browser) return `<div class="idle">${globeIcon}<h3>The browser is off</h3><p>When it is on, ${who} can open websites. It has its own sign-ins, never the ones of your own browser.</p>${button('Turn on', 'go', 'data-web="on"')}</div>`
     const tab = tabOf(now)
     if (tab?.trouble) return `<div class="idle"><h3>This page did not open</h3><p>${safe(tab.trouble)}</p>${button('Try again', 'info', 'data-web="reload"')}</div>`
-    if (!tab || isBlank(tab.url)) return `<div class="idle">${computerIcon}<h3>${tab ? 'New tab' : 'No page is open'}</h3><p>${full ? 'Type an address or some words above.' : `Open a page yourself, or ask ${who} to look something up.`}</p>${full ? '' : button('New tab', 'go', 'data-web="new"')}</div>`
+    if (!tab || isBlank(tab.url)) return `<div class="idle">${globeIcon}<h3>${tab ? 'New tab' : 'No page is open'}</h3><p>${full ? 'Type an address or some words above.' : `Open a page yourself, or ask ${who} to look something up.`}</p>${full ? '' : button('New tab', 'go', 'data-web="new"')}</div>`
     return '<div class="idle"><p>Opening…</p></div>'
   }
   const chin = (agent: Resident, now: Browsing) => {
@@ -120,7 +119,7 @@ export const makeBrowser = ({ state, stage, panel, toast, berth, tell, attempt, 
     const tab = tabOf(now)
     const plus = agent.browser ? key('new', now.tabs.length < most ? 'New tab' : 'Close a tab first', signs.plus, now.tabs.length < most ? '' : 'disabled') : ''
     put('tabs', full ? `<div class="strip">${tabs(now)}${plus}</div>${fits() ? key('small', 'Make small', signs.small) : ''}<button type="button" class="key off" data-web="close" aria-label="Close the browser" title="Close">✕</button>`
-      : `${computerIcon}<h2>Browser</h2>${plus}<button type="button" class="btn stop x" data-web="close" aria-label="Close the browser" title="Close">✕</button>`)
+      : `${globeIcon}<h2>Browser</h2>${plus}<button type="button" class="btn stop x" data-web="close" aria-label="Close the browser" title="Close">✕</button>`)
     part('urls').hidden = !full || !agent.browser
     if (!drawn.has('urls')) {
       put('urls', `<span class="ways"></span><label class="address"><em hidden>Not secure</em><input class="field" aria-label="Address" placeholder="Address or search words" spellcheck="false" autocomplete="off"></label>${button('Go', 'go')}`)

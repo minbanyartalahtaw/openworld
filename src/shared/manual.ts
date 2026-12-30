@@ -184,9 +184,9 @@ Risky things always ask you first, such as deleting files outside its own folder
   },
   {
     id: 'browser', title: 'Browser', about: 'The agent’s own web browser, and signing in to websites.',
-    text: `Every agent can have its own web browser, apart from yours. It is off at first. Press the computer button in the chat to turn it on, or use the switch under **Browser** in its Settings.
+    text: `Every agent can have its own web browser, apart from yours. It is off at first. Press the globe button in the chat to turn it on, or use the switch under **Browser** in its Settings.
 
-- **Watch:** the computer button in the chat shows the open tabs. Click one to see it large.
+- **Watch:** the globe button in the chat shows the open tabs. Click one to see it large.
 - **Help:** **Take over** lets you click and type yourself. **Give back** lets the agent go on.
 - **Sign in:** when a website needs your account, the agent asks you. You type your password in the agent's browser yourself. The agent cannot see it and waits until you are done.
 - **Your own browsers** such as Chrome, Firefox, Brave, Edge or Safari are never used, and neither are your sign-ins there.
