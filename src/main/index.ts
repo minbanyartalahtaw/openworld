@@ -15,6 +15,8 @@ import { applySecurity } from './security'
 import { openStore } from './store'
 import { announce, createMainWindow, scaleText } from './window'
 
+const unprotected = 'This computer does not let the app protect itself, so it stays closed. On Ubuntu, Debian and Mint, install the .deb file instead. It sets this up for you.'
+
 function focusWindow(): void {
   const window = BrowserWindow.getAllWindows()[0]
   if (!window) return
@@ -39,6 +41,7 @@ async function services(): Promise<AgentProvider[]> {
 }
 
 async function start(): Promise<void> {
+  if (app.isPackaged && app.commandLine.hasSwitch('no-sandbox')) throw new Error(unprotected)
   if (app.isPackaged) Menu.setApplicationMenu(null)
   else console.log('Data folder:', dataRoot())
   applySecurity()
