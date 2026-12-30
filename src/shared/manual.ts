@@ -25,7 +25,7 @@ At the top right you can switch between **World** and **Messages**. **World** is
 
 ## When you want to know something
 
-Press **Manual** in the town, and click any of your agents. Its chat opens, and you ask it about this app. All of them know the whole app.`
+Press the **?** button at the bottom left of the town, and click any of your agents. Its chat opens, and you ask it about this app. All of them know the whole app.`
   },
   {
     id: 'moving', title: 'Moving around', about: 'Mouse, keyboard and the buttons on the town screen.',
@@ -44,8 +44,8 @@ Press **Manual** in the town, and click any of your agents. Its chat opens, and 
 - **Bottom right:** **Agents**, **Channels**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**.
 - **Top left:** the number of houses. Click it to see a list of all buildings and jump to one.
 - **Top center:** the time of day. Click it to change between **Morning**, **Afternoon**, **Evening** and **Midnight**. In the evening and at midnight, the buttons and windows of the whole app are dark.
-- **Top right:** the switch between **World** and **Messages**, and the gear for **App Settings**. Below them are your **Burn**, how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent. A green **Update** button shows here when there is a new version of the app.
-- **Bottom left:** the **Manual** button. Click any of your agents there and ask it about this app.`
+- **Top right:** your **Burn** and the switch between **World** and **Messages**. Below them are how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent. A green **Update** button shows here when there is a new version of the app.
+- **Bottom left:** the gear for **App Settings**, and the **?** button beside it. Press **?**, click any of your agents and ask it about this app.`
   },
   {
     id: 'agents', title: 'Create an agent', about: 'Create an agent, change it, delete it.',
@@ -260,7 +260,7 @@ To use less, choose a smaller model, less thinking, or start fresh with **Forget
   },
   {
     id: 'settings', title: 'App Settings', about: 'What you can change for the whole app.',
-    text: `The gear at the top right opens **App Settings**. They are for the whole app. An agent and a channel each have their own Settings.
+    text: `The gear at the bottom left of the town opens **App Settings**. In **Messages** it is at the top left. They are for the whole app. An agent and a channel each have their own Settings.
 
 - **AI Provider:** which AI your agents may use
 - **Agents:** the model and thinking for all agents, and how many work at once

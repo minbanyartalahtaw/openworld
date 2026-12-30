@@ -3,7 +3,7 @@ import { type Decor, type Look, decorNames } from '../../../shared/town'
 import { buy, loadPurse, mayPlace, purse } from '../state/purse'
 import { residents } from '../state/town'
 import { decors } from '../world/plan'
-import { bare, pic, safe, why } from './html'
+import { bare, find, pic, safe, why } from './html'
 import { gardenOf, houseOf, icons, itemOf, meetingOf } from './icons'
 import type { Shell } from './shell'
 
@@ -13,7 +13,7 @@ const aisleNames = Object.keys(aisles) as Aisle[]
 
 const model: Look = { id: '', kind: 'coordinator', name: '', color: '#f0503f', trait: '' }
 
-export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, place: (item: Decor) => void) => {
+export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (item: Decor) => void) => {
   let tried: Priced = pricedNames[0]
   let viewed: Decor = sceneryNames[0]
   let met: ChannelStyle = styleNames.find((item) => !isFree(item)) ?? firstStyle
@@ -62,7 +62,12 @@ export const makeShop = ({ panel, hud, state, open, attempt, tell }: Shell, plac
     channel: channelStand
   }
 
-  const count = () => { hud.querySelector('#purse b')!.textContent = String(purse.burn) }
+  const count = () => {
+    const button = find('#purse')
+    button.innerHTML = `${pic('flame')}<b>${purse.burn}</b><span>Burn</span>`
+    button.title = `${purse.burn} Burn. Open the Shop`
+    button.setAttribute('aria-label', button.title)
+  }
   const renew = () => {
     count()
     if (state.showing !== 'shop') return

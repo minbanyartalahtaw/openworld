@@ -22,7 +22,7 @@ export const makeShell = (game: Game) => {
   const keeper = { save: () => {} }
   /** What the Messages view does when a page closes, opens or changes. */
   const desk: { home: () => void; turned: () => void; renew: () => void; show: (id: string) => void; leave: () => void } = { home: () => {}, turned: () => {}, renew: () => {}, show: () => {}, leave: () => {} }
-  const views = find('#views')
+  const [views, purse] = [find('#top'), find('#purse')]
   /** In the Messages view: whether a page has to cover a part of the chat, because both do not fit. */
   const over = matchMedia('(max-width: 1240px)')
   const state = {
@@ -216,7 +216,7 @@ export const makeShell = (game: Game) => {
   }
   const frame = () => {
     const place = game.room?.place
-    town.hidden = Boolean(place) || game.designing
+    purse.hidden = town.hidden = Boolean(place) || game.designing
     inside.hidden = !place
     hour.hidden = game.designing
     if (place) inside.querySelector('.badge')!.innerHTML = `${badge(place)}<div><b>${safe(place.name)}</b><span>${place.owner ? `House ${place.number}. ${status(place.owner.id)}` : safe(place.about)}</span></div>`

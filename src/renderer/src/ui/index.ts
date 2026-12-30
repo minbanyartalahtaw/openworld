@@ -52,13 +52,12 @@ const dock = [
 
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
-    <div class="counts"><button class="count" id="purse" data-open="shop" title="Open the Shop">${pic('flame')}<b>0</b><span>Burn</span></button><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
+    <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
     <div class="plate" id="welcome" hidden></div>
     <div class="dock">${dock.map((set) => `<div class="tiles">${set.map(([a, i, t, about]) => `<button class="tile" data-open="${a}" aria-label="${t}" aria-describedby="tip-${a}">${pic(i)}<span>${t}</span><small class="tip" id="tip-${a}" role="tooltip">${about}</small></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
     <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
-    <button class="btn plain" id="help" data-open="manual" title="Ask your agents about this app"><span>? Manual</span></button>
-    <button class="btn plain x" id="gear" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button>
+    <div class="corner"><button class="btn plain x" id="gear" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button><button class="btn plain x" id="help" data-open="manual" aria-label="Manual" title="Manual: ask your agents about this app"><span>?</span></button></div>
     <button id="time" data-time><span class="faces">${times.map((t) => `<img src="${icons[t]}" alt="" data-face="${t}" draggable="false">`).join('')}</span><span class="when"><b></b><span class="dots">${times.map(() => '<i></i>').join('')}</span></span></button>
     <button class="btn go" id="prompt" data-open="near" hidden></button>`
 }

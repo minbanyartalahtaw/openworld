@@ -31,8 +31,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
   let held: { chat: string } | { group: Group } | null = null
 
   views.innerHTML = (Object.keys(names) as View[]).map((view) => `<button data-view="${view}">${pic(names[view][1])}<span>${names[view][0]}</span>${view === 'messages' ? '<b class="news" hidden></b>' : ''}</button>`).join('')
-  box.innerHTML = `<button class="btn plain x" id="tools" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button>
-    <div class="knobs"><button class="btn plain x" data-knob="list"></button></div>
+  box.innerHTML = `<div class="knobs"><button class="btn plain x" id="tools" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button><button class="btn plain x" data-knob="list"></button></div>
     <section class="window inbox" aria-label="Chats"><div class="body"><div class="seek"><input class="field" id="look" aria-label="Search agents and channels" placeholder="Search"><button class="btn main" data-knob="add" popovertarget="add" aria-label="Create" title="Create">+</button></div><ul class="places"></ul></div></section>
     <div id="add" class="menu" popover role="group" aria-label="Create">${[['shape', 'agent', 'Create New Agent'], ['edit', 'channel', 'New Channel'], ['group', 'group', 'New Group']].map(([what, icon, text]) => `<button data-${what}="" popovertarget="add" popovertargetaction="hide">${pic(icon)}<span>${text}<small></small></span></button>`).join('')}</div>
     <div class="window vacant"><div class="body"></div></div>`

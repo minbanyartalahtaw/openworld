@@ -149,7 +149,7 @@ Your agents need an AI to answer. Pick one in the app and press **Connect**. You
 | Zoom | Scroll wheel |
 | Find yourself | `Space`, or **Find me** |
 
-Need help? Press **Manual** in the town, click one of your agents and ask it about the app.
+Need help? Press the **?** button at the bottom left of the town, click one of your agents and ask it about the app.
 
 ## Your data
 
