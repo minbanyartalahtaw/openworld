@@ -117,10 +117,10 @@ export interface UsageReport { today: Sum; month: Sum; agents: Record<string, Su
 export interface Activity { id: number; at: number; kind: 'asked' | 'was_asked' | 'answered' | 'got_reply' | 'stopped' | 'remembered' | 'forgot' | 'used_skill' | 'saved_skill' | 'removed_skill' | 'ran'; other: { id: string; name: string } | null; channel: string | null; why: string }
 
 /** The town's own choices. An agent can have others. `budget` is the most one message of yours may cost, in dollars. */
-export interface Settings { model: Model; thinking: string; atOnce: number; budget: number; opens: 'last' | Time; text: TextSize; picture: Picture; view: View; list: ListSize; shade: Shade; groups: Group[] }
+export interface Settings { model: Model; thinking: string; atOnce: number; budget: number; opens: 'last' | Time; text: TextSize; picture: Picture; view: View; list: ListSize; groups: Group[] }
 
 /** The only place that names a model. Everything else comes from the service itself. */
-export const newSettings = (): Settings => ({ model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3, budget: 1, opens: 'last', text: 'normal', picture: 'auto', view: 'world', list: 'full', shade: 'light', groups: [] })
+export const newSettings = (): Settings => ({ model: { provider: 'claude', id: 'sonnet' }, thinking: 'medium', atOnce: 3, budget: 1, opens: 'last', text: 'normal', picture: 'auto', view: 'world', list: 'full', groups: [] })
 export const textSizes = { normal: 1, large: 1.15, larger: 1.3 }
 export type TextSize = keyof typeof textSizes
 export const textNames = Object.keys(textSizes) as TextSize[]
@@ -129,11 +129,9 @@ export type Picture = (typeof pictures)[number]
 /** The two ways to look at your agents. */
 export const views = ['world', 'messages'] as const
 export type View = (typeof views)[number]
-/** How the Messages view looks: its list with names or only pictures, and light or dark. */
+/** The list of the Messages view, with names or only pictures. */
 export const listSizes = ['full', 'icons'] as const
 export type ListSize = (typeof listSizes)[number]
-export const shades = ['light', 'dark'] as const
-export type Shade = (typeof shades)[number]
 /** A group in the chat list, with the ids of its agents and channels. `shut` is whether it is folded. */
 export interface Group { name: string; chats: string[]; shut: boolean }
 export const groupLimits = { groups: 50, chats: 1000 }

@@ -43,7 +43,7 @@ Press **Manual** in the town or **?** in Messages, and click any of your agents.
 
 - **Bottom right:** **Agents**, **Channels**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**.
 - **Top left:** the number of houses. Click it to see a list of all buildings and jump to one.
-- **Top center:** the time of day. Click it to change between **Morning**, **Afternoon**, **Evening** and **Midnight**.
+- **Top center:** the time of day. Click it to change between **Morning**, **Afternoon**, **Evening** and **Midnight**. In the evening and at midnight, the buttons and windows of the whole app are dark.
 - **Top right:** the switch between **World** and **Messages**, and the gear for **App Settings**. Below them are your **Burn**, how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent. A green **Update** button shows here when there is a new version of the app.
 - **Bottom left:** the **Manual** button. Click any of your agents there and ask it about this app.`
   },
@@ -228,9 +228,9 @@ Hold right click to move the view while you work.`
 - **Search** finds an agent or a channel.
 - **+** makes a new agent, channel or group.
 - **Groups** keep the list tidy. Drag a chat into one, and click the name of the group to fold it. Deleting a group never deletes a chat.
-- **Top left** you find a button that makes the list small, one for light or dark, and **?** to ask an agent about this app.
+- **Top left** you find a button that makes the list small, and **?** to ask an agent about this app.
 
-Light and dark are only for this view. The town has its times of day.`
+The colors of the whole app follow the time of day in your town: light in the **Morning** and **Afternoon**, dark in the **Evening** and at **Midnight**. To change them, go to **World** and click the time of day at the top.`
   },
   {
     id: 'ai', title: 'AI and models', about: 'Connect an AI, and choose which model an agent uses.',

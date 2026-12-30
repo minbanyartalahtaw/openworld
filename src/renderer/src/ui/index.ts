@@ -74,6 +74,7 @@ export const startUi = (game: Game) => {
   const setHour = () => {
     const at = times.indexOf(clock.time)
     hour.dataset.time = clock.time
+    document.documentElement.dataset.shade = ['evening', 'midnight'].includes(clock.time) ? 'dark' : 'light'
     hour.querySelector('b')!.textContent = timeNames[clock.time]
     hour.querySelectorAll('.dots i').forEach((dot, i) => dot.classList.toggle('on', i === at))
     hour.setAttribute('aria-label', `Time of day: ${timeNames[clock.time]}. Press for ${timeNames[nextTime()]}.`)

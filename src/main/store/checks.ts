@@ -3,7 +3,7 @@ import {
   type AgentChanges, type Beside, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type Sending, type SkillText, type Spot, type Terminal, type Thread, type Town,
   agentKinds, besideNames, decorNames, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
-import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, shades, textNames, views, ways } from '../../shared/agent-events'
+import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, textNames, views, ways } from '../../shared/agent-events'
 import { webAddress } from '../../shared/link'
 import { type Good, goodNames, styleNames } from '../../shared/shop'
 import { agentId, channelId } from './ids'
@@ -138,7 +138,7 @@ export const terminal = shape<Terminal>({
   }
 })
 const group = shape<Group>({ name: line(limits.name), chats: unique(listOf(aChatId, groupLimits.chats)), shut: flag })
-export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most), budget: orElse(amount(budgetLimits.least, budgetLimits.most), () => newSettings().budget), opens: orElse(oneOf(['last', ...times]), () => newSettings().opens), text: orElse(oneOf(textNames), () => newSettings().text), picture: orElse(oneOf(pictures), () => newSettings().picture), view: orElse(oneOf(views), () => newSettings().view), list: orElse(oneOf(listSizes), () => newSettings().list), shade: orElse(oneOf(shades), () => newSettings().shade), groups: orElse(listOf(group, groupLimits.groups), () => newSettings().groups) })
+export const settings = shape<Settings>({ model, thinking, atOnce: whole(atOnceLimits.least, atOnceLimits.most), budget: orElse(amount(budgetLimits.least, budgetLimits.most), () => newSettings().budget), opens: orElse(oneOf(['last', ...times]), () => newSettings().opens), text: orElse(oneOf(textNames), () => newSettings().text), picture: orElse(oneOf(pictures), () => newSettings().picture), view: orElse(oneOf(views), () => newSettings().view), list: orElse(oneOf(listSizes), () => newSettings().list), groups: orElse(listOf(group, groupLimits.groups), () => newSettings().groups) })
 export const apiKey = match(new RegExp(`^[\\x21-\\x7e]{8,${limits.key}}$`), 'an API key')
 
 /**
