@@ -18,7 +18,7 @@ Prerequisite: Phases 1–6 done. Final app name decided; icon delivered by Logo 
 3. **Code signing** — Ship unsigned for now (Windows SmartScreen will warn), sign later?
    ➡️ Yes, unsigned for personal/early use.
 4. **Updates** — No auto-update in v1; the user installs new versions by hand?
-   ➡️ Yes.
+   ➡️ Changed on 2026-12-30: the installed app (`.deb`, `.rpm` and AppImage) updates itself from GitHub Releases, but only after a click.
 
 ## 1. Steps
 
@@ -51,4 +51,4 @@ Prerequisite: Phases 1–6 done. Final app name decided; icon delivered by Logo 
 ## 3. Don't
 
 - Don't publish anywhere public without the user's yes.
-- Don't add auto-update or telemetry.
+- Don't install an update or restart without the user's click. Don't add telemetry.
