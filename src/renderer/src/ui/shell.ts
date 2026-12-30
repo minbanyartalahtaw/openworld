@@ -65,8 +65,8 @@ export const makeShell = (game: Game) => {
   }
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'channel' : p.id === 'library' ? 'library' : 'house'))
   const texting = () => state.view === 'messages'
-  /** The App Settings are one large window over everything, so nobody takes them for those of an agent. */
-  const whole = () => state.showing === 'choices'
+  /** The App Settings and the Shop are one large window over everything, not a page beside the chat. */
+  const whole = () => ['choices', 'shop'].includes(state.showing)
   const berth = () => {
     const cross = panel.hidden || toast.hidden || (texting() && !whole()) ? null : panel.querySelector('.window > header [data-close]')
     if (cross) cross.before(toast)
@@ -78,7 +78,11 @@ export const makeShell = (game: Game) => {
   const mark = () => {
     const open = texting() && !panel.hidden && !whole()
     document.body.classList.toggle('paged', open)
-    if (!panel.hidden) document.body.classList.toggle('whole', whole())
+    if (!panel.hidden) {
+      const before = document.body.classList.contains('whole')
+      document.body.classList.toggle('whole', whole())
+      if (before && !whole()) panel.getAnimations().forEach((move) => move.finish())
+    }
     talk.inert = find('#desk').inert = whole()
     if (whole()) views.inert = true
     talk.querySelector('header :is([data-agent], [data-edit])')?.setAttribute('aria-expanded', String(open && /^(agent|channel) /.test(state.showing)))
