@@ -43,8 +43,26 @@ Agents physically walk to each other when they talk.
 - **At the end of each phase:** run `npm run typecheck`, `npm run lint`, `npm test`,
   `npm run build`, then update the **Status** table and **Decisions log** below. Report what
   passed, what failed and what you could not test.
-- The user commits. Don't commit or push unless asked. Never mention AI or assistants in
-  commit messages.
+- Don't commit or push unless the user asks. "Save to commit" means commit only, never push.
+
+## How to save commits
+
+- **Many small commits, one topic each**, so every change is easy to find: first the code, then its
+  tests and checks, then the docs. Never one big commit for everything.
+- **The message is one plain sentence** that says what changes, for somebody who does not code. Start
+  with a verb such as Add, Show, Move, Fix, Remove or Explain. No `feat:` or `fix:`, no period at the end.
+- **Never mention an AI, a model or an assistant** as the author or helper, and add no `Co-authored-by` line.
+- `npm run typecheck`, `npm run lint` and `npm test` pass in every commit, not only in the last one.
+- Read `git status` first and add files by name. Leave out files you do not know, and say so.
+- Never change commits that are already saved, unless the user asks.
+- Afterwards, list the commits in plain words and say that nothing is pushed.
+
+```text
+Good   Show the logo while the town opens
+Good   Explain how to install the beta in the README
+Bad    feat(ui): update logo, fix shop and docs
+Bad    changes
+```
 
 ## Status
 
