@@ -9,6 +9,7 @@ import { writeJson } from './store/files'
 import { minSize, readWindowState, type WindowState } from './window-state'
 
 const pageFile = join(import.meta.dirname, '../renderer/index.html')
+const iconFile = join(import.meta.dirname, '../../resources/icon.png')
 
 /** The only page the app window may show. */
 export const appUrl = devServerUrl ?? pathToFileURL(pageFile).href
@@ -84,6 +85,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: minSize.width,
     minHeight: minSize.height,
     show: false,
+    ...(process.platform === 'linux' && { icon: iconFile }),
     backgroundColor: skyColor,
     autoHideMenuBar: true,
     webPreferences: {
