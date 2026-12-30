@@ -47,5 +47,8 @@ const start = async () => {
 
 start().catch((error: unknown) => {
   console.error('Could not open the town', error)
-  document.querySelector('#opening')!.textContent = 'The town could not open. Nothing was deleted. Please restart the app.'
+  const drawn = document.createElement('canvas').getContext('webgl2')
+  document.querySelector('#opening')!.textContent = drawn
+    ? 'The town could not open. Nothing was deleted. Please restart the app.'
+    : 'This computer has no 3D graphics for the town. Update its graphics driver, or turn on 3D in your virtual machine.'
 })
