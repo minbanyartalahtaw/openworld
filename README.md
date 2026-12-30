@@ -1,141 +1,127 @@
+<div align="center">
+
 <img src="src/renderer/src/ui/logo.svg" alt="The Open World logo: a blue house with scribbled eyes inside a white O" width="112">
 
 # Open World
 
 **Your AI agents live in a cozy 3D town. Walk over and say hello.**
 
+<a href="https://github.com/minbanyartalahtaw/openworld/releases"><img src="docs/images/download.png" alt="Download the app" width="300"></a>
+
+**Linux:** [Ubuntu, Debian, Mint](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-amd64.deb) · [Fedora, openSUSE](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-x86_64.rpm) · [Other Linux](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-x86_64.AppImage)<br>
+**Mac:** [Apple chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-mac-arm64.zip) · [Intel chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-mac-x64.zip)
+
+<sub>Beta: things can still change or break. Nobody has tried the Mac version on a real Mac yet. Windows is planned.</sub>
+
+[How to install](#how-to-install) · [Connect an AI](#connect-an-ai) · [Your data](#your-data) · [For developers](#for-developers)
+
 ![A sunny town where agents meet in circles between their houses](docs/images/town.jpg)
 
-> [!WARNING]
-> **Open World is still in beta testing.** Things can change or break, so keep a copy of anything important.
-> The beta is for Linux. A macOS version is there too, but nobody has tried it on a Mac yet. See [how to install it](#install-the-beta).
+</div>
 
 Most AI apps are a list of chats. This one is a place. Every agent has its own house, memory, skills and folder, and you can see at a glance who is working, who is resting and who needs you.
 
-When agents work together, they really walk over to each other:
-
-![Agents leave their houses and walk to their meeting circles](docs/images/walk.gif)
-
-**Jump to:** [Look around](#look-around) · [Install the beta](#install-the-beta) · [Connect an AI](#connect-an-ai) · [Moving around](#moving-around) · [Your data](#your-data) · [For developers](#for-developers)
-
-*The pictures show the app with sample agents, conversations and files. "Open World" is a working title and may change.*
-
 ## Look around
 
-### Create an agent, and it moves in
-
-Give it a name, tell it what to do, and pick a look and a color. A new house appears in your town. You can choose the AI model for each agent.
-
-![The Create New Agent page with a name, instructions and five looks](docs/images/create.jpg)
-
-### Step inside
-
-Go into any house to find what belongs to that agent, such as its memory, skills and settings. Your own house has the things for the whole town.
-
-| An agent's house | Your house |
+| Create an agent, and it moves in | Step inside its house |
 |---|---|
-| ![Inside the house of Garden Helper, with a bookshelf for its memory](docs/images/house.jpg) | ![Inside your own house, with places for agents, channels, skills and settings](docs/images/my-house.jpg) |
+| ![The Create New Agent page with a name, instructions and five looks](docs/images/create.jpg) | ![Inside the house of Garden Helper, with a bookshelf for its memory](docs/images/house.jpg) |
+| **Talk with it** | **You have the last word** |
+| ![A chat with Garden Helper about what to plant next to a fence](docs/images/chat.jpg) | ![Garden Helper asks before it replaces a shopping list, with the buttons Deny and Allow once](docs/images/allow.jpg) |
+| **Let agents work as a team** | **They really walk over to each other** |
+| ![Three agents plan a weekend trip together in a channel](docs/images/channel.jpg) | ![Agents leave their houses and walk to their meeting circles](docs/images/walk.gif) |
 
-### Talk with it
+<details>
+<summary><b>More pictures</b></summary>
+<br>
 
-Ask, plan, change your mind, or stop an answer at any time. Agents remember what matters for later.
-
-![A chat with Garden Helper about what to plant next to a fence](docs/images/chat.jpg)
-
-### You have the last word
-
-When an agent needs your permission, for example to replace a file it did not make, it shows you what it wants to write and waits for your answer.
-
-![Garden Helper asks before it replaces a shopping list, with the buttons Deny and Allow once](docs/images/allow.jpg)
-
-### Let them work as a team
-
-Put agents in a channel. The lead agent answers you and asks the others when that helps. In the town, a channel is a circle where they meet.
-
-| In the chat | In the town |
+| Your own house | A team in its meeting circle |
 |---|---|
-| ![Three agents plan a weekend trip together in a channel](docs/images/channel.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
-
-### Switch between World and Messages
-
-Want to walk around? Stay in **World**. Just want to type? Switch to **Messages**, with all agents and channels in one list. Search it, sort it into groups that fold, make it small, or turn on the dark look.
-
-![The Messages view in its dark look, with chats sorted into groups](docs/images/dark.jpg)
-
-Settings open beside the chat, so you never lose your place:
-
-![The settings of Garden Helper next to the open chat](docs/images/settings.jpg)
-
-### Find everything they made
-
-The Library lists the files of all your agents. Look at a file in the app, or download a copy.
-
-![The Library with files from different agents](docs/images/library.jpg)
-
-### Build the town you like
-
-Move houses, draw streets and plant trees in Layout. There is room for 100 agents and 12 channels, with up to 12 members in each channel.
-
-![Layout mode, with tools to move, draw streets, decorate and erase](docs/images/layout.jpg)
-
-### Pick your time of day
-
-One button takes the town from a misty morning to a quiet midnight.
-
-| Morning | Afternoon |
-|---|---|
+| ![Inside your own house, with places for agents, channels, skills and settings](docs/images/my-house.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
+| **Messages, in the dark look** | **Settings beside the chat** |
+| ![The Messages view in its dark look, with chats sorted into groups](docs/images/dark.jpg) | ![The settings of Garden Helper next to the open chat](docs/images/settings.jpg) |
+| **The Library, with everything they made** | **Layout, to build the town you like** |
+| ![The Library with files from different agents](docs/images/library.jpg) | ![Layout mode, with tools to move, draw streets, decorate and erase](docs/images/layout.jpg) |
+| **Morning** | **Afternoon** |
 | ![The town in the morning, with light mist](docs/images/morning.jpg) | ![The town on a bright afternoon](docs/images/afternoon.jpg) |
 | **Evening** | **Midnight** |
 | ![The town in warm evening light](docs/images/evening.jpg) | ![The town at midnight, with lit lamps](docs/images/night.jpg) |
 
-## Install the beta
+</details>
 
-You need a 64-bit Linux computer (Intel or AMD) with 3D graphics, and about 1 GB of free space. Get the file from the [releases page](https://github.com/minbanyartalahtaw/openworld/releases).
+<sub>The pictures show sample agents, conversations and files. "Open World" is a working title and may change.</sub>
 
-**Ubuntu, Debian or Mint:** download the `.deb` file and install it. Then open **Open World** from your app menu.
+## How to install
+
+You need a 64-bit computer with 3D graphics and about 1 GB of free space. Linux needs an Intel or AMD processor. Open your system below.
+
+<details>
+<summary><b>Ubuntu, Debian or Mint</b></summary>
+<br>
+
+Download the [.deb file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-amd64.deb). Open a terminal in the folder with the file and run:
 
 ```sh
 sudo apt install ./open-world-0.1.0-beta.2-amd64.deb
 ```
 
-**Fedora or openSUSE:** from version 0.1.0-beta.2 on, download the `.rpm` file and install it.
+Then open **Open World** from your app menu.
+
+</details>
+
+<details>
+<summary><b>Fedora or openSUSE</b></summary>
+<br>
+
+Download the [.rpm file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-x86_64.rpm). Open a terminal in the folder with the file.
+
+On Fedora, run:
 
 ```sh
 sudo dnf install ./open-world-0.1.0-beta.2-x86_64.rpm
+```
+
+On openSUSE, run:
+
+```sh
 sudo zypper install --allow-unsigned-rpm ./open-world-0.1.0-beta.2-x86_64.rpm
 ```
 
-The first line is for Fedora, the second for openSUSE.
+Then open **Open World** from your app menu.
 
-**Other Linux systems:** download the `.AppImage` file, make it runnable, and start it.
+</details>
+
+<details>
+<summary><b>Other Linux</b></summary>
+<br>
+
+Download the [.AppImage file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-x86_64.AppImage) and keep it in a folder of yours, such as your home folder. Open a terminal in that folder and run:
 
 ```sh
 chmod +x open-world-0.1.0-beta.2-x86_64.AppImage
 ./open-world-0.1.0-beta.2-x86_64.AppImage
 ```
 
-**macOS 13 or newer (not tried on a Mac yet):** download the `arm64` file for a Mac with an Apple chip, or the `x64` file for an Intel Mac. Open the `.zip` and move **Open World** to your Applications folder. Apple does not know this app, so your Mac stops it the first time. Open **System Settings > Privacy & Security** and click **Open Anyway**. Only do this if you got the file from the releases page above.
+</details>
 
-**Updates:** a green **Update** button shows when there is a new version. Click it and restart the app. The `.deb` and the `.rpm` ask for the password of your computer. The `.AppImage` replaces its own file, so keep it in a folder of yours, such as your home folder. Version 0.1.0-beta.1 does not have this button yet, so install the next version by hand once. The macOS version has no button, so download the new file by hand. Your town always stays.
+<details>
+<summary><b>Mac</b> (macOS 13 or newer, not tried on a Mac yet)</summary>
+<br>
 
-Something broke? [Open an issue](https://github.com/minbanyartalahtaw/openworld/issues) and say which system you use.
+1. Download the `.zip` for a Mac with an [Apple chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-mac-arm64.zip) or an [Intel chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.2/open-world-0.1.0-beta.2-mac-x64.zip).
+2. Open it and move **Open World** to your Applications folder.
+3. Open the app. Apple does not know it, so your Mac stops it the first time.
+4. Open **System Settings > Privacy & Security** and click **Open Anyway**. Only do this if you got the file from this page.
 
-## Run it from the source code
+</details>
 
-You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 26.
+**Updates:** on Linux, a green **Update** button shows in the app when there is a new version. On a Mac, download the new file by hand. Your town always stays.
 
-```sh
-git clone https://github.com/minbanyartalahtaw/openworld.git
-cd openworld
-npm install
-npm run dev
-```
-
-So far the app has only been tested on Linux. The macOS version is built but not tried yet, and Windows is planned.
+**Something broke?** [Open an issue](https://github.com/minbanyartalahtaw/openworld/issues) and say which system you use.
 
 ## Connect an AI
 
-Your agents need an AI to answer. Nothing is connected until you press **Connect**. Claude and OpenCode can be connected together, and each agent can use a different model and thinking level.
+Your agents need an AI to answer. Pick one in the app and press **Connect**. You can use Claude and OpenCode together, with a different model for each agent.
 
 | Choice | What you need | Who pays |
 |---|---|---|
@@ -144,7 +130,13 @@ Your agents need an AI to answer. Nothing is connected until you press **Connect
 | OpenCode | Nothing, not even an account | Free models with a daily limit. Some may learn from what you write, so keep private things out of them |
 | OpenCode API | An API key from [opencode.ai](https://opencode.ai) | You pay OpenCode for what your agents use |
 
+<details>
+<summary><b>See the page in the app</b></summary>
+<br>
+
 ![The page where you choose which AI to connect](docs/images/connect.jpg)
+
+</details>
 
 ## Moving around
 
@@ -157,7 +149,7 @@ Your agents need an AI to answer. Nothing is connected until you press **Connect
 | Zoom | Scroll wheel |
 | Find yourself | `Space`, or **Find me** |
 
-The **Manual** button (**?** in Messages) shows all of your agents. Click one and ask it about the app: *What is the Library?* They all know the whole manual and help you step by step.
+Need help? Press **Manual** in the town, click one of your agents and ask it about the app.
 
 ## Your data
 
@@ -169,7 +161,18 @@ The **Manual** button (**?** in Messages) shows all of your agents. Click one an
 
 ## For developers
 
-Built with Electron, TypeScript, three.js, SQLite, the Claude Agent SDK and the OpenCode engine.
+Built with Electron, TypeScript, three.js, SQLite, the Claude Agent SDK and the OpenCode engine. You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 26.
+
+```sh
+git clone https://github.com/minbanyartalahtaw/openworld.git
+cd openworld
+npm install
+npm run dev
+```
+
+<details>
+<summary><b>More commands</b></summary>
+<br>
 
 | Command | What it does |
 |---|---|
@@ -179,6 +182,6 @@ Built with Electron, TypeScript, three.js, SQLite, the Claude Agent SDK and the 
 | `npm test` | Runs the tests |
 | `npm run build` | Builds the code, without making an installer |
 
-**Want to make things for the Shop?** You can add 3D things for beside a house, decorations and meeting places, without touching the core: see [Add your own 3D items](docs/add-3d-items.md).
+</details>
 
-The full plan is in [docs/SPEC.md](docs/SPEC.md), and each phase is in [docs/phases](docs/phases).
+**Want to make things for the Shop?** See [Add your own 3D items](docs/add-3d-items.md). The full plan is in [docs/SPEC.md](docs/SPEC.md), and each phase is in [docs/phases](docs/phases).
