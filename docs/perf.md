@@ -103,3 +103,13 @@ Unpackaged build, 1920×1080 on a hidden Wayland display, 5,000 real files.
 | `.AppImage` | 400 MB |
 | macOS `.zip`, Apple silicon | 397 MB |
 | macOS `.zip`, Intel | 405 MB |
+
+## 2026-12-31, fifth Linux beta (0.1.0-beta.5)
+
+| File | Download |
+|---|---|
+| `.deb` | 351 MB |
+| `.rpm` | 314 MB |
+| `.AppImage` | 400 MB |
+| macOS `.zip`, Apple silicon | 397 MB |
+| macOS `.zip`, Intel | 405 MB |
