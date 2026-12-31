@@ -257,7 +257,7 @@ The colors of the whole app follow the time of day in your town: light in the **
 
 ## Choose a model
 
-A larger model is better at hard work, and a smaller one is faster and uses less. You choose the model for all agents in **App Settings** under **Agents**, and for one agent in its chat or in its Settings. **Thinking** says how long it thinks before it answers.`
+A larger model is better at hard work, and a smaller one is faster and uses less. You choose the model for all agents in **App Settings** under **Agents**, and for one agent in the list below that, in its chat or in its Settings. An agent set to **Default** uses the model for all agents. **Thinking** says how long it thinks before it answers. More thinking helps with hard questions, but is slower and uses more.`
   },
   {
     id: 'usage', title: 'Usage and limits', about: 'What your agents use, and how to keep it small.',
@@ -273,7 +273,7 @@ To use less, choose a smaller model, less thinking, or start fresh with **Forget
     text: `The gear at the bottom left of the town opens **App Settings**. In **Messages** it is at the top left. They are for the whole app. An agent and a channel each have their own Settings.
 
 - **AI Provider:** which AI your agents may use
-- **Agents:** the model and thinking for all agents, and how many work at once
+- **Agents:** the model and thinking for all agents, how many work at once, and a list of your agents where you can change the model of each one
 - **Usage and limits:** what was used, and the limit for one message
 - **General:** **Time of day when the app opens**, **Text size** and **Picture quality**. If the town is slow, set the picture quality to **Low**.
 - **Data and about:** where your data is, the version of the app, and **Check for updates**

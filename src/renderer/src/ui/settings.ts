@@ -4,9 +4,10 @@ import { limits, times } from '../../../shared/town'
 import { brains, linked, loadProviders, modelOf, movedTo, saveSettings, townWith } from '../state/mind'
 import { readUsage } from '../state/records'
 import { api } from '../state/store'
+import { residents } from '../state/town'
 import { update } from '../state/update'
 import { button, find, pic, safe } from './html'
-import { type makeMind, costNote, lists, option, select, sums } from './mind'
+import { type makeMind, costNote, lists, option, select, staffList, sums } from './mind'
 import type { Shell } from './shell'
 import { aboutUpdate } from './update'
 
@@ -51,7 +52,8 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
       const { model, thinking, atOnce } = brains.settings
       const { least, most } = atOnceLimits
       const crowd = Array.from({ length: most - least + 1 }, (_, i) => option(String(i + least), String(i + least), String(atOnce))).join('')
-      return [`<p>For all agents. To choose something else for one agent, open its Settings.</p>${linked() === 'no' ? `<h3>Model</h3><p>No AI is connected. Connect one first, and then you can choose a model.</p><div class="ask">${button('Connect an AI', 'go', 'data-settings="ai"')}</div>` : ''}<div class="mind gap" data-of="town">${linked() === 'no' ? '' : lists(model, thinking, model)}${select('atOnce', 'Agents working at once', crowd)}</div>`, linked() === 'no' ? undefined : 'More thinking helps with hard questions, but is slower and uses more.']
+      const off = linked() === 'no'
+      return [`${off ? `<h3>Model</h3><p>No AI is connected. Connect one first, and then you can choose a model.</p><div class="ask">${button('Connect an AI', 'go', 'data-settings="ai"')}</div>` : ''}<div class="mind gap" data-of="town">${off ? '' : lists(model, thinking, model)}${select('atOnce', 'Agents working at once', crowd)}</div>${off || !residents.length ? '' : `<h3>Model for each agent</h3>${staffList()}`}`]
     },
     usage: () => {
       const { budget } = brains.settings

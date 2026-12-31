@@ -399,6 +399,7 @@ export const startUi = (game: Game) => {
     if (e.target instanceof HTMLInputElement && e.target.id === 'level') return mind.slide(e.target, true)
     const field = e.target as HTMLSelectElement
     if (field.closest('[data-of=terminal]')) return terminal.change(field)
+    if (field.dataset.staff) return mind.assign(field.dataset.staff, field.value)
     if (!field.dataset.mind) return
     if (field.closest('[data-of=town]')) return settings.pick(field.dataset.mind, field.value)
     const { born } = state

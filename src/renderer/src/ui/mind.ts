@@ -1,6 +1,6 @@
 import type { ModelChoice, Sum } from '../../../shared/agent-events'
 import type { Mind, Model } from '../../../shared/town'
-import { brains, choiceOf, describe, effective, keyOf, levelsOf, linked, modelOf, nameOfLevel, nameOfModel, pickedModel, withModel } from '../state/mind'
+import { brains, describe, effective, keyOf, levelsOf, linked, modelOf, nameOfLevel, nameOfModel, pickedModel, withModel } from '../state/mind'
 import { readUsage, sumParts } from '../state/records'
 import { type Resident, residents } from '../state/town'
 import { button, face, safe } from './html'
@@ -17,21 +17,25 @@ const allFree = (models: ModelChoice[]) => models.every(isFree)
 
 const same = (now: string, name: string | undefined) => option('', name ? `Default (${name})` : 'Default', now)
 
-/** The lists of models and thinking levels. */
-export const lists = (model: Model | null, thinking: string | null, real: Model, own = false) => {
+const modelOptions = (model: Model | null, own: boolean) => {
   const now = model ? keyOf(model) : ''
   const known = brains.providers.some((p) => p.models.some((m) => keyOf({ provider: p.id, id: m.id }) === now))
   const models = brains.providers.filter((p) => p.models.length).map((p) => {
     const every = allFree(p.models)
     return `<optgroup><legend>${safe(p.name)}${every ? freeChip : ''}</legend>${p.models.map((m) => option(keyOf({ provider: p.id, id: m.id }), shortName(m), now, isFree(m) && !every ? ` ${freeChip}` : '')).join('')}</optgroup>`
   }).join('')
-  const levels = levelsOf(real)
-  const about = choiceOf(real)?.about
-  const lost = thinking && !levels.some((l) => l.id === thinking) ? option(thinking, nameOfLevel(real, thinking), thinking) : ''
-  return select('model', own ? 'Model' : 'Default model', `${own ? same(now, nameOfModel(brains.settings.model)) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`)
-    + select('thinking', own ? 'Thinking' : 'Default thinking level', `${own ? same(thinking ?? '', levels.find((l) => l.id === brains.settings.thinking)?.name) : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
-    + (about && !own ? `<p>${safe(nameOfModel(real))}: ${safe(about)}.</p>` : '')
+  return `${own ? same(now, nameOfModel(brains.settings.model)) : ''}${model && !known ? option(now, nameOfModel(model), now) : ''}${models}`
 }
+/** The lists of models and thinking levels. */
+export const lists = (model: Model | null, thinking: string | null, real: Model, own = false) => {
+  const levels = levelsOf(real)
+  const lost = thinking && !levels.some((l) => l.id === thinking) ? option(thinking, nameOfLevel(real, thinking), thinking) : ''
+  return select('model', own ? 'Model' : 'Default model', modelOptions(model, own))
+    + select('thinking', own ? 'Thinking' : 'Default thinking level', `${own ? same(thinking ?? '', levels.find((l) => l.id === brains.settings.thinking)?.name) : ''}${lost}${levels.map((l) => option(l.id, l.name, thinking ?? '')).join('')}`)
+}
+
+/** Every agent with its icon, its name and the list that picks its model. */
+export const staffList = () => `<ul class="staff">${[...residents].sort((a, b) => a.slot - b.slot).map((r) => `<li style="--team:${r.color}">${face(r)}<b>${safe(r.name)}</b><select class="field" id="staff-${r.id}" data-staff="${r.id}" aria-label="Model for ${safe(r.name)}">${modelOptions(r.mind.model, true)}</select></li>`).join('')}</ul>`
 
 const mindLists = (mind: Mind) => linked() === 'no' ? '<p>No AI is connected. Connect one in App Settings, under AI Provider. Then you can choose a model here.</p>' : lists(mind.model, mind.thinking, effective(mind).model, true)
 /** The model and thinking level of one agent, inside its settings or while it is being made. */
@@ -120,6 +124,14 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
     drawBrain()
     drawLeft()
   }
+  /** Another model was picked for an agent in App Settings. An empty `key` is the default model. */
+  const assign = (id: string, key: string) => {
+    const [agent, model] = [residents.find((r) => r.id === id), modelOf(key)]
+    if (!agent) return
+    keepBrain(agent, model ? pickedModel(agent.mind, model) : withModel(agent.mind, null))
+    drawBrain()
+    drawLeft()
+  }
   const seen = () => stage().querySelector('#brain [aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
   const search = (text: string) => {
     const wanted = text.trim().toLowerCase()
@@ -161,5 +173,5 @@ export const makeMind = ({ panel, stage, state, open, attempt, stored }: Shell) 
     box.innerHTML = mindLists(next)
     box.querySelector<HTMLElement>(`[data-mind=${what}]`)?.focus()
   }
-  return { usage, change, redraw, describe, pick, slide, search, seen }
+  return { usage, change, redraw, describe, pick, assign, slide, search, seen }
 }
