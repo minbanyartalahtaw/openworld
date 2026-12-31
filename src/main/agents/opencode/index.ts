@@ -44,8 +44,8 @@ export class OpenCodeProvider implements AgentProvider {
   readonly id = 'opencode'
   readonly name = 'OpenCode'
   readonly ways: readonly WayInfo[] = [
-    { id: 'account', name: 'OpenCode', about: 'Free models from opencode.ai. You need no account and no key. There is a daily limit, and some of these models may use what you write to get better, so keep private things out.' },
-    { id: 'key', name: 'OpenCode API', about: 'Uses an API key that you make at opencode.ai. You can choose from many models of different companies, and pay OpenCode for what your agents use.' }
+    { id: 'account', name: 'OpenCode', about: 'Free. Keep private things out.', need: 'Nothing, no account and no key', pay: 'Nothing, but there is a daily limit', models: 'Free ones from opencode.ai', careful: 'Some models may learn from what you write' },
+    { id: 'key', name: 'OpenCode API', about: 'Pay for what you use', need: 'A key from opencode.ai', pay: 'OpenCode, for what your agents use', models: 'Many, from different companies' }
   ]
   private plan = false
   private rooms = new Map<string, number>()
@@ -75,7 +75,7 @@ export class OpenCodeProvider implements AgentProvider {
     const models = choices(all, key !== null, this.plan)
     for (const one of all) this.rooms.set(idOf(one), one.limit.context)
     if (!models.length) return { ready: false, account: 'OpenCode did not answer. Check your internet connection and try again.', models }
-    return { ready: true, account: !key ? 'Uses the free models from opencode.ai. Keep private things out of them.' : this.plan ? 'Uses your API key and your OpenCode Go plan.' : 'Uses your API key.', models }
+    return { ready: true, account: !key ? 'Uses the free models.' : this.plan ? 'Uses your API key and your OpenCode Go plan.' : 'Uses your API key.', models }
   }
 
   async *run(turn: Turn): AsyncGenerator<Step> {

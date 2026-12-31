@@ -244,7 +244,7 @@ The colors of the whole app follow the time of day in your town: light in the **
   },
   {
     id: 'ai', title: 'AI and models', about: 'Connect an AI, and choose which model an agent uses.',
-    text: `An AI provider is the service that does the thinking for your agents. Connect one in **App Settings** under **AI Provider**.
+    text: `An AI provider is the service that does the thinking for your agents. Connect one in **App Settings** under **AI Provider**. Point at the ! next to a name to see how it differs from the others.
 
 | Choice | What you need |
 |---|---|

@@ -80,7 +80,7 @@ export interface ModelChoice extends Choice {
 
 export const ways = ['account', 'key'] as const
 export type Way = (typeof ways)[number]
-export interface WayInfo { id: Way; name: string; about: string }
+export interface WayInfo { id: Way; name: string; about: string; need: string; pay: string; models: string; careful?: string }
 export interface Joined { ok: boolean; text: string }
 
 /** An AI service as the settings show it. */

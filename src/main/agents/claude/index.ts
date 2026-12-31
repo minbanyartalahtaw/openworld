@@ -320,8 +320,8 @@ export class ClaudeProvider implements AgentProvider {
   readonly name = 'Claude'
   readonly small = 'haiku'
   readonly ways: readonly WayInfo[] = [
-    { id: 'account', name: 'Claude Code', about: 'Uses the account you are signed in to with Claude Code on this computer. Answers count toward your Claude plan.' },
-    { id: 'key', name: 'Claude API', about: 'Uses an API key that you make at platform.claude.com. You pay Anthropic for what your agents use.' }
+    { id: 'account', name: 'Claude Code', about: 'Your Claude plan', need: 'Claude Code, signed in on this computer', pay: 'Nothing extra, it uses your plan', models: 'Claude' },
+    { id: 'key', name: 'Claude API', about: 'Pay for what you use', need: 'A key from platform.claude.com', pay: 'Anthropic, for what your agents use', models: 'Claude' }
   ]
 
   async accepts(key: string): Promise<boolean | null> {

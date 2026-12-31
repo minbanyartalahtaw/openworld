@@ -21,7 +21,7 @@ const names: Record<Settings['opens' | 'text' | 'picture'], string> = {
   auto: 'Automatic', low: 'Low', high: 'High'
 }
 
-const privacyNote = 'What you write to an agent, and the files it reads for you, go to the AI provider of the model you choose for it. Everything else stays on this computer.'
+const privacyNote = 'Your messages, and the files an agent reads, go to its AI provider.'
 
 const costHelp = '<h3>How we calculate the cost</h3><p>We add up the tokens and the cost of every answer, from all your AI providers. It is an estimate, not a bill.</p><ul class="facts"><li><b>Plan or free model</b><span>Nothing extra to pay</span></li><li><b>API key</b><span>You pay the provider</span></li></ul>'
 
@@ -35,17 +35,20 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   let joining = ''
   let trouble = { at: '', text: '' }
 
-  const wayBox = (p: ProviderInfo, { id, name, about }: WayInfo) => {
+  const wayBox = (p: ProviderInfo, { id, name, about, need, pay, models, careful }: WayInfo) => {
     const at = `${p.id} ${id}`
     const [on, busy, kept] = [p.way === id, joining === at, id === 'key' && p.key !== 'none']
-    const [tone, chip] = busy ? ['make', 'Connecting…'] : !on ? ['later', 'Not connected'] : p.ready ? ['ready', 'Connected'] : ['bad', 'Not working']
-    const keeps = !kept ? '' : p.key === 'saved' ? 'Your API key is saved and locked by this computer.' : 'This computer has no safe place for keys, so your API key is only kept until you close the app.'
+    const [tone, chip] = busy ? ['make', 'Connecting…'] : !on ? ['', ''] : p.ready ? ['ready', 'Connected'] : ['bad', 'Not working']
+    const keeps = !kept ? '' : p.key === 'saved' ? 'Your key is saved and locked.' : 'Your key is only kept until you close the app.'
     const form = `<form class="send" data-form="key" data-provider="${p.id}"><input class="field" type="password" autocomplete="off" spellcheck="false" maxlength="${limits.key}" aria-label="API key for ${safe(name)}" placeholder="Paste your API key">${button('Connect', 'go')}</form>`
     const acts = [
       on ? button('Disconnect', 'plain', `data-part="${p.id}"`) : kept ? button('Remove the key', 'plain', `data-unkey="${p.id}"`) : '',
       on && p.ready || id === 'key' && !kept ? '' : button(on ? 'Try again' : 'Connect', 'go', `${id === 'key' ? 'data-rekey' : 'data-join'}="${p.id}" aria-label="${on ? 'Try again' : 'Connect'}: ${safe(name)}"`)
     ].join('')
-    return `<section class="way ${on ? 'on' : ''}" ${joining ? 'inert' : ''}><h3>${safe(name)} <b class="chip ${tone}">${chip}</b></h3><p>${safe(on ? p.account : about)}</p>${keeps ? `<p>${keeps}</p>` : ''}${trouble.at === at ? `<p class="wrong" role="alert">${safe(trouble.text)}</p>` : ''}${id === 'key' && !kept ? form : ''}${acts ? `<div class="ask">${acts}</div>` : ''}</section>`
+    const facts = [['You need', need], ['You pay', pay], ['Models', models], ['Careful', careful], ['Now', on && p.ready ? p.account : '']].flatMap(([title, text]) => text ? [`<span><b>${title}</b> ${safe(text)}</span>`] : []).join('')
+    const tip = `why-${p.id}-${id}`
+    const why = `<span class="differs"><button type="button" aria-label="About ${safe(name)}" aria-describedby="${tip}">!</button><span class="why-tip" role="tooltip" id="${tip}">${facts}</span></span>`
+    return `<section class="way ${on ? 'on' : ''}" ${joining ? 'inert' : ''}><div class="who-is"><h3>${safe(name)} ${why}${chip ? `<b class="chip ${tone}">${chip}</b>` : ''}</h3><p>${safe(on && !p.ready ? p.account : about)}</p>${keeps ? `<p>${keeps}</p>` : ''}</div>${trouble.at === at ? `<p class="wrong" role="alert">${safe(trouble.text)}</p>` : ''}${id === 'key' && !kept ? form : ''}${acts ? `<div class="ask">${acts}</div>` : ''}</section>`
   }
   const services = () => brains.providers.map((p) => p.ways.map((way) => wayBox(p, way)).join('')).join('') || '<p>Looking for AI providers…</p>'
   const choices = (what: 'opens' | 'text' | 'picture', title: string, all: readonly Settings[typeof what][]) =>

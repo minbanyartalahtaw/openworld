@@ -5,7 +5,7 @@ import type { AgentProvider, ProviderState, Step, Turn } from './provider'
 export class FakeProvider implements AgentProvider {
   readonly name = 'Fake'
   readonly small = 'small'
-  readonly ways: readonly WayInfo[] = [{ id: 'account', name: 'Fake account', about: 'For tests.' }, { id: 'key', name: 'Fake API', about: 'For tests.' }]
+  readonly ways: readonly WayInfo[] = [{ id: 'account', name: 'Fake account', about: 'For tests.', need: 'Nothing', pay: 'Nothing', models: 'Fake' }, { id: 'key', name: 'Fake API', about: 'For tests.', need: 'Any key', pay: 'Nothing', models: 'Fake' }]
   accepted: boolean | null = true
   looks: (string | null)[] = []
   turns: Turn[] = []
