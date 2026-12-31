@@ -76,6 +76,9 @@ const unique = <T>(check: Check<T[]>): Check<T[]> => (value, at = 'value') => {
 const bytes = (max: number): Check<Uint8Array> => (value, at = 'value') =>
   value instanceof Uint8Array && value.length <= max ? value : fail(at, `at most ${max} bytes`)
 
+export const sound = (max: number): Check<Float32Array> => (value, at = 'value') =>
+  value instanceof Float32Array && value.length > 0 && value.length <= max && value.every((one) => Math.abs(one) <= 8) ? value : fail(at, `sound of at most ${max} samples`)
+
 const webp: Check<Uint8Array> = (value, at = 'value') => {
   const view = bytes(limits.view)(value, at)
   const word = (from: number): string => String.fromCharCode(...view.subarray(from, from + 4))

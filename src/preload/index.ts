@@ -7,11 +7,12 @@ const send = <C extends IpcChannel>(channel: C) => (request: IpcRequest<C>): Pro
   ipcRenderer.invoke(channel, request) as Promise<IpcResponse<C>>
 
 /** The only events the page may listen to. */
-const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk', 'agent:instructions', 'memory:changed', 'skills:changed', 'library:changed', 'burn:changed', 'browser:changed', 'update:changed']
+const events: readonly string[] = ['app:closing', 'agent:event', 'message:added', 'chain:event', 'chat:filled', 'agent:walk', 'agent:instructions', 'memory:changed', 'skills:changed', 'library:changed', 'burn:changed', 'browser:changed', 'update:changed', 'speech:changed']
 
 const api: OpenWorldApi = {
   app: { info: ask('app:info'), openFolder: ask('app:openFolder'), openLink: send('app:openLink'), problems: ask('app:problems'), readyToClose: ask('app:readyToClose') },
   update: { load: ask('update:load'), check: ask('update:check'), start: ask('update:start'), restart: ask('update:restart') },
+  speech: { load: ask('speech:load'), download: ask('speech:download'), start: ask('speech:start'), push: send('speech:push'), stop: ask('speech:stop') },
   town: { load: ask('town:load'), save: send('town:save'), setAside: ask('town:setAside'), import: send('town:import') },
   agents: {
     list: ask('agents:list'),

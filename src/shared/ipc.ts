@@ -1,6 +1,7 @@
 import type { Browsing, Move, Place } from './browser'
 import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, PlanLimit, ProviderInfo, Settings, TerminalReady, UsageReport, Walk, Way } from './agent-events'
 import type { Good, Wallet } from './shop'
+import type { Heard, Opened, SpeechPack } from './speech'
 import type { Update } from './update'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Sending, Skill, SkillInside, SkillText, Thread, Town } from './town'
 
@@ -33,6 +34,12 @@ export interface IpcContract {
   'update:check': { req: void; res: void }
   'update:start': { req: void; res: void }
   'update:restart': { req: void; res: void }
+
+  'speech:load': { req: void; res: SpeechPack }
+  'speech:download': { req: void; res: void }
+  'speech:start': { req: void; res: Opened }
+  'speech:push': { req: { sound: Float32Array }; res: Heard }
+  'speech:stop': { req: void; res: string }
 
   'town:load': { req: void; res: Town | null }
   'town:save': { req: Town; res: void }
@@ -174,6 +181,7 @@ export interface IpcEvents {
   'burn:changed': Wallet
   'browser:changed': Browsing
   'update:changed': Update
+  'speech:changed': SpeechPack
 }
 export type IpcEvent = keyof IpcEvents
 
@@ -185,6 +193,7 @@ type Call<C extends IpcChannel> = IpcRequest<C> extends void
 export interface OpenWorldApi {
   app: { info: Call<'app:info'>; openFolder: Call<'app:openFolder'>; openLink: Call<'app:openLink'>; problems: Call<'app:problems'>; readyToClose: Call<'app:readyToClose'> }
   update: { load: Call<'update:load'>; check: Call<'update:check'>; start: Call<'update:start'>; restart: Call<'update:restart'> }
+  speech: { load: Call<'speech:load'>; download: Call<'speech:download'>; start: Call<'speech:start'>; push: Call<'speech:push'>; stop: Call<'speech:stop'> }
   town: { load: Call<'town:load'>; save: Call<'town:save'>; setAside: Call<'town:setAside'>; import: Call<'town:import'> }
   agents: {
     list: Call<'agents:list'>

@@ -7,6 +7,7 @@ import { dataRoot } from './paths'
 import type { Providers } from './agents/providers'
 import type { Browsers } from './browser'
 import type { Runner } from './agents/runner'
+import type { Speech } from './speech'
 import { secret } from './agents/private'
 import { isSecret, openings } from './agents/secrets'
 import { BadSkill } from './store/skills'
@@ -14,9 +15,10 @@ import type { Store } from './store'
 import type { Updates } from './update'
 import { appImage } from './update/github'
 import { openAfter } from './update/install'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, sound, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
+import { mostSound } from '../shared/speech'
 import { limits, type Terminal } from '../shared/town'
 
 function fromOurPage({ senderFrame }: IpcMainInvokeEvent): boolean {
@@ -60,7 +62,7 @@ async function openPath(path: string): Promise<void> {
   if (problem) throw new Error(problem)
 }
 
-export function registerIpc(store: Store, runner: Runner, providers: Providers, browsers: Browsers, updates: Updates): void {
+export function registerIpc(store: Store, runner: Runner, providers: Providers, browsers: Browsers, updates: Updates, speech: Speech): void {
   handle('app:info', noPayload, () => ({
     name: app.getName(),
     version: app.getVersion(),
@@ -84,6 +86,12 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
     else app.relaunch({ execPath: process.execPath, args })
     app.quit()
   })
+
+  handle('speech:load', noPayload, () => speech.load())
+  handle('speech:download', noPayload, () => { void speech.download() })
+  handle('speech:start', noPayload, () => speech.start())
+  handle('speech:push', shape({ sound: sound(mostSound) }), ({ sound }) => speech.push(sound))
+  handle('speech:stop', noPayload, () => speech.stop())
 
   handle('town:load', noPayload, () => store.town.load())
   handle('town:save', town, (next) => {

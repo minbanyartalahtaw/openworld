@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { app, BrowserWindow, dialog, Menu, net, systemPreferences } from 'electron'
 import { textSizes } from '../shared/agent-events'
 import { Browsers } from './browser'
 import { ClaudeProvider } from './agents/claude'
@@ -12,6 +12,9 @@ import { registerIpc } from './ipc'
 import { keyLock } from './key-lock'
 import { dataRoot } from './paths'
 import { applySecurity } from './security'
+import { Speech } from './speech'
+import { englishPack } from './speech/pack'
+import openEngine from './speech/worker?nodeWorker'
 import { openStore } from './store'
 import { Updates } from './update'
 import { updateSource } from './update/github'
@@ -46,7 +49,16 @@ async function start(): Promise<void> {
   if (app.isPackaged && app.commandLine.hasSwitch('no-sandbox')) throw new Error(unprotected)
   if (app.isPackaged) Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
   else console.log('Data folder:', dataRoot())
-  applySecurity()
+  const speech = new Speech({
+    folder: join(dataRoot(), 'speech'),
+    shipped: join(import.meta.dirname, '../../resources/speech'),
+    pack: englishPack,
+    get: (url, signal) => net.fetch(url, { signal, credentials: 'omit' }),
+    helper: () => openEngine({}),
+    allow: () => (process.platform === 'darwin' ? systemPreferences.askForMediaAccess('microphone') : Promise.resolve(true)),
+    tell: (now) => announce('speech:changed', now)
+  })
+  applySecurity(() => speech.listening)
   const store = openStore(dataRoot(), Date.now(), keyLock)
   const providers = new Providers(await services(), store.keys, store.links)
   const browsers = new Browsers((state) => announce('browser:changed', state), (agent) => store.agents.workspace(agent))
@@ -54,10 +66,11 @@ async function start(): Promise<void> {
   app.on('will-quit', () => {
     runner.close()
     browsers.close()
+    speech.close()
     store.close()
   })
   const updates = new Updates(updateSource(), (now) => announce('update:changed', now))
-  registerIpc(store, runner, providers, browsers, updates)
+  registerIpc(store, runner, providers, browsers, updates, speech)
   store.library.onChange = () => announce('library:changed', undefined)
   browsers.sweep(app.getPath('userData'), store.agents.list().map(({ id }) => id))
   scaleText(textSizes[store.settings.load().text])

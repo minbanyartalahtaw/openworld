@@ -74,6 +74,8 @@ mac:
   target: [dmg]
   icon: build/icon.icns
   category: public.app-category.games
+  extendInfo:
+    NSMicrophoneUsageDescription: Open World turns what you say into text for a message, only while you press the microphone button.
   artifactName: open-world-${version}-mac-${arch}.${ext}
   extraResources:
     - from: build/third-party.txt
