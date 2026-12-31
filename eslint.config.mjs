@@ -45,7 +45,7 @@ export default defineConfig(
   { files: ['src/items/prices.ts'], rules: { 'no-restricted-syntax': ['error', { selector: 'ImportDeclaration, ImportExpression, CallExpression, FunctionDeclaration, ArrowFunctionExpression', message: 'Only names and prices.' }] } },
   {
     // The town only draws. A chat-style view uses the same state and the same panels without it.
-    files: ['src/renderer/src/state/**', ...['agents', 'chat', 'html', 'manual', 'messages', 'mind', 'settings', 'shelf'].map((name) => `src/renderer/src/ui/${name}.ts`)],
+    files: ['src/renderer/src/state/**', ...['agents', 'chat', 'html', 'manual', 'messages', 'mind', 'settings', 'shelf', 'voice'].map((name) => `src/renderer/src/ui/${name}.ts`)],
     ignores: ['**/*.test.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [oneProvider, { group: ['**/world/**'], message: 'This code must also work without the 3D town.' }] }] }
   }

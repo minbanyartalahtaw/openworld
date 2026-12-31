@@ -1,5 +1,6 @@
 import { atOnceLimits } from './agent-events'
 import { type Good, burnRules, goodNames, isFree, offers, styleNames } from './shop'
+import { packSize, talkKeys } from './speech'
 import { limits } from './town'
 
 export interface Chapter { id: string; title: string; about: string; text: string }
@@ -78,6 +79,7 @@ Click the agent, then **Settings**. Changes save themselves. You find there:
     text: `Click an agent and press **Talk**, or choose it in **Agents** or in **Messages**. \`Enter\` sends, and \`Shift\` + \`Enter\` starts a new line.
 
 - **Files and photos:** use the paper clip, paste with \`Ctrl\` + \`V\`, or drop them on the chat. Up to ${limits.files} at a time, ${megabytes(limits.file)} MB each and ${megabytes(limits.allFiles)} MB together.
+- **Speak instead of typing:** press the microphone and talk. Your words appear in the message box, and grey words can still change. Press the red button when you are done, fix what is wrong and press **Send**. Or hold ${talkKeys} while you speak, let go when you are done, and press \`Enter\` to send. It understands English. The first time you press **Download** for TinyASR, a small speech model from Telegram, about ${packSize}. After that it works without internet. Your voice stays on this computer and is not saved.
 - **Stop** ends what the agent is doing. You can also write while it works, and it answers that next.
 - **The model** is the small button under the agent's name. Click it to choose another model or how much it thinks.
 - **The round meters** at the top show how much is left of your AI plan, when the AI tells the app.

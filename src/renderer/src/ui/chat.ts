@@ -1,4 +1,5 @@
 import type { AgentEvent, Doing, Live } from '../../../shared/agent-events'
+import { joined, talkKeys } from '../../../shared/speech'
 import { type Attached, type Message, type Thread, limits } from '../../../shared/town'
 import { allReady, attach, detach, letGo, photoNow, piecesOf, putBack, readPhoto, takePieces } from '../state/attach'
 import { chatOf, readChat, readOlder, say } from '../state/chats'
@@ -14,6 +15,7 @@ import { drawContext, freshLeft, leftBox } from './left'
 import { brainBox, brainButton } from './mind'
 import type { Shell } from './shell'
 import { stopButton } from './terminal'
+import { liveBox, makeVoice, voiceButton } from './voice'
 
 const short = (command: string) => {
   const line = command.trim().replace(/\s+/g, ' ')
@@ -202,13 +204,13 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     if (!hint) return
     const busy = isBusy(key)
     stage().querySelector<HTMLElement>('[data-halt]')!.hidden = !busy
-    const text = busy ? 'What you write now is answered next. Stop ends everything that was started here.' : hintOf(key)
+    const text = voice.hintOf(key) || (busy ? 'What you write now is answered next. Stop ends everything that was started here.' : hintOf(key))
     if (hint.textContent !== text) hint.textContent = text
   }
   const hintOf = (key: string) => {
     const channel = channels.find((c) => c.id === key)
     if (channel && !channel.members.length) return 'Nobody is in this channel yet. Add agents in Settings, and they can answer.'
-    return `Enter sends. Shift + Enter starts a new line.${channel ? ` ${nameOf(channel.lead) ?? 'The lead'} answers, and asks the others when that helps.` : ''}`
+    return `Enter sends. Shift + Enter starts a new line. Hold ${talkKeys} to speak.${channel ? ` ${nameOf(channel.lead) ?? 'The lead'} answers, and asks the others when that helps.` : ''}`
   }
   const shown = () => state.chat || null
   /** An agent did something. It can matter for any chat, so the open one is drawn again. */
@@ -233,7 +235,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     readOlder(key).then(() => redraw(key)).catch(failed('Older messages could not be read.')).finally(() => { turning = false })
   }
   const pinned = (key: string) => piecesOf(key).map(({ id, name, size, src, ready }) => clip(name, ready ? sizeOf({ size }) : 'Getting it ready…', src && `<img src="${src}" alt="">`, `<button type="button" data-detach="${id}" aria-label="Remove ${safe(name)}">✕</button>`)).join('')
-  const canSend = (key: string, text: string) => allReady(key) && Boolean(text.trim() || piecesOf(key).length)
+  const canSend = (key: string, text: string) => !voice.on(key) && allReady(key) && Boolean(text.trim() || piecesOf(key).length)
   const repin = (key: string) => {
     const form = showing(key) && stage().querySelector<HTMLElement>('.write')
     if (!form) return
@@ -295,13 +297,14 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const [top, writing] = [root.querySelector('.lines')?.scrollTop ?? 0, root.contains(document.activeElement)]
     root.innerHTML = `<div class="window talkbox${was && was !== key ? ' turn' : ''}" role="dialog" ${modal()} aria-label="${title}" tabindex="-1"><header>${back}${icon}<div><h2 title="${title}">${title}</h2>${under}</div>${tools}<button class="btn stop x" aria-label="Close" data-close>✕</button></header>
       <div class="room">${details && `<div class="extra" id="extra" hidden>${details}</div>`}<div class="lines" tabindex="0" role="log" aria-label="Messages"><div><ul class="said">${bubbles(key)}</ul><ul class="now" aria-live="off"></ul></div></div>
-      ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><ul class="pins clips" aria-label="Attached">${pinned(key)}</ul><input type="file" multiple hidden><button type="button" class="pin" data-attach title="Attach files. You can also paste or drop them here." aria-label="Attach files">${clipIcon}</button><textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${canSend(key, text) ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
+      ${closed ? '' : `<form class="write" data-form="chat" data-id="${key}"><div><ul class="pins clips" aria-label="Attached">${pinned(key)}</ul><input type="file" multiple hidden><button type="button" class="pin" data-attach title="Attach files. You can also paste or drop them here." aria-label="Attach files">${clipIcon}</button>${voiceButton}${liveBox}<textarea aria-label="Message" maxlength="${limits.message}" rows="2" placeholder="Write to ${title}">${safe(text)}</textarea><button type="button" class="btn stop" data-halt="${key}" hidden><span>Stop</span></button><button type="submit" class="btn go" ${canSend(key, text) ? '' : 'disabled'}><span>Send</span></button></div><p id="hint"></p></form>`}</div></div>`
     root.hidden = false
     develop(root)
     mark()
     berth()
     held = !calm
     drawn = ''
+    voice.draw()
     pulse(key)
     if (calm) root.querySelector('.lines')!.scrollTop = top
     if (calm && !writing) return
@@ -351,6 +354,27 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     talkbox(id, `${a} and ${b}`, pic('chat'), '<span>What these two wrote to each other. You can only read here.</span>', '', '', true)
   }
 
+  const voice = makeVoice({
+    form: () => writable(),
+    changed: (form) => {
+      sendButton(form).disabled = !canSend(form.dataset.id!, form.querySelector('textarea')!.value)
+      pulse(form.dataset.id!)
+    },
+    put: (key, words) => {
+      const area = showing(key) ? stage().querySelector<HTMLTextAreaElement>('.write textarea') : null
+      const all = joined(area?.value ?? unsent.get(key) ?? '', words)
+      const text = all.slice(0, limits.message)
+      if (all.length > text.length) tell('The message is full, so the last words were left out.')
+      unsent.set(key, text)
+      if (!area) return
+      area.value = text
+      typed(area.form!, text)
+      area.focus()
+      area.setSelectionRange(text.length, text.length)
+    },
+    send: (key) => { if (showing(key)) stage().querySelector<HTMLFormElement>('.write')?.requestSubmit() },
+    tell
+  })
   const typed = (form: HTMLElement, text: string) => {
     unsent.set(form.dataset.id!, text)
     sendButton(form).disabled = !canSend(form.dataset.id!, text)
@@ -362,7 +386,11 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     tell(`${agent.name} forgot your conversation.`)
   }))
   /** The buttons of a chat. */
-  const press = ({ halt, allow, deny, again, fresh: clean, starter, kill, id, attach: pick, detach: off, photo, copy: copied }: DOMStringMap) => {
+  const press = ({ halt, allow, deny, again, fresh: clean, starter, kill, id, attach: pick, detach: off, photo, copy: copied, voice: speak }: DOMStringMap) => {
+    if (speak !== undefined) {
+      voice.press()
+      return true
+    }
     if (copied !== undefined) return true
     if (pick !== undefined) {
       stage().querySelector<HTMLInputElement>('.write [type=file]')!.click()
