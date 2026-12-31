@@ -91,6 +91,18 @@ const copyText = (text: string) => {
   return done
 }
 
+/** Whether a message goes on where the one before it ended, so the name is not shown again. */
+const follows = (t: Message, before: Message | undefined) => {
+  if (!before || before.to !== t.to) return false
+  if (t.ran || before.ran) return before.name === t.name && ![t.who, before.who].includes('player') && [t, before].every((one) => one.ran || one.who !== 'note')
+  return before.who === t.who && before.name === t.name
+}
+/** The commands that belong in one box with the one at `i`: the same agent, the same day, nothing between. */
+const ranWith = (lines: Message[], i: number) => {
+  const end = lines.findIndex((one, n) => n > i && (!one.ran || one.name !== lines[i].name || dayOf(one.at) !== dayOf(lines[i].at)))
+  return lines.slice(i, end < 0 ? undefined : end)
+}
+
 /** What the chat needs from the window around it. */
 type Around = Omit<Shell, 'game'>
 
@@ -118,14 +130,23 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     return `${chat.more ? `<li class="older">${button('Show older messages', 'plain', 'data-older')}</li>` : ''}${chat.lines.map(bubble).join('')}`
   }
   const bubble = (t: Message, i: number, lines: Message[]) => {
-    const fresh = !lines[i - 1] || dayOf(lines[i - 1].at) !== dayOf(t.at)
-    return `${fresh ? `<li class="day"><span>${dayOf(t.at)}</span></li>` : ''}${words(t, fresh ? undefined : lines[i - 1])}`
+    const before = lines[i - 1]
+    const fresh = !before || dayOf(before.at) !== dayOf(t.at)
+    if (t.ran && !fresh && before.ran && before.name === t.name) return ''
+    return `${fresh ? `<li class="day"><span>${dayOf(t.at)}</span></li>` : ''}${t.ran ? ranBlock(ranWith(lines, i), fresh ? undefined : before) : words(t, fresh ? undefined : before)}`
   }
-  const ranLine = ({ id, name, ran }: Message) => {
+  const ranRow = ({ id, ran }: Message) => {
     const { command, output, code } = ran!
-    const who = channels.some((c) => c.id === state.chat) ? `${safe(name)} ran` : 'Ran'
     const long = short(command) !== command.trim() ? `<pre>${safe(command)}</pre>` : ''
-    return `<li class="ran"><details data-ran="${id}"><summary><span>${who} <code>${safe(short(command))}</code></span>${code ? `<em>Failed (${code})</em>` : ''}</summary>${long}<pre tabindex="0">${output.trim() ? safe(output) : 'No output.'}</pre></details></li>`
+    return `<details data-ran="${id}"><summary title="Show what came out"><code>${safe(short(command))}</code>${code === null ? '' : code ? `<em class="oops">Failed (${code})</em>` : '<em>Done</em>'}</summary>${long}<pre tabindex="0">${output.trim() ? safe(output) : 'No output.'}</pre></details>`
+  }
+  /** Commands an agent ran one after another, in one box. Of a long list the last ones are open. */
+  const ranBlock = (list: Message[], before: Message | undefined) => {
+    const who = residents.find((r) => r.name === list[0].name) ?? residents.find((r) => r.id === state.chat)
+    const more = follows(list[0], before)
+    const old = list.length > 5 ? list.slice(0, -4) : []
+    const rows = `${old.length ? `<details class="olds" data-ran="olds ${list[0].id}"><summary>${old.length} earlier commands</summary>${old.map(ranRow).join('')}</details>` : ''}${list.slice(old.length).map(ranRow).join('')}`
+    return `<li class="msg${more ? ' same' : ''}" title="${clockOf(list[0].at)}" style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('channel')}<div class="wide">${more ? '' : `<b>${safe(list[0].name)}</b>`}<div class="term"><p>Terminal<span>${list.length === 1 ? '1 command' : `${list.length} commands`}</span></p>${rows}</div></div></li>`
   }
   const attached = (files: Attached[]) => {
     const [photos, rest] = [files.filter((one) => one.picture), files.filter((one) => !one.picture)]
@@ -138,17 +159,16 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     else readPhoto(id).then((src) => { if (src) img.src = src }).catch((error: unknown) => console.error('A photo could not be read', error))
   })
   const words = (t: Message, before: Message | undefined) => {
-    if (t.ran) return ranLine(t)
     if (t.who === 'note') return `<li class="aside"><span>${safe(t.text)}</span></li>`
     const who = residents.find((r) => r.id === t.who)
-    const more = before?.who === t.who && before.name === t.name && before.to === t.to
+    const more = follows(t, before)
     const when = `title="${clockOf(t.at)}"`
     const to = t.to ? ` to ${safe(nameOf(t.to) ?? 'an agent')}` : ''
     const cut = t.stopped ? `<em>${t.text ? 'Stopped here' : 'Stopped before it answered'}</em>` : ''
     const text = `${t.text ? `<div class="say">${markdown(t.text).join('')}</div>` : ''}${cut}`
     const copy = t.text ? `<button class="copy" data-copy="${t.id}" aria-label="Copy message" title="Copy message">${copyIcon}</button>` : ''
-    if (t.who === 'player') return `<li class="msg me${more ? ' more' : ''}" ${when}>${copy}<div>${t.files ? attached(t.files) : ''}${text}</div></li>`
-    return `<li class="msg${more ? ' more' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('channel')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div>${copy}</li>`
+    if (t.who === 'player') return `<li class="msg me${more ? ' same' : ''}" ${when}>${copy}<div>${t.files ? attached(t.files) : ''}${text}</div></li>`
+    return `<li class="msg${more ? ' same' : ''}" ${when} style="--team:${who?.color ?? '#d9c7a4'}">${more ? '' : who ? face(who) : pic('channel')}<div>${more ? '' : `<b>${safe(who?.name ?? t.name)}${to}</b>`}${text}</div>${copy}</li>`
   }
 
   const askCards = (agent: Resident, live: Live) => {
@@ -156,23 +176,34 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const wish = (name: Doing, label: string) => (name in wishes ? wishes[name as keyof typeof wishes](label) : 'asks you for something.')
     return live.asks.map((a) => `<div class="card"><p><b>${who} ${safe(wish(a.name, a.label))}</b>${!a.why && (a.name === 'write' || a.name === 'edit') ? ` ${who} did not make this file.` : ''}</p>${!a.text ? '' : `<div class="wanted" tabindex="0">${safe(a.text)}</div>`}${a.why ? `<p class="reason">${safe(a.why)}</p>` : ''}${a.name === 'signin' ? `<p class="reason">Do it yourself in the browser of ${who}, with your own account. ${who} cannot see your password and waits.</p>` : ''}<div class="ask">${a.name === 'signin' ? button('Open the browser', 'info', `data-web="open" data-n="${agent.id}"`) : ''}${button(answers(a.name)[0], 'stop', `data-deny="${a.request}"`)}${button(answers(a.name)[1], 'go', `data-allow="${a.request}"`)}</div></div>`).join('')
   }
-  const act = (live: Live) => (live.status === 'tool' && live.tool ? safe(doing[live.tool.name](live.tool.label)) : '')
-  const doingLine = (text: string) => `<span class="doing"><i></i>${text}</span>`
-  const runningLines = (agent: Resident, live: Live) => live.running.map(({ id, command }) => `<div class="job">${doingLine(`Runs in the background: ${safe(short(command))}`)}${stopButton(agent.id, id)}</div>`).join('')
+  const did = ({ name, label }: NonNullable<Live['tool']>) => safe(doing[name](label))
+  const doingLine = (text: string, more = '') => `<p class="doing"><i></i><strong>${text}</strong>${more && `<span>${more}</span>`}</p>`
+  const commandLine = (command: string) => `<div class="term"><pre tabindex="0"><code>${safe(command.trim())}</code></pre></div>`
+  /** Says that an agent works, and with what. A command stands below in full. */
+  const workLines = (live: Live) => {
+    const tool = live.status === 'tool' ? live.tool : null
+    const deeds = live.deeds.length ? `<ul class="deeds">${live.deeds.map((one) => `<li>${did(one)}</li>`).join('')}</ul>` : ''
+    if (live.status === 'queued') return doingLine('Waiting until another agent is done')
+    if (live.status === 'needs_user') return deeds
+    if (live.status !== 'thinking' && !tool) return live.status === 'tool' ? deeds + doingLine('Working') : ''
+    if (tool?.name === 'run') return `${deeds}${doingLine('Working', 'Running a command in the terminal')}${commandLine(tool.label)}`
+    return deeds + doingLine('Working', tool ? did(tool) : live.text ? 'Writing the answer' : 'Thinking')
+  }
+  const runningLines = (agent: Resident, live: Live) => live.running.map(({ id, command }) => `<div class="job"><div>${doingLine('Still running in the background')}${commandLine(command)}</div>${stopButton(agent.id, id)}</div>`).join('')
   /** An agent that writes in this chat right now. */
   const present = (key: string, agent: Resident, live: Live) => {
     const who = safe(agent.name)
     const error = live.error && `<div class="card bad"><p>${safe(live.error.text)}</p><div class="ask">${['signin', 'model', 'billing'].includes(live.error.trouble) ? button('App Settings', 'info', `data-settings="${live.error.trouble === 'model' ? 'agents' : 'ai'}"`) : ''}${button('Try again', 'go', `data-again="${key}"`)}</div></div>`
-    const now = live.status === 'queued' ? 'Waiting until another agent is done' : live.status === 'tool' ? act(live) : live.status === 'thinking' && !live.text ? 'Thinking' : ''
-    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${who}</b>${live.text ? `<div class="say typing" data-who="${agent.id}"></div>` : ''}${now ? doingLine(now) : ''}${askCards(agent, live)}${error || ''}${runningLines(agent, live)}</div></li>`
+    const more = chatOf(key)?.lines.at(-1)?.ran && chatOf(key)?.lines.at(-1)?.name === agent.name
+    return `<li class="msg${more ? ' same' : ''}" style="--team:${agent.color}">${more ? '' : face(agent)}<div class="wide">${more ? '' : `<b>${who}</b>`}${live.text ? `<div class="say typing" data-who="${agent.id}"></div>` : ''}${workLines(live)}${askCards(agent, live)}${error || ''}${runningLines(agent, live)}</div></li>`
   }
   /** An agent that is busy somewhere else, but because of this chat, or although you wait for it here. */
   const elsewhere = (key: string, agent: Resident, live: Live) => {
     if (live.status === 'error') return ''
     const { root, from } = live.task!
-    const own = root.id === key ? act(live) || (live.status === 'queued' ? 'Waiting for its turn' : 'Working on it')
-      : `Busy ${root.kind === 'channel' ? `in ${safe(channels.find((c) => c.id === root.id)?.name ?? 'a channel')}` : `with something for ${safe(nameOf(from) ?? 'another agent')}`}`
-    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div><b>${safe(agent.name)}</b>${doingLine(own)}${askCards(agent, live)}</div></li>`
+    const own = root.id === key ? workLines(live)
+      : doingLine(`Busy ${root.kind === 'channel' ? `in ${safe(channels.find((c) => c.id === root.id)?.name ?? 'a channel')}` : `with something for ${safe(nameOf(from) ?? 'another agent')}`}`)
+    return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div class="wide"><b>${safe(agent.name)}</b>${own}${askCards(agent, live)}</div></li>`
   }
   /** What is going on right now, under the saved messages. */
   const current = (key: string) => {
