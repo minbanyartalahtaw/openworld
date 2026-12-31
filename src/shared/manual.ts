@@ -275,7 +275,7 @@ To use less, choose a smaller model, less thinking, or start fresh with **Forget
 - **AI Provider:** which AI your agents may use
 - **Agents:** the model and thinking for all agents, how many work at once, and a list of your agents where you can change the model of each one
 - **Usage and limits:** what was used on each day, and the limit for one message
-- **General:** **Time of day when the app opens**, **Text size** and **Picture quality**. If the town is slow, set the picture quality to **Low**.
+- **General:** **Time of day when the app opens**, **Text size** and **Picture quality**. **Automatic** fits the picture to the speed of your computer, and **High** always keeps it sharp. If the town is slow, choose **Low**.
 - **Data and about:** where your data is, the version of the app, and **Check for updates**
 
 ## Update the app

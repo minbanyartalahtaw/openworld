@@ -48,8 +48,8 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     return `<section class="way ${on ? 'on' : ''}" ${joining ? 'inert' : ''}><h3>${safe(name)} <b class="chip ${tone}">${chip}</b></h3><p>${safe(on ? p.account : about)}</p>${keeps ? `<p>${keeps}</p>` : ''}${trouble.at === at ? `<p class="wrong" role="alert">${safe(trouble.text)}</p>` : ''}${id === 'key' && !kept ? form : ''}${acts ? `<div class="ask">${acts}</div>` : ''}</section>`
   }
   const services = () => brains.providers.map((p) => p.ways.map((way) => wayBox(p, way)).join('')).join('') || '<p>Looking for AI providers…</p>'
-  const choices = (what: 'opens' | 'text' | 'picture', title: string, all: readonly Settings[typeof what][], about: string) =>
-    `<h3>${title}</h3><div class="seg" role="group" aria-label="${title}">${all.map((one) => `<button id="pick-${what}-${one}" data-choice="${what}" value="${one}" aria-pressed="${brains.settings[what] === one}">${names[one]}</button>`).join('')}</div><p class="note">${about}</p>`
+  const choices = (what: 'opens' | 'text' | 'picture', title: string, all: readonly Settings[typeof what][]) =>
+    `<li><b>${title}</b><select class="field" id="pick-${what}" data-mind="${what}" aria-label="${title}">${all.map((one) => option(one, names[one], brains.settings[what])).join('')}</select></li>`
 
   const pages: Record<Section, () => [body: string, note?: string | undefined]> = {
     ai: () => [`<div id="services">${services()}</div>`, privacyNote],
@@ -65,9 +65,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
       const amounts = [...new Set([...budgets, budget])].sort((a, b) => a - b).map((n) => option(String(n), `$${n.toFixed(2)}`, String(budget))).join('')
       return [`${usageGraph(report?.days ?? null, span)}<div class="mind" data-of="town">${select('budget', 'Most one message may cost', amounts)}</div>${costHelp}`]
     },
-    general: () => [choices('opens', 'Time of day when the app opens', ['last', ...times], 'You can still change the time in the town.')
-      + choices('text', 'Text size', textNames, 'For windows, chats, buttons and the names in the town.')
-      + choices('picture', 'Picture quality', pictures, 'Automatic fits the picture to the speed of your computer. Low is for slow computers. High always keeps the sharpest picture.')],
+    general: () => [`<ul class="staff" data-of="town">${choices('opens', 'Time of day when the app opens', ['last', ...times])}${choices('text', 'Text size', textNames)}${choices('picture', 'Picture quality', pictures)}</ul>`],
     about: () => [`<h3>Your data</h3><p>Your agents, chats, files and settings are saved in this folder on your computer.</p><p class="brief gap">${safe(info?.dataRoot ?? 'Looking…')}</p><div class="ask">${button('Open the folder', 'info', 'data-root')}</div>
       <h3>About</h3><ul class="facts"><li><b>App</b><span>${safe(info?.name ?? '')}</span></li><li><b>Version</b><span>${safe(info?.version ?? '')}</span></li></ul>
       <h3>Updates</h3>${aboutUpdate(update)}`]
