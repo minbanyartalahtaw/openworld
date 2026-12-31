@@ -261,7 +261,7 @@ A larger model is better at hard work, and a smaller one is faster and uses less
   },
   {
     id: 'usage', title: 'Usage and limits', about: 'What your agents use, and how to keep it small.',
-    text: `Open **App Settings**, then **Usage and limits**, to see **Today** and **This month**. The amounts in dollars are an estimate. If you use a plan, you do not pay them on top.
+    text: `Open **App Settings**, then **Usage and limits**, to see a line with the tokens your agents used on each day. Choose **7 days**, **1 month** or **2 months**, and point at the line to read one day. Tokens are the pieces of text the AI reads and writes. The cost is an estimate, not a bill: the app adds up what every answer costs at API prices, from all your AI providers. With a plan or a free model you do not pay it on top. With an API key you pay the provider.
 
 - **Most one message may cost:** when one message reaches this limit, the agents stop.
 - **Agents working at once:** from ${atOnceLimits.least} to ${atOnceLimits.most}. The others wait for their turn. You find it in **App Settings** under **Agents**.
@@ -274,7 +274,7 @@ To use less, choose a smaller model, less thinking, or start fresh with **Forget
 
 - **AI Provider:** which AI your agents may use
 - **Agents:** the model and thinking for all agents, how many work at once, and a list of your agents where you can change the model of each one
-- **Usage and limits:** what was used, and the limit for one message
+- **Usage and limits:** what was used on each day, and the limit for one message
 - **General:** **Time of day when the app opens**, **Text size** and **Picture quality**. If the town is slow, set the picture quality to **Low**.
 - **Data and about:** where your data is, the version of the app, and **Check for updates**
 

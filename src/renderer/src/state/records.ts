@@ -24,8 +24,8 @@ export const clockOf = (at: number) => {
   return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`
 }
 
+export const shortNumber = (n: number) => n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 /** What many answers used, as numbers that are quick to read, such as “18.6K”, each with its name. The money is always an estimate. */
 export const sumParts = ({ answers, tokens, usd }: Sum): [value: string, name: string][] => {
-  const short = (n: number) => n.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
-  return [[short(answers), answers === 1 ? 'answer' : 'answers'], [short(tokens), 'tokens'], [usd > 0 && usd < 0.01 ? '< $0.01' : `$${usd.toFixed(2)}`, 'estimated cost']]
+  return [[shortNumber(answers), answers === 1 ? 'answer' : 'answers'], [shortNumber(tokens), 'tokens'], [usd > 0 && usd < 0.01 ? '< $0.01' : `$${usd.toFixed(2)}`, 'estimated cost']]
 }

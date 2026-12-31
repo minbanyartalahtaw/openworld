@@ -112,7 +112,10 @@ export interface Fill { used: number; size: number }
 export interface Sum { answers: number; tokens: number; usd: number }
 /** One limit of the plan you are signed in with. `left` is in percent, and `resets` is when it is full again. */
 export interface PlanLimit { provider: string; name: string; short: string; left: number; resets: number | null }
-export interface UsageReport { today: Sum; month: Sum; agents: Record<string, Sum> }
+/** How many days of use the app can show. */
+export const usageDays = 60
+/** `days` starts with the oldest day and ends with today. */
+export interface UsageReport { days: Sum[]; agents: Record<string, Sum> }
 
 /** One line of an agent's activity list. `other` is another agent, when there is one. */
 export interface Activity { id: number; at: number; kind: 'asked' | 'was_asked' | 'answered' | 'got_reply' | 'stopped' | 'remembered' | 'forgot' | 'used_skill' | 'saved_skill' | 'removed_skill' | 'ran'; other: { id: string; name: string } | null; channel: string | null; why: string }

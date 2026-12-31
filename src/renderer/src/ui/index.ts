@@ -13,6 +13,7 @@ import { makeAgents } from './agents'
 import { makeBrowser } from './browser'
 import { makeChannels } from './channels'
 import { makeChat } from './chat'
+import type { Span } from './graph'
 import { makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
 import { icons } from './icons'
@@ -275,6 +276,7 @@ export const startUi = (game: Game) => {
     else if (hit.dataset.rekey) settings.connect(hit.dataset.rekey, 'key')
     else if (section) settings.show(section as Section)
     else if (choice) settings.pick(choice, hit.value)
+    else if (hit.dataset.span) settings.look(Number(hit.dataset.span) as Span)
     else if (brain) mind.pick(brain)
     else if ('root' in hit.dataset) attempt(() => api().app.openFolder(), () => {})
     else if (usage) mind.usage(usage)

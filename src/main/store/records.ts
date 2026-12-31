@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { Activity, Sum, UsageReport } from '../../shared/agent-events'
+import { type Activity, type Sum, type UsageReport, usageDays } from '../../shared/agent-events'
 
 /** One answer, or one summary of a channel, and what it used. */
 export interface Used {
@@ -27,13 +27,13 @@ export class Records {
       .run(agent, message, chain, kind, provider, model, read, cached, written, usd, ms, time)
   }
 
-  /** Days and months are those of this computer's clock. */
+  /** Days are those of this computer's clock. */
   report(now = new Date()): UsageReport {
-    const since = (time: Date): Sum => toSum(this.db.prepare(`SELECT ${sums} FROM usage WHERE created_at >= ?`).get(time.getTime()))
+    const between = this.db.prepare(`SELECT ${sums} FROM usage WHERE created_at >= ? AND created_at < ?`)
+    const start = (back: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).getTime()
     const rows = this.db.prepare(`SELECT agent_id, ${sums} FROM usage WHERE agent_id IS NOT NULL GROUP BY agent_id`).all()
     return {
-      today: since(new Date(now.getFullYear(), now.getMonth(), now.getDate())),
-      month: since(new Date(now.getFullYear(), now.getMonth(), 1)),
+      days: Array.from({ length: usageDays }, (_, i) => usageDays - 1 - i).map((back) => toSum(between.get(start(back), start(back - 1)))),
       agents: Object.fromEntries(rows.map((row) => [row['agent_id'] as string, toSum(row)]))
     }
   }

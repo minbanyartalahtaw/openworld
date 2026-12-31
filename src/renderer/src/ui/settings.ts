@@ -6,8 +6,9 @@ import { readUsage } from '../state/records'
 import { api } from '../state/store'
 import { residents } from '../state/town'
 import { update } from '../state/update'
+import { type Span, usageGraph, watchGraph } from './graph'
 import { button, find, pic, safe } from './html'
-import { type makeMind, costNote, lists, option, select, staffList, sums } from './mind'
+import { type makeMind, lists, option, select, staffList } from './mind'
 import type { Shell } from './shell'
 import { aboutUpdate } from './update'
 
@@ -25,6 +26,8 @@ const privacyNote = 'What you write to an agent, and the files it reads for you,
 export const makeSettings = ({ panel, state, open, tell, attempt, touch, scroller, tally }: Shell, mind: ReturnType<typeof makeMind>, linkedAnew: () => void) => {
   let section: Section = 'ai'
   let report: UsageReport | null = null
+  let span: Span = 7
+  watchGraph(panel, () => report?.days.slice(-span) ?? [])
   let info: AppInfo | null = null
 
   let joining = ''
@@ -58,7 +61,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     usage: () => {
       const { budget } = brains.settings
       const amounts = [...new Set([...budgets, budget])].sort((a, b) => a - b).map((n) => option(String(n), `$${n.toFixed(2)}`, String(budget))).join('')
-      return [`<h3>Today</h3>${report ? sums(report.today) : '<p>Looking…</p>'}<h3>This month</h3>${report ? sums(report.month) : '<p>Looking…</p>'}<h3>Limit</h3><div class="mind" data-of="town">${select('budget', 'Most one message may cost', amounts)}<p>When one message reaches this limit, the agents stop.</p></div>`, costNote]
+      return [`${usageGraph(report?.days ?? null, span)}<div class="mind" data-of="town">${select('budget', 'Most one message may cost', amounts)}</div>`]
     },
     general: () => [choices('opens', 'Time of day when the app opens', ['last', ...times], 'You can still change the time in the town.')
       + choices('text', 'Text size', textNames, 'For windows, chats, buttons and the names in the town.')
@@ -175,6 +178,10 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
   const removeKey = (provider: string) => drop(() => api().providers.removeKey({ provider }), () => 'The key was removed.')
 
   const renew = () => redraw('about')
+  const look = (days: Span) => {
+    span = days
+    redraw('usage')
+  }
 
-  return { show, renew, welcome, pick, connect, disconnect, removeKey, typed, refresh }
+  return { show, renew, look, welcome, pick, connect, disconnect, removeKey, typed, refresh }
 }

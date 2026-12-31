@@ -108,7 +108,7 @@ test('an agent asks another one, ends its turn, and is woken by the answer', asy
   expect(turnsOf('Ann').map((turn) => [turn.keep, turn.session])).toEqual([[true, null], [true, 'Ann']])
   expect(turnsOf('Ann')[1].spent).toBeCloseTo(0.01)
   expect(store.agents.brief(b).talk.session).toBeNull()
-  expect(store.records.report().today).toMatchObject({ answers: 3, tokens: 330 })
+  expect(store.records.report().days.at(-1)).toMatchObject({ answers: 3, tokens: 330 })
   expect(store.readMessages({ kind: 'agent', id: a }, null).messages[2].use).toMatchObject({ model: 'small', tokens: 110, usd: 0.01 })
   // The log says who and when, never what.
   const db = (store.records as unknown as { db: { prepare: (sql: string) => { all: () => object[] } } }).db
