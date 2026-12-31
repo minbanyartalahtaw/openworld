@@ -166,6 +166,7 @@ Need help? Press the **?** button at the bottom left of the town, click one of y
 - Agents, chats, memories and files are saved on your computer. Open World has no server of its own.
 - What you write to an agent, and what it needs to answer, such as its instructions, memories, attached photos and the files it reads, goes to the AI provider of the model you chose (Anthropic or OpenCode) after you connect.
 - An agent can have its own browser, which is off at first. It has its own sign-ins and never uses those of your Chrome, Firefox, Brave, Edge or Safari. What an agent reads on a page goes to the same AI provider too.
+- An agent can search the web and read public pages without its browser. The words of the search and the addresses of the pages go to the search service [Exa](https://exa.ai), without an account.
 - An API key is saved encrypted and is never shown again.
 - On Linux, everything is in `~/.config/Open World/`, and `npm run dev` uses the `dev` folder inside it. To make a backup, close the app and copy that folder.
 

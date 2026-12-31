@@ -20,7 +20,7 @@ Prerequisite: Phase 8 done.
 - `src/main/browser/`: one own session per agent (`persist:agent-<id>`), at most 8 tabs,
   sandboxed `WebContentsView`s over the app window. No device rights, no notifications,
   no pages with a broken certificate. The home network is blocked, this computer needs a yes.
-- `src/main/agents/browse.ts`: `open_page`, `read_page`, `press`, `type_text`, `move_page`,
+- `src/main/agents/browse.ts`: `start_browser`, which unlocks the others for one answer, `open_page`, `read_page`, `press`, `type_text`, `move_page`,
   `use_tab`, `ask_sign_in`. Pages reach the agent as text with numbers, never as orders.
 - `src/renderer/src/ui/browser.ts`: the computer. The column shows pictures; in full size main draws the page over the glass.
 - `src/main/agents/secrets.ts`, `commands.ts`, `permissions.ts`: real browsers and their
