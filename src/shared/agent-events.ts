@@ -38,17 +38,24 @@ export type AgentEvent =
 export interface Running { id: string; command: string }
 export interface TerminalReady { own: boolean; full: boolean; why: string }
 
+interface Deed { name: Doing; label: string }
+const mostDeeds = 3
 /** Everything about an agent's turn that is not saved yet. */
 export interface Live {
   task: Task | null
   status: AgentStatus
   text: string
-  tool: { name: Doing; label: string } | null
+  tool: Deed | null
+  /** What it did before that, newest last. Commands are not here, because the chat keeps those as messages. */
+  deeds: Deed[]
   asks: { request: string; name: Doing; label: string; text?: string; why?: string }[]
   error: { trouble: Trouble; text: string } | null
   running: Running[]
 }
-const quiet: Live = { task: null, status: 'idle', text: '', tool: null, asks: [], error: null, running: [] }
+const quiet: Live = { task: null, status: 'idle', text: '', tool: null, deeds: [], asks: [], error: null, running: [] }
+/** The list after the agent goes on to something else. */
+const past = ({ tool, deeds }: Live, next?: Deed): Deed[] =>
+  !tool || tool.name === 'run' || (tool.name === next?.name && tool.label === next.label) ? deeds : [...deeds, tool].slice(-mostDeeds)
 
 /** The turn after one more event. Null when there is nothing left to show. Main and the page both use it. */
 export function follow(live: Live | null | undefined, event: AgentEvent): Live | null {
@@ -57,14 +64,14 @@ export function follow(live: Live | null | undefined, event: AgentEvent): Live |
     case 'start': return { ...quiet, running: now.running, task: event.task }
     case 'status':
       if (event.status === 'idle' || event.status === 'done') return now.running.length ? { ...quiet, running: now.running } : null
-      return { ...now, status: event.status, tool: event.status === 'thinking' ? null : now.tool, error: event.status === 'error' ? now.error : null }
+      return { ...now, status: event.status, ...(event.status === 'thinking' && { tool: null, deeds: past(now) }), error: event.status === 'error' ? now.error : null }
     case 'text_delta': return { ...now, text: now.text + event.text }
-    case 'message_done': return { ...now, text: '', tool: null }
-    case 'tool_use': return { ...now, tool: { name: event.name, label: event.label } }
+    case 'message_done': return { ...now, text: '', tool: null, deeds: [] }
+    case 'tool_use': return { ...now, tool: { name: event.name, label: event.label }, deeds: past(now, event) }
     case 'permission_request': return { ...now, asks: [...now.asks, { request: event.request, name: event.name, label: event.label, ...(event.text !== undefined && { text: event.text }), ...(event.why && { why: event.why }) }] }
     case 'permission_done': return { ...now, asks: now.asks.filter((ask) => ask.request !== event.request) }
-    case 'command_started': return { ...now, tool: { name: 'run', label: event.command } }
-    case 'command_done': return { ...now, tool: now.tool?.name === 'run' ? null : now.tool }
+    case 'command_started': return { ...now, tool: { name: 'run', label: event.command }, deeds: past(now) }
+    case 'command_done': return { ...now, tool: now.tool?.name === 'run' ? null : now.tool, deeds: [] }
     case 'running': return event.commands.length || now.status !== 'idle' ? { ...now, running: event.commands } : null
     case 'error': return { ...quiet, running: now.running, task: now.task, status: 'error', error: { trouble: event.trouble, text: event.text } }
   }
