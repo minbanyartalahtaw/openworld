@@ -182,7 +182,7 @@ A new agent starts with **Full computer**. If you do not need that, choose **Own
 - **Add a folder** lets the agent see one of your folders. **Look only** means it cannot change anything there, and **Can change** means it can.
 - **Step limit** is how many steps fit in one answer.
 
-Risky things always ask you first, such as deleting files outside its own folders, installing for the whole computer or using \`sudo\`. In the chat each command is one line. Click it to see what came out.`
+Risky things always ask you first, such as deleting files outside its own folders, installing for the whole computer or using \`sudo\`. While an agent works, its chat says **Working** and what it does right now, with the command it runs. Finished commands stay in a **Terminal** box with **Done** or **Failed**. Click one to see what came out.`
   },
   {
     id: 'browser', title: 'Browser and web search', about: 'Searching the web, the agent’s own web browser, and signing in to websites.',
