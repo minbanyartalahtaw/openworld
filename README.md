@@ -40,8 +40,10 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 | ![Inside your own house, with places for agents, channels, skills and settings](docs/images/my-house.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
 | **Messages, in the dark look** | **Settings beside the chat** |
 | ![The Messages view in its dark look, with chats sorted into groups](docs/images/dark.jpg) | ![The settings of Garden Helper next to the open chat](docs/images/settings.jpg) |
+| **The commands it runs, in the open** | **Ready layouts, to start with a finished town** |
+| ![Garden Helper shows two finished commands in a box called Terminal](docs/images/terminal.jpg) | ![The page Ready layouts, with a small map of each of the six towns](docs/images/gallery.jpg) |
 | **The Library, with everything they made** | **Layout, to build the town you like** |
-| ![The Library with files from different agents](docs/images/library.jpg) | ![Layout mode, with tools to move, draw streets, decorate and erase](docs/images/layout.jpg) |
+| ![The Library with files from different agents](docs/images/library.jpg) | ![Layout mode in the Round town, with tools to move, draw streets, decorate and erase, and the button Ready layouts](docs/images/layout.jpg) |
 | **Morning** | **Afternoon** |
 | ![The town in the morning, with light mist](docs/images/morning.jpg) | ![The town on a bright afternoon](docs/images/afternoon.jpg) |
 | **Evening** | **Midnight** |
@@ -131,7 +133,7 @@ chmod +x open-world-0.1.0-beta.4-x86_64.AppImage
 
 ## Connect an AI
 
-Your agents need an AI to answer. Pick one in the app and press **Connect**. You can use Claude and OpenCode together, with a different model for each agent.
+Your agents need an AI to answer. Pick one in the app and press **Connect**. Point at the **!** next to a name to read what it needs and costs. You can use Claude and OpenCode together, with a different model for each agent.
 
 | Choice | What you need | Who pays |
 |---|---|---|
