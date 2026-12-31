@@ -17,6 +17,7 @@ import type { Span } from './graph'
 import { makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
 import { icons } from './icons'
+import { makeLayouts } from './layouts'
 import { makeLibrary } from './library'
 import { makeManual } from './manual'
 import { makeMessages } from './messages'
@@ -100,7 +101,8 @@ export const startUi = (game: Game) => {
   const terminal = makeTerminal(shell)
   const browser = makeBrowser(shell, chat.askCards)
   const agents = makeAgents(shell, terminal.refresh)
-  const planner = startPlanner(game, hud, () => {
+  const maps = makeLayouts(shell)
+  const planner = startPlanner(game, hud, maps, () => {
     frame()
     tally()
   }, (ref, fresh) => {
@@ -252,7 +254,7 @@ export const startUi = (game: Game) => {
     if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill], [data-photo], [data-copy]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
-    if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
+    if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || maps.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
     const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, meet, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))

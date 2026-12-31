@@ -6,6 +6,7 @@ import type { Game } from '../world/game'
 import { decors, isStreet, now, read, streets, write } from '../world/plan'
 import { pic } from './html'
 import { pavingOf } from './icons'
+import type { Layouts } from './layouts'
 
 const tools: [Tool, string, string][] = [['move', 'house', 'Move'], ['street', 'road', 'Streets'], ['decor', 'tree', 'Decorate'], ['erase', 'broom', 'Erase']]
 const widths: [Brush, string][] = [['thin', 'Narrow'], ['wide', 'Wide'], ['area', 'Fill area']]
@@ -23,7 +24,7 @@ const placing = 'Click a thing in the tray, then click the grass. Or drag it fro
 const part = (title: string, body: string, side = '') => `<section class="part"><header><h3>${title}</h3>${side}</header>${body}</section>`
 const plain = (text: string, act: string, off = false, tone = 'plain') => `<button class="btn ${tone}" data-act="${act}" ${off ? 'disabled' : ''}><span>${text}</span></button>`
 
-export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void, onPlace: (ref: string, add: boolean) => void, card: (ref: string) => { icon: string; name: string }) => {
+export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChange: () => void, onPlace: (ref: string, add: boolean) => void, card: (ref: string) => { icon: string; name: string }) => {
   const { design } = game
   const box = document.createElement('div')
   box.className = 'planner'
@@ -71,7 +72,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
     const cut = game.places.filter((p) => !p.joined).length
     const state = word || design.note || (stock ? `${stock} left to place` : cut ? `${cut} ${cut === 1 ? 'place has' : 'places have'} no street at the door` : saved ? 'Every place has a street. Map saved.' : 'Saving does not work right now. Use Save to file.')
     box.innerHTML = `<div class="plate"><h2>Layout mode</h2><p>${design.tool === 'move' && stock ? placing : help[design.tool]}${design.tool === 'move' && !stock && now.plan.homes.some((_, i) => !ownerAt(i) && !now.plan.away.has(`h${i}`)) ? ' Light squares are free places for new agents.' : ''}</p><p class="state ${design.note || (!word && !stock && (cut || !saved)) ? 'warn' : ''}" role="status">${state}</p></div>
-      <div class="files">${plain('Starter map', 'first')}${plain('Save to file', 'save')}${plain('Open a file', 'load')}${plain('Clear all', 'wipe', !roads.size && !decor.size && !game.places.length, 'stop')}</div>
+      <div class="files">${plain('Ready layouts', 'ready', false, 'main')}${plain('Save to file', 'save')}${plain('Open a file', 'load')}${plain('Clear all', 'wipe', !roads.size && !decor.size && !game.places.length, 'stop')}</div>
       <div class="tray"><div class="options">${options()}</div><div class="line"><div class="kit">${tools.map(([id, icon, text]) => `<button class="tile" data-tool="${id}" aria-pressed="${design.tool === id}">${pic(icon)}<span>${text}</span>${id === 'move' && stock ? `<i class="left">${stock}</i>` : ''}</button>`).join('')}</div><div class="ends">${plain('Undo', 'undo', !design.canUndo)}${plain('Redo', 'redo', !design.canRedo)}${plain('Done', 'done', false, 'go')}</div></div></div>`
     if (active) for (const [name, value] of Object.entries(active)) box.querySelector<HTMLElement>(`[data-${name}="${value}"]`)?.focus()
     const line = box.querySelector('.stock, .decors')
@@ -136,7 +137,10 @@ export const startPlanner = (game: Game, hud: HTMLElement, onChange: () => void,
   const acts: Record<string, () => void> = {
     turn: () => design.turn(), repave: () => design.repave(), undo: () => design.undo(), redo: () => design.redo(),
     wipe: () => say('The map is clean. Your agents and chats are safe in the tray. Undo brings the map back.', () => design.wipe()),
-    first: () => say('Back to the starter map. Undo brings yours back.', () => design.first()),
+    ready: () => maps.show((plan, name) => {
+      say(`${name} is on the map. Change anything you like. Undo brings your old map back.`, () => design.swap(plan))
+      game.whole()
+    }),
     seat: () => {
       const left = design.seat()
       say(left ? `No room for ${left} more. Erase some streets, then try again.` : 'Everything has a place. Press Done when you like it.', draw)

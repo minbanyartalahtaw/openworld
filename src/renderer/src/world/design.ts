@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Decor, Spot, Street } from '../../../shared/town'
 import { ownerAt } from '../state/town'
 import { clearPlan, seatAll, settleSpots, trayOf } from './homes'
-import { type Plan, type Rect, cellAt, cell, cellsOf, cols, fits, inside, key, middle, now, place, placed, putAway, room, rows, settleAt, sizeOf, spotOf, taken, townPlan } from './plan'
+import { type Plan, type Rect, cellAt, cell, cellsOf, cols, fits, inside, key, middle, now, place, placed, putAway, room, rows, settleAt, sizeOf, spotOf, taken } from './plan'
 import { type V2, isMesh } from './style/shapes'
 import { ghost, laneOf } from './village'
 
@@ -288,10 +288,6 @@ export class Design {
   repave() {
     const { street } = this
     if ([...now.plan.roads.values()].some((s) => s !== street)) this.change((plan) => { for (const k of plan.roads.keys()) plan.roads.set(k, street) })
-  }
-
-  first() {
-    this.swap(townPlan())
   }
 
   swap(plan: Plan) {

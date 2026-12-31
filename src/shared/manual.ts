@@ -227,7 +227,9 @@ ${prices}`
 - **Decorate:** choose a tree, a flower or something you bought, and click where it goes.
 - **Erase:** drag over streets or decorations to remove them. Houses and channels go to the tray, and you can place them again.
 
-**Undo** and **Redo** go back and forward. **Place all for me** finds a place for everything in the tray. **Starter map** brings back the first map, and **Clear all** makes it empty. With **Save to file** and **Open a file** you can keep a map and use it again. The saved file is only for this app: it is not a picture and cannot be printed.
+**Ready layouts** shows six towns that are already made, each with room for 100 houses: **Starter town**, **Round town**, **Four villages**, **Big park**, **Main street** and **Forest**. Click one and your agents and channels move in. After that you can change everything, and **Undo** brings your old map back.
+
+**Undo** and **Redo** go back and forward. **Place all for me** finds a place for everything in the tray. **Clear all** makes the map empty. With **Save to file** and **Open a file** you can keep a map and use it again. The saved file is only for this app: it is not a picture and cannot be printed.
 
 Hold right click to move the view while you work.`
   },
