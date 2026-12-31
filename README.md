@@ -13,7 +13,7 @@
 
 <sub>Beta: things can still change or break. Nobody has tried the Mac version on a real Mac yet. Windows is planned.</sub>
 
-[How to install](#how-to-install) · [Connect an AI](#connect-an-ai) · [Your data](#your-data) · [For developers](#for-developers)
+[Choose your layout](#choose-your-layout) · [How to install](#how-to-install) · [Connect an AI](#connect-an-ai) · [Your data](#your-data) · [For developers](#for-developers)
 
 ![A sunny town where agents meet in circles between their houses](docs/images/town.jpg)
 
@@ -52,6 +52,25 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 </details>
 
 <sub>The pictures show sample agents, conversations and files. "Open World" is a working title and may change.</sub>
+
+## Choose your layout
+
+Start with one of six ready towns. Each has room for 100 houses, one for every agent you can have.
+
+| Starter town | Round town |
+|---|---|
+| ![A small town with straight streets around the houses](docs/images/layout-starter.jpg) | ![Round streets with rings of houses around the middle](docs/images/layout-round.jpg) |
+| Streets grow when agents move in | Rings of houses around the middle |
+| **Four villages** | **Big park** |
+| ![Four groups of houses, each around its own green](docs/images/layout-villages.jpg) | ![Houses on all sides of one large park with trees](docs/images/layout-park.jpg) |
+| Four small villages, each with a green | All houses stand around one park |
+| **Main street** | **Forest** |
+| ![One wide street through the town, with side streets full of houses](docs/images/layout-main.jpg) | ![Houses along winding paths between many trees](docs/images/layout-forest.jpg) |
+| One wide street with side streets | Winding paths between many trees |
+
+Open **Layout**, press **Ready layouts** and choose one. Your agents move along with it. After that you can change everything: move houses, draw streets and place decorations. Not what you wanted? **Undo** brings your old map back.
+
+<sub>The pictures show each town with 90 sample agents and 6 channels.</sub>
 
 ## Make the town yours
 
