@@ -28,7 +28,16 @@ export interface Seat {
   ask: (what: Doing, label: string, text: string, why?: string) => Promise<boolean>
   /** From here on the turn holds text that is not from the user. */
   mix: () => void
+  /** The words that this turn answers. */
+  wish: () => string
+  /** Whether the light web tools failed in this turn. */
+  stuck: () => boolean
 }
+
+const reasons = ['open', 'show', 'act', 'unreadable'] as const
+const lightly = 'The browser stays closed, because looking something up does not need it. Use search_web, and read_web_page for more. That holds for the weather, news, prices, facts and the like, also when you used the browser for them before.'
+const closed = 'Your browser is closed in this answer. To look something up, use search_web. Only when the user asks for the browser, wants to see a page, or needs you to click or sign in, open it with start_browser first.'
+const bare = (text: string): string => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
 
 type Answer = { ok: boolean; text: string }
 const no = (text: string): Answer => ({ ok: false, text })
@@ -42,7 +51,8 @@ const denied = 'The user said no. Do not try it again or in another way; go on w
 const busy = 'The user is using your browser right now, so you cannot look at it or press anything. End your turn, and say that you go on when they give the browser back and write to you.'
 const moves: Record<string, Move | 'up' | 'down'> = { back: 'back', forward: 'forward', reload: 'reload', up: 'up', down: 'down' }
 
-export function browseTools({ agent, pages, signal, doing, ask, mix }: Seat): Tool[] {
+export function browseTools({ agent, pages, signal, doing, ask, mix, wish, stuck }: Seat): Tool[] {
+  let started = false
   const here = (): string => {
     const { tabs, at } = pages.state(agent)
     return tabs.find(({ id }) => id === at)?.url ?? ''
@@ -76,9 +86,9 @@ export function browseTools({ agent, pages, signal, doing, ask, mix }: Seat): To
 
   const told = (said: string): string => said === 'changed' ? 'The page changed in the meantime, so nothing was pressed. Look at it again:' : said === 'locked' ? 'This field cannot be filled.' : said === 'no such choice' ? 'There is no such choice.' : ''
 
-  return [{
+  const tools: Tool[] = [{
     name: 'open_page',
-    about: 'Opens a web page in your own browser and gives you its text. Everything you can use there has a number, such as [12 button: Search].',
+    about: 'Opens a web page in your own browser, after start_browser, and gives you its text. Never for looking something up: that is search_web. Everything you can use there has a number, such as [12 button: Search].',
     fields: { address: 'The web address, such as https://example.com', new_tab: '"yes" to keep the page you have open, else "no"' },
     call: async ({ address, new_tab }) => {
       if (pages.holder(agent) === 'user') return no(busy)
@@ -175,4 +185,24 @@ export function browseTools({ agent, pages, signal, doing, ask, mix }: Seat): To
       return done ? show(1, 'The user says that they are signed in. Check on the page that it is so.') : no('The user did not sign in. Do not try to get in another way; say what you could not do.')
     }
   }]
+
+  return [{
+    name: 'start_browser',
+    about: 'Opens your browser for this one answer. It costs the user many tokens and memory, so it is refused for looking something up, such as the weather, news or prices: use search_web for that. Your other browser tools work only after this one.',
+    fields: {
+      reason: '"open": the user asks for the browser. "show": the user wants to see a page. "act": the task needs clicks, a form or a sign-in on a site. "unreadable": search_web or read_web_page failed just now. "look up": anything else',
+      words: 'The exact words of the newest message that ask for this, copied from it. Leave it empty for "unreadable" and "look up"'
+    },
+    call: ({ reason, words }) => {
+      const why = reasons.find((one) => one === word(reason).toLowerCase())
+      if (!why) return Promise.resolve(no(lightly))
+      if (why === 'unreadable' && !stuck()) return Promise.resolve(no(`Nothing failed yet. ${lightly}`))
+      const said = bare(word(words))
+      if (why !== 'unreadable' && (!said || !` ${bare(wish())} `.includes(` ${said} `))) return Promise.resolve(no(`These words are not in the newest message. An earlier wish for the browser does not count for a new question. ${lightly}`))
+      if (pages.holder(agent) === 'user') return Promise.resolve(no(busy))
+      started = true
+      const { tabs } = pages.state(agent)
+      return Promise.resolve({ ok: true, text: tabs.length ? 'Your browser is ready. It still has a page open: look at it with read_page, or open another one with open_page.' : 'Your browser is ready. Open a page with open_page.' })
+    }
+  }, ...tools.map((tool) => ({ ...tool, call: (input: Record<string, unknown>) => started ? tool.call(input) : Promise.resolve(no(closed)) }))]
 }

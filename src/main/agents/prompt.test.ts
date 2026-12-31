@@ -126,3 +126,9 @@ test('an agent hears which files came with a message, also without text and in o
   expect(chatPrompt([sent, says(2, 'a', 'Nice'), says(3, 'player', 'Go on')], 2, true)?.text).toContain(`User: ${list}`)
   expect(talk([sent], () => '')).toBe(`User: ${list}`)
 })
+
+test('every agent looks things up with the light search first, and hears about a browser only when it has one', () => {
+  for (const browser of [true, false]) expect(systemPrompt({ ...ann, browser })).toContain('use search_web')
+  expect(systemPrompt({ ...ann, browser: true })).toContain('open_page')
+  expect(systemPrompt({ ...ann, browser: false })).not.toContain('open_page')
+})

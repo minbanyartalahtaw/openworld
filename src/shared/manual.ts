@@ -185,13 +185,19 @@ A new agent starts with **Full computer**. If you do not need that, choose **Own
 Risky things always ask you first, such as deleting files outside its own folders, installing for the whole computer or using \`sudo\`. In the chat each command is one line. Click it to see what came out.`
   },
   {
-    id: 'browser', title: 'Browser', about: 'The agent’s own web browser, and signing in to websites.',
+    id: 'browser', title: 'Browser and web search', about: 'Searching the web, the agent’s own web browser, and signing in to websites.',
     text: `Every agent can have its own web browser, apart from yours. It is off at first. Press the globe button in the chat to turn it on, or use the switch under **Browser** in its Settings.
 
 - **Watch:** the globe button in the chat shows the open tabs. Click one to see it large.
 - **Help:** **Take over** lets you click and type yourself. **Give back** lets the agent go on.
 - **Sign in:** when a website needs your account, the agent asks you. You type your password in the agent's browser yourself. The agent cannot see it and waits until you are done.
 - **Your own browsers** such as Chrome, Firefox, Brave, Edge or Safari are never used, and neither are your sign-ins there.
+
+## Searching the web
+
+Agents can also look things up without the browser, and this is always on. It is faster and uses fewer tokens, so they do it first. For the weather, news or prices they always search. The browser stays closed for them until you say *open it in the browser*, want to see a page, or need clicks or a sign-in on a website. It also opens when a page cannot be read any other way. The words of a search and the addresses of the pages go to **Exa**, a search service on the internet.
+
+## Before something is sent
 
 The app asks you before the agent sends, posts, buys or deletes something on a website. **Clear its browser** in its Settings removes all sign-ins and tabs.`
   },

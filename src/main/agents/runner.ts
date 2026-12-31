@@ -19,7 +19,8 @@ import { Slots } from './slots'
 import { Summaries } from './summary'
 import { type Access, Terminals, tidy } from './terminal'
 import { messageTool, ownTools, stopTool } from './tools'
-import { browseTools, type Pages } from './browse'
+import { browseTools, type Pages, type Seat } from './browse'
+import { askExa, webTools } from './web'
 
 const lastLines = 200
 /** How many of the newest messages a new conversation can look back on. */
@@ -47,6 +48,8 @@ interface Run {
   from: number
   /** The agent read a file, or words of other agents, in this turn. */
   mixed: boolean
+  /** The words this turn answers: the user's newest messages, or what another agent asked. */
+  wish: string
   /** Forgotten memories that it hears about in this turn. */
   forgot: string[]
   /** True while it takes one of the places for working agents. */
@@ -266,7 +269,7 @@ export class Runner {
     this.queues.set(agent, queue.filter((one) => one !== job))
     const run: Run = {
       job, stop: new AbortController(), text: '', unsent: '', timer: null, session: null, last: 0, cost: null, fill: null,
-      used: { provider: '', model: '' }, from: Date.now(), mixed: false, forgot: [], placed: false, asks: 0, commands: new Map(), closed: false, over: Promise.resolve()
+      used: { provider: '', model: '' }, from: Date.now(), mixed: false, wish: '', forgot: [], placed: false, asks: 0, commands: new Map(), closed: false, over: Promise.resolve()
     }
     this.runs.set(agent, run)
     run.over = this.work(run)
@@ -505,9 +508,13 @@ export class Runner {
       const messages = store.messagesSince(root, session ? talk.heard : talk.since, lookBack)
       const asked = chatPrompt(messages, talk.heard, !session, answers) ?? (goOn && session ? { text: goOnPrompt(messages, talk.heard), last: talk.heard, fresh: [] } : null)
       run.last = asked?.last ?? 0
+      const yours = (list: Message[]): Message[] => list.filter(({ who }) => who === 'player')
+      const fresh = yours(messages).filter(({ id }) => id > talk.heard)
+      run.wish = (fresh.length ? fresh : yours(store.messagesSince(root, talk.since, lookBack)).slice(-1)).map(({ text }) => text).join('\n')
       run.forgot = talk.forgot
       return asked && { text: forgotPrompt(talk.forgot) + asked.text, session, spent: session ? talk.cost : 0, pictures: asked.fresh }
     }
+    run.wish = job.request
     const around = root.kind === 'channel' ? room(store, root.id, agent, job.asked) : null
     job.brief ||= job.parent ? askedPrompt(this.nameOf(job.parent.agent), job.request, around) : leadPrompt(around!, job.request)
     return { text: answers || job.past.length ? againPrompt(job.brief, job.past, answers ?? 'Your last answer broke off. Please go on.') : job.brief, session: null, spent: 0, pictures: job.asked }
@@ -885,16 +892,20 @@ export class Runner {
       }
     })
     const { pages } = this
+    let stuck = false
+    const seat: Omit<Seat, 'agent' | 'pages'> = {
+      wish: () => run.wish, stuck: () => stuck,
+      signal: run.stop.signal, mix: () => { run.mixed = true },
+      doing: (name, label) => {
+        this.tell(agent, { type: 'tool_use', name, label })
+        this.tell(agent, { type: 'status', status: 'tool' })
+      },
+      ask: (name, label, text, why) => this.ask(run, name, label, { text, ...(why && { why }) })
+    }
+    tools.push(...webTools({ ...seat, find: askExa, browser: browser && pages !== null, fail: () => { stuck = true } }))
     if (browser && pages) {
       if (isChat(job)) pages.hand(agent, 'agent')
-      tools.push(...browseTools({
-        agent, pages, signal: run.stop.signal, mix: () => { run.mixed = true },
-        doing: (name, label) => {
-          this.tell(agent, { type: 'tool_use', name, label })
-          this.tell(agent, { type: 'status', status: 'tool' })
-        },
-        ask: (name, label, text, why) => this.ask(run, name, label, { text, ...(why && { why }) })
-      }).map((tool) => ({ ...tool, call: async (input: Record<string, unknown>) => store.agents.brief(agent).browser ? tool.call(input) : { ok: false, text: 'The user has just turned your browser off. Say so.' } })))
+      tools.push(...browseTools({ ...seat, agent, pages }).map((tool) => ({ ...tool, call: async (input: Record<string, unknown>) => store.agents.brief(agent).browser ? tool.call(input) : { ok: false, text: 'The user has just turned your browser off. Say so.' } })))
     }
     return tools.map((tool) => ({
       ...tool,

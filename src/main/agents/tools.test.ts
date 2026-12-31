@@ -182,7 +182,7 @@ test('an agent that another one asked can look things up, but changes nothing ab
   store.agents.memory(bo).add('Has a cat', false)
   store.skills('me').save(null, { name: 'Letters', about: 'Letters', text: 'Dear' })
   await say(ann, 'Go')
-  expect(offered).toEqual(['search_memories', 'use_skill', 'read_manual'])
+  expect(offered).toEqual(['search_memories', 'use_skill', 'read_manual', 'search_web', 'read_web_page'])
   expect(shelf(bo)).toEqual([['Has a cat', false]])
 })
 

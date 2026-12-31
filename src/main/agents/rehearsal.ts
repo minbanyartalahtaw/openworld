@@ -38,7 +38,7 @@ const seconds = (least: number, most: number): number => (least + Math.random() 
 /**
  * Plays an AI service, to try out and measure the town without sending anything. An agent works for a few
  * seconds; when a message says “ask Bo and Cy”, it asks them and puts their answers together.
- * “step `open_page {"address":"example.com"}`” uses a tool of its own.
+ * “step `search_web {"question":"roses"}`” uses a tool of its own.
  * The word “formatting” brings an answer with a table, lists and code.
  */
 export function rehearsal(): AgentProvider {
