@@ -23,6 +23,8 @@ const names: Record<Settings['opens' | 'text' | 'picture'], string> = {
 
 const privacyNote = 'What you write to an agent, and the files it reads for you, go to the AI provider of the model you choose for it. Everything else stays on this computer.'
 
+const costHelp = '<h3>How we calculate the cost</h3><p>We add up the tokens and the cost of every answer, from all your AI providers. It is an estimate, not a bill.</p><ul class="facts"><li><b>Plan or free model</b><span>Nothing extra to pay</span></li><li><b>API key</b><span>You pay the provider</span></li></ul>'
+
 export const makeSettings = ({ panel, state, open, tell, attempt, touch, scroller, tally }: Shell, mind: ReturnType<typeof makeMind>, linkedAnew: () => void) => {
   let section: Section = 'ai'
   let report: UsageReport | null = null
@@ -61,7 +63,7 @@ export const makeSettings = ({ panel, state, open, tell, attempt, touch, scrolle
     usage: () => {
       const { budget } = brains.settings
       const amounts = [...new Set([...budgets, budget])].sort((a, b) => a - b).map((n) => option(String(n), `$${n.toFixed(2)}`, String(budget))).join('')
-      return [`${usageGraph(report?.days ?? null, span)}<div class="mind" data-of="town">${select('budget', 'Most one message may cost', amounts)}</div>`]
+      return [`${usageGraph(report?.days ?? null, span)}<div class="mind" data-of="town">${select('budget', 'Most one message may cost', amounts)}</div>${costHelp}`]
     },
     general: () => [choices('opens', 'Time of day when the app opens', ['last', ...times], 'You can still change the time in the town.')
       + choices('text', 'Text size', textNames, 'For windows, chats, buttons and the names in the town.')
