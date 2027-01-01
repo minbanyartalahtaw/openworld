@@ -1,6 +1,6 @@
 # Add your own 3D items
 
-You can add, change and delete the things people buy in the Shop. A model is made of simple shapes in
+You can add, change and delete the things people buy with Burn. A model is made of simple shapes in
 code, so you do not need Blender or any 3D files.
 
 **Working with an AI agent?** Open it in this folder and say:
@@ -14,6 +14,7 @@ Only the `.ts` files in `src/items/`:
 | You want | Price and name | 3D model |
 |---|---|---|
 | **Agents**: a new look for an agent, together with its house | `src/items/prices.ts` | `src/items/agent-design.ts` |
+| **Main character**: who the user is in the town | `src/items/prices.ts` | `src/items/main-character.ts` |
 | **Decorations**: stand in the town | `src/items/prices.ts` | `src/items/decorations.ts` |
 | **Streets**: a pattern for the streets, sold under Decorations | `src/items/prices.ts` | `src/items/street-style.ts` |
 | **Group style**: the place where the agents of a group meet | `src/items/prices.ts` | `src/items/channel-style.ts` |
@@ -69,6 +70,7 @@ beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
 ```
 
 **4. Look at it.** Open the **Shop**, choose the category and click your item. You can see it before you buy it.
+A main character is on the page **Your character**: press the three dots on **Find me**, then **Change character**.
 
 **5. Check it**, see [below](#check-it). The Shop, Layout, settings and the manual of the agents pick the item up by themselves.
 
@@ -77,8 +79,8 @@ beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
 - **Change:** edit its model or its line in `prices.ts`.
 - **Delete:** remove its line in `prices.ts`, its line in the model list, and its drawing code. Users who had it lose
   it and do not get their Burn back, so ask before you delete an item of somebody else.
-- Always keep the first Group style, which is free, and at least two items in Agents, in Decorations and in Streets.
-- When an agent design is deleted, the agents that wore it get a free look. A deleted street becomes Sand brick.
+- Always keep the first Group style, which is free, and at least two items in Agents, in Main character, in Decorations and in Streets.
+- When an agent design is deleted, the agents that wore it get a free look. Who played as a deleted main character is the Explorer again. A deleted street becomes Sand brick.
 
 ## How to draw
 
@@ -133,6 +135,16 @@ and legs are drawn for you. You add the clothes and the house:
 | `tool` | the thing in its hand. `0, 0, 0` is the hand, up to 1.2 above it and 0.5 below |
 | `house` | 3.5 to 5 high and within 1.8 of its middle, the door in front. |
 
+**Main character** works like Agents, but without a house. It has its own colors, because the user does not choose one:
+
+| Part | What it is |
+|---|---|
+| `color` | the shirt and the sleeves. The models also get it as `color` |
+| `legs`, `boot`, `glove` | more colors. Without `glove` the hands are bare |
+| `left` | something on the left arm, such as a shield. Leave it out if there is none |
+| `hood(s, material, color)`, `hoodEdge(s, material, color)` | a hood or helmet that keeps the face free, and its edge |
+| `cape(s, color)` | a cape on the back. The user sees a main character mostly from behind |
+
 **Group style** is a whole meeting place, up to 3.2 high:
 
 ```text
@@ -176,7 +188,8 @@ Burn is the coin of the town. It is not real money. A user starts with 50 and ge
 | Big: a building, or something large | 300 to 400 | 60 to 80 | Wishing well, Windmill |
 | Star: the best thing in the Shop | 500 | 100 | Fountain, Lucky cat |
 
-An agent design is a character and a house, so it starts at Big (300).
+A decoration is paid for each time: one purchase is one piece in the town. Agent designs, main characters and streets are bought once and
+used as often as wanted, so they cost more. An agent design is a character and a house: 900 to 1500 (180 to 300 answers). A main character starts at 1000: 1000 to 1500 (200 to 300 answers).
 
 2. **Start at the lowest price of the level and add 25** for each of these, up to the highest price of the level:
    it has a face or an animal · it glows · it is taller than 2 · an agent design or Group style uses the color of the user.
@@ -184,10 +197,10 @@ An agent design is a character and a house, so it starts at Big (300).
 
 *Beehive: Nice (100) + a face (25) = **125 Burn**, or 25 answers.*
 
-A street is Small when it is simple (50 to 75), Nice with a pattern (100 to 150), and Special when it shines or has many colors (200 to 250).
+A street costs 150 to 225 when it is simple, 300 to 450 with a pattern, and 600 to 750 when it shines or has many colors.
 
-A Group style is a whole place, so it starts at Special (200). Prices go in steps of 25, from 50 to 1000. Ask the owner before
-you go above 500. The owner has the last word on prices.
+A Group style is a whole place, so it starts at Special (200). Prices go in steps of 25, from 50 to 1000 for decorations. Ask the owner before
+you go above 500 for a decoration. The owner has the last word on prices.
 
 ## Check it
 

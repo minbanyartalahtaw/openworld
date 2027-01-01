@@ -1,12 +1,13 @@
 # Items: the only folder contributors change
 
-You add, change or delete **Agents**, **Decorations**, **Streets** and **Group style** items here.
+You add, change or delete **Agents**, **Main character**, **Decorations**, **Streets** and **Group style** items here.
 Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and the price levels.
 
 | File | Holds |
 |---|---|
 | `prices.ts` | the name and the price of every item |
 | `agent-design.ts` | agent designs: the look of an agent and its house |
+| `main-character.ts` | main characters: who the user is in the town |
 | `decorations.ts` | models of Decorations |
 | `street-style.ts` | the patterns of street styles, sold under Decorations |
 | `channel-style.ts` | models of Group style |
@@ -23,7 +24,7 @@ Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and t
 - Never delete or change an item your user did not name. Never delete the first Group style.
 - No comments in the code.
 - Before you say it is done: `npm run typecheck`, `npm run lint`, `npm test`, and look at the item in
-  the Shop with `npm run dev`. If a check fails, fix the item, never the check.
+  the Shop, or a main character on the page Your character, with `npm run dev`. If a check fails, fix the item, never the check.
 - `git status --short` may list only `src/items/`. Commit or push only when your user asks.
 - One commit for each item, with its price and model together. The message is one plain sentence, such as
   `Add a beehive to Decorations`: no `feat:`, no period, no mention of an AI, no `Co-authored-by` line.
