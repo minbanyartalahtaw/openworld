@@ -73,7 +73,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
       ${browserFields(r)}<ul class="facts wipe"><li><button data-wipe="${id}"><b>Clear its browser</b><i></i></button></li></ul>
       <h3>Rules</h3><ul class="set">${profileOf(r).switches.map(([text, on], i) => switchRow(text, on, `data-rule="${id}:${i}"`)).join('')}</ul>
       <ul class="facts"><li><button data-folder="${id}"><b>Open its folder on this computer</b><i></i></button></li><li><button data-fresh="${id}"><b>Forget our conversation</b><i></i></button></li></ul>
-      <h3>Channels</h3>${mine.length ? `<ul class="facts">${mine.map((c) => `<li><button data-channel="${c.id}"><b>${safe(c.name)}</b><i></i></button></li>`).join('')}</ul>` : '<p>Not in a channel yet.</p>'}
+      <h3>Groups</h3>${mine.length ? `<ul class="facts">${mine.map((c) => `<li><button data-channel="${c.id}"><b>${safe(c.name)}</b><i></i></button></li>`).join('')}</ul>` : '<p>Not in a group yet.</p>'}
       ${pageEnd(`data-fire="${id}"`, button('Talk', 'go', `data-talk="${id}"`))}`)
     state.born = { ...r }
     checkTerminal()

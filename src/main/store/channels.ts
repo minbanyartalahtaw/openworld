@@ -37,7 +37,7 @@ export class Channels {
   }
 
   update({ id, name, about, color, style, members, lead }: NewChannel & { id: string }): Channel {
-    if (!this.has(id)) throw new Error('No such channel')
+    if (!this.has(id)) throw new Error('No such group')
     this.checkMembers(members)
     transaction(this.db, () => {
       this.db.prepare('UPDATE channels SET name = ?, about = ?, color = ?, style = ?, lead_agent_id = ?, updated_at = ? WHERE id = ?').run(name, about, color, style, lead, Date.now(), id)
@@ -48,14 +48,14 @@ export class Channels {
   }
 
   delete(id: string, time = Date.now()): void {
-    if (!this.has(id)) throw new Error('No such channel')
+    if (!this.has(id)) throw new Error('No such group')
     this.db.prepare('UPDATE channels SET deleted_at = ? WHERE id = ?').run(time, id)
   }
 
   restore(id: string): Channel {
     this.checkRoom()
     const { changes } = this.db.prepare('UPDATE channels SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL').run(id)
-    if (!changes) throw new Error('No such channel')
+    if (!changes) throw new Error('No such group')
     return this.show(id)
   }
 
@@ -101,7 +101,7 @@ export class Channels {
   }
 
   show(id: string): Channel {
-    if (!this.has(id)) throw new Error('No such channel')
+    if (!this.has(id)) throw new Error('No such group')
     return this.read(id)
   }
 
@@ -124,7 +124,7 @@ export class Channels {
   }
 
   private checkRoom(): void {
-    if (this.db.prepare('SELECT count(*) AS n FROM channels WHERE deleted_at IS NULL').get()!['n'] as number >= limits.channels) throw new Error(`There are ${limits.channels} channels already`)
+    if (this.db.prepare('SELECT count(*) AS n FROM channels WHERE deleted_at IS NULL').get()!['n'] as number >= limits.channels) throw new Error(`There are ${limits.channels} groups already`)
   }
 
   private checkMembers(members: string[]): void {

@@ -8,12 +8,12 @@ import { avenueOf, closeUpOf, figureOf, gardenOf, houseOf, meetingOf, pavingOf, 
 import { wardrobe, wearOf } from './looks'
 import type { Shell } from './shell'
 
-const aisles = { agent: 'Agents', decor: 'Decorations', channel: 'Channel style' }
+const aisles = { agent: 'Agents', decor: 'Decorations', channel: 'Group style' }
 type Aisle = keyof typeof aisles
 const after: Record<Aisle, string> = {
   agent: 'Its house comes with it.',
   decor: 'Press Place in town to put it on the map.',
-  channel: 'Choose it in the Settings of a channel.'
+  channel: 'Choose it in the Settings of a group.'
 }
 const aisleNames = Object.keys(aisles) as Aisle[]
 
@@ -74,7 +74,7 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
     halves(scene([portraitOf(item), decors[item]], [gardenOf(item), 'In your town']), mayPlace(item) ? placing(item) : '', racks + parts(decorNames, mayPlace, (one) => decors[one], pic, item))
 
   const channelStand = () => {
-    if (styleNames.every(isFree)) return bare(sign('channel'), 'Nothing here yet', 'New styles for the meeting places of your channels will come here.', '')
+    if (styleNames.every(isFree)) return bare(sign('channel'), 'Nothing here yet', 'New styles for the meeting places of your groups will come here.', '')
     return halves(scene([meetingOf(met, model.color), offers[met].name]), '', parts(styleNames, (item) => isFree(item) || purse.owned.includes(item), (item) => offers[item].name, (item) => photo(meetingOf(item, model.color)), met))
   }
 

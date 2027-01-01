@@ -63,7 +63,7 @@ export function openDatabase(file: string, report: Report): DatabaseSync {
     const kept = setAside(file)
     // Leftovers of the damaged database must not be read into the new one.
     for (const extra of ['-wal', '-shm']) if (existsSync(file + extra)) setAside(file + extra)
-    report(`Your chats and channels could not be read. The damaged file was kept as ${kept}`)
+    report(`Your chats and groups could not be read. The damaged file was kept as ${kept}`)
     return open(file)
   }
 }

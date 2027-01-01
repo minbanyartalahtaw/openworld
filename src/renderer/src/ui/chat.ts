@@ -120,7 +120,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const [agent, channel] = [residents.find((r) => r.id === key), channels.find((c) => c.id === key)]
     if (!agent && !channel) return '<li class="quiet">No messages yet.</li>'
     const empty = channel && !channel.members.length
-    const text = agent?.instructions ?? (empty ? 'Nobody is in this channel yet. Add agents, and they can answer.' : channel!.about || 'Write to all of them at once.')
+    const text = agent?.instructions ?? (empty ? 'Nobody is in this group yet. Add agents, and they can answer.' : channel!.about || 'Write to all of them at once.')
     return `<li class="fresh">${agent ? face(agent) : pic('channel')}<h3>${safe((agent ?? channel)!.name)}</h3><p>${safe(text)}</p><div class="ask">${empty ? button('Add agents', 'main', `data-edit="${key}"`) : starters[agent ? 'agent' : 'channel'].map((one) => `<button class="chip" data-starter="${one}">${one}</button>`).join('')}</div></li>`
   }
   const bubbles = (key: string) => {
@@ -202,7 +202,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     if (live.status === 'error') return ''
     const { root, from } = live.task!
     const own = root.id === key ? workLines(live)
-      : doingLine(`Busy ${root.kind === 'channel' ? `in ${safe(channels.find((c) => c.id === root.id)?.name ?? 'a channel')}` : `with something for ${safe(nameOf(from) ?? 'another agent')}`}`)
+      : doingLine(`Busy ${root.kind === 'channel' ? `in ${safe(channels.find((c) => c.id === root.id)?.name ?? 'a group')}` : `with something for ${safe(nameOf(from) ?? 'another agent')}`}`)
     return `<li class="msg" style="--team:${agent.color}">${face(agent)}<div class="wide"><b>${safe(agent.name)}</b>${own}${askCards(agent, live)}</div></li>`
   }
   /** What is going on right now, under the saved messages. */
@@ -242,7 +242,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   }
   const hintOf = (key: string) => {
     const channel = channels.find((c) => c.id === key)
-    if (channel && !channel.members.length) return 'Nobody is in this channel yet. Add agents in Settings, and they can answer.'
+    if (channel && !channel.members.length) return 'Nobody is in this group yet. Add agents in Settings, and they can answer.'
     return `Enter sends. Shift + Enter starts a new line. Hold ${talkKeys} to speak.${channel ? ` ${nameOf(channel.lead) ?? 'The lead'} answers, and asks the others when that helps.` : ''}`
   }
   const shown = () => state.chat || null
@@ -354,7 +354,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     const text = area.value.trim()
     area.focus()
     if (!canSend(key, text)) return
-    if (channels.some((c) => c.id === key && !c.members.length)) return tell('Nobody is in this channel yet. Add agents in Settings first.')
+    if (channels.some((c) => c.id === key && !c.members.length)) return tell('Nobody is in this group yet. Add agents in Settings first.')
     const pieces = takePieces(key)
     unsent.delete(key)
     area.value = ''

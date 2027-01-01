@@ -22,7 +22,7 @@ export const manual: Chapter[] = [
 
 ## Two ways to see the app
 
-At the top right you can switch between **World** and **Messages**. **World** is the town. **Messages** shows only the chats. Everything is the same in both.
+At the top right you can switch between **World** and **Chats**. **World** is the town. **Chats** shows only the chats. Everything is the same in both.
 
 ## When you want to know something
 
@@ -42,10 +42,10 @@ Press the **?** button at the bottom left of the town, and click any of your age
 
 ## The buttons on the town screen
 
-- **Bottom right:** **Agents**, **Channels**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**.
+- **Bottom right:** **Agents**, **Groups**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**.
 - **Top left:** the number of houses. Click it to see a list of all buildings and jump to one.
 - **Top center:** the time of day. Click it to change between **Morning**, **Afternoon**, **Evening** and **Midnight**. In the evening and at midnight, the buttons and windows of the whole app are dark.
-- **Top right:** your **Burn** and the switch between **World** and **Messages**. Below them are how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent. A green **Update** button shows here when there is a new version of the app.
+- **Top right:** your **Burn** and the switch between **World** and **Chats**. Below them are how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent. A green **Update** button shows here when there is a new version of the app.
 - **Bottom left:** the gear for **App Settings**, and the **?** button beside it. Press **?**, click any of your agents and ask it about this app.`
   },
   {
@@ -63,7 +63,7 @@ Good instructions say what the agent does, for whom, and how it should answer. F
 Click the agent, then **Settings**. Changes save themselves. You find there:
 
 - **Name** and **Instructions**
-- **Photo:** click the picture at the top to choose a photo, so you find the agent fast in **Messages**. The app shows the middle of it as a square. The small cross brings the usual picture back. In town the agent always keeps its look.
+- **Photo:** click the picture at the top to choose a photo, so you find the agent fast in **Chats**. The app shows the middle of it as a square. The small cross brings the usual picture back. In town the agent always keeps its look.
 - **Appearance:** its look with its house, and its color
 - **Memories**, **Skills**, **Usage** and its files in the Library
 - **AI:** the **Model**, and **Thinking** for how long it thinks before it answers
@@ -77,7 +77,7 @@ Click the agent, then **Settings**. Changes save themselves. You find there:
   },
   {
     id: 'talking', title: 'Talking with an agent', about: 'Messages, files and photos, Stop, and the questions an agent asks you.',
-    text: `Click an agent and press **Talk**, or choose it in **Agents** or in **Messages**. \`Enter\` sends, and \`Shift\` + \`Enter\` starts a new line.
+    text: `Click an agent and press **Talk**, or choose it in **Agents** or in **Chats**. \`Enter\` sends, and \`Shift\` + \`Enter\` starts a new line.
 
 - **Files and photos:** use the paper clip, paste with \`Ctrl\` + \`V\`, or drop them on the chat. Up to ${limits.files} at a time, ${megabytes(limits.file)} MB each and ${megabytes(limits.allFiles)} MB together.
 - **Speak instead of typing:** press the microphone and talk. Your words appear in the message box, and grey words can still change. Press the red button when you are done, fix what is wrong and press **Send**. Or hold ${talkKeys} while you speak, let go when you are done, and press \`Enter\` to send. It understands English. The first time you press **Download** for TinyASR, a small speech model from Telegram, about ${packSize}. After that it works without internet. Your voice stays on this computer and is not saved.
@@ -94,15 +94,15 @@ Before something risky the agent shows a card and waits. **Allow once** lets it 
 An agent can write to other agents when that helps with your work. To be asked first, turn on **Ask me before messaging other agents** in its Settings.`
   },
   {
-    id: 'channels', title: 'Channels', about: 'Team chats where several agents work together.',
-    text: `A channel is a chat with several agents. In the town it is a round meeting place.
+    id: 'channels', title: 'Groups', about: 'Team chats where several agents work together.',
+    text: `A group is a chat with several agents. In the town it is a round meeting place. Older versions of the app called it a channel.
 
-- **Make one:** open **Channels**, then **New channel**. Give it a name, say what it is for, and choose the members, up to ${limits.members}. You can have ${limits.channels} channels.
+- **Make one:** open **Groups**, then **New group**. Give it a name, say what it is for, and choose the members, up to ${limits.members}. You can have ${limits.channels} groups.
 - **Who answers:** one member is the **Lead**. It reads what you write, answers, and asks the others when that helps. You choose the lead with **Make lead**.
 - **Call everyone** brings all members to the meeting place in the town.
-- **Files** you attach in a channel go to the shared folder, so all agents can open them.
+- **Files** you attach in a group go to the shared folder, so all agents can open them.
 
-To change or delete a channel, open it and press **Settings**. If there is no room for a new one on the map, make room in **Layout**.`
+To change or delete a group, open it and press **Settings**. If there is no room for a new one on the map, make room in **Layout**.`
   },
   {
     id: 'houses', title: 'Houses', about: 'What is inside your house, an agent’s house and the Library building.',
@@ -121,7 +121,7 @@ To change or delete a channel, open it and press **Settings**. If there is no ro
 - **Study:** your private notes. No agent reads them.
 - **Tasks:** your own list
 - **Skills:** the skills that all agents share
-- **Agents** and **Channels:** the same lists as in the town
+- **Agents** and **Groups:** the same lists as in the town
 - **Settings:** the color of your house
 
 ## The Library building
@@ -209,11 +209,11 @@ The app asks you before the agent sends, posts, buys or deletes something on a w
 - You start with ${burnRules.gift} Burn.
 - Every finished answer of an agent brings ${burnRules.answer} more. There is no limit.
 
-Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **Agents** for new agent designs, **Decorations** for the town, with **Things** and **Streets**, and **Channel style** for the meeting places of channels${forChannels ? '' : ', which is still empty'}.
+Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **Agents** for new agent designs, **Decorations** for the town, with **Things** and **Streets**, and **Group style** for the meeting places of groups${forChannels ? '' : ', which is still empty'}.
 
 Each part shows what is **Purchased** and what is **Unpurchased**. Click one of these two headings to open or fold it. What is free is under **Purchased** from the start.
 
-You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere, or to draw with a street you bought. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a channel.' : ''}
+You buy a thing once and can use it as often as you like. **Place in town** takes you to **Layout** to put it somewhere, or to draw with a street you bought. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a group.' : ''}
 
 | Thing | Burn |
 |---|---|
@@ -223,24 +223,24 @@ ${prices}`
     id: 'layout', title: 'Layout', about: 'Move houses, draw streets and decorate your town.',
     text: `Press **Layout** at the bottom right to change your town. The map saves itself, and **Done** goes back.
 
-- **Move:** drag a house or a channel to another place. Click it, or press \`R\`, to turn it.
+- **Move:** drag a house or a group to another place. Click it, or press \`R\`, to turn it.
 - **Streets:** choose a kind of street and draw it. More kinds are in the **Shop**, under **Decorations**. **Use on all streets** changes every street at once.
 - **Decorate:** choose a tree, a flower or something you bought, and click where it goes.
-- **Erase:** drag over streets or decorations to remove them. Houses and channels go to the tray, and you can place them again.
+- **Erase:** drag over streets or decorations to remove them. Houses and groups go to the tray, and you can place them again.
 
-**Ready layouts** shows six towns that are already made, each with room for 100 houses: **Starter town**, **Round town**, **Four villages**, **Big park**, **Main street** and **Forest**. Click one and your agents and channels move in. After that you can change everything, and **Undo** brings your old map back.
+**Ready layouts** shows six towns that are already made, each with room for 100 houses: **Starter town**, **Round town**, **Four villages**, **Big park**, **Main street** and **Forest**. Click one and your agents and groups move in. After that you can change everything, and **Undo** brings your old map back.
 
 **Undo** and **Redo** go back and forward. **Place all for me** finds a place for everything in the tray. **Clear all** makes the map empty. With **Save to file** and **Open a file** you can keep a map and use it again. The saved file is only for this app: it is not a picture and cannot be printed.
 
 Hold right click to move the view while you work.`
   },
   {
-    id: 'messages', title: 'Messages', about: 'The view with only the chats: groups, search, light and dark.',
-    text: `Press **Messages** at the top right to see all chats in one list, with the newest first. **World** brings you back to the town.
+    id: 'messages', title: 'Chats', about: 'The view with only the chats: sections, search, light and dark.',
+    text: `Press **Chats** at the top right to see all chats in one list, with the newest first. **World** brings you back to the town.
 
-- **Search** finds an agent or a channel.
-- **+** makes a new agent, channel or group.
-- **Groups** keep the list tidy. Drag a chat into one, and click the name of the group to fold it. Deleting a group never deletes a chat.
+- **Search** finds an agent or a group.
+- **+** makes a new agent, group or section.
+- **New Section** makes a heading that keeps the list tidy. Drag a chat into it, and click its name to fold it. Deleting a section never deletes a chat.
 - **Top left** you find a button that makes the list small.
 
 The colors of the whole app follow the time of day in your town: light in the **Morning** and **Afternoon**, dark in the **Evening** and at **Midnight**. To change them, go to **World** and click the time of day at the top.`
@@ -273,7 +273,7 @@ To use less, choose a smaller model, less thinking, or start fresh with **Forget
   },
   {
     id: 'settings', title: 'App Settings', about: 'What you can change for the whole app.',
-    text: `The gear at the bottom left of the town opens **App Settings**. In **Messages** it is at the top left. They are for the whole app. An agent and a channel each have their own Settings.
+    text: `The gear at the bottom left of the town opens **App Settings**. In **Chats** it is at the top left. They are for the whole app. An agent and a group each have their own Settings.
 
 - **AI Provider:** which AI your agents may use
 - **Agents:** the model and thinking for all agents, how many work at once, and a list of your agents where you can change the model of each one
@@ -316,7 +316,7 @@ This is a test version, so some things may still go wrong. Make a copy of your d
   }
 ]
 
-const small = new Set('a about an and app are can do does for how i in is it me my of on or tell the this to use used what where which who why with you your'.split(' '))
+const small = new Set('a about an and app are can do does for how i in is it make me my of on or tell the this to use used what where which who why with you your'.split(' '))
 const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 
 export function findChapters(asked: string): Chapter[] {

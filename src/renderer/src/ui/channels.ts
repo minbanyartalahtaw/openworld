@@ -21,11 +21,11 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
     apply()
     tell(`${c.name} was deleted.`, undo)
   }))
-  const rows = () => channels.filter((c) => c.name.toLowerCase().includes(word.trim().toLowerCase())).map((c) => `<li class="agent" style="--team:${c.color}"><button class="about" data-channel="${c.id}" aria-label="Open the chat of ${safe(c.name)}">${pic('channel')}<div><b>${safe(c.name)}</b><span>${headcount(c)}${c.lead ? `. Lead: ${safe(nameOf(c.lead)!)}` : ''}</span>${now.plan.spots.has(c.id) ? '' : '<span class="no">No free place on the map. Make room in Layout.</span>'}</div></button></li>`).join('') || none('No channel with that name.')
+  const rows = () => channels.filter((c) => c.name.toLowerCase().includes(word.trim().toLowerCase())).map((c) => `<li class="agent" style="--team:${c.color}"><button class="about" data-channel="${c.id}" aria-label="Open the chat of ${safe(c.name)}">${pic('channel')}<div><b>${safe(c.name)}</b><span>${headcount(c)}${c.lead ? `. Lead: ${safe(nameOf(c.lead)!)}` : ''}</span>${now.plan.spots.has(c.id) ? '' : '<span class="no">No free place on the map. Make room in Layout.</span>'}</div></button></li>`).join('') || none('No group with that name.')
   const list = () => {
     word = ''
-    return channels.length ? open('channels', 'Channels', pic('channel'), `<input class="field" id="search" aria-label="Search channels" placeholder="Search channels"><ul class="places tall">${rows()}</ul><div class="ask foot">${button(channels.length < most ? 'New channel' : `Full: ${most} channels`, 'main', `data-edit="" ${channels.length < most ? '' : 'disabled'}`, 'channel')}</div>`)
-    : open('channels', 'Channels', pic('channel'), bare(pic('channel'), 'No channels yet', 'A channel is a team chat for several agents, with its own meeting place in town.', button('New channel', 'main', 'data-edit=""', 'channel')))
+    return channels.length ? open('channels', 'Groups', pic('channel'), `<input class="field" id="search" aria-label="Search groups" placeholder="Search groups"><ul class="places tall">${rows()}</ul><div class="ask foot">${button(channels.length < most ? 'New group' : `Full: ${most} groups`, 'main', `data-edit="" ${channels.length < most ? '' : 'disabled'}`, 'channel')}</div>`)
+    : open('channels', 'Groups', pic('channel'), bare(pic('channel'), 'No groups yet', 'A group is a team chat for several agents, with its own meeting place in town.', button('New group', 'main', 'data-edit=""', 'channel')))
   }
   const find = (text: string) => {
     word = text
@@ -36,14 +36,14 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
     if (!c) return
     const people = c.members.map((m) => residents.find((r) => r.id === m)!)
     const here = people.length && now.plan.spots.has(id)
-    talkbox(id, safe(c.name), pic('channel'), `<span>${safe(c.about) || headcount(c)}</span>`, button(headcount(c), 'plain', 'data-extra aria-expanded="false" aria-controls="extra"') + button('Settings', 'plain', `data-edit="${id}"`), `<ul class="crew">${people.map((r) => `<li style="--team:${r.color}">${face(r)}<span>${safe(r.name)}</span>${r.id === c.lead ? '<b class="chip make">★ Lead</b>' : ''}</li>`).join('') || none('Nobody is in this channel yet.')}</ul>
+    talkbox(id, safe(c.name), pic('channel'), `<span>${safe(c.about) || headcount(c)}</span>`, button(headcount(c), 'plain', 'data-extra aria-expanded="false" aria-controls="extra"') + button('Settings', 'plain', `data-edit="${id}"`), `<ul class="crew">${people.map((r) => `<li style="--team:${r.color}">${face(r)}<span>${safe(r.name)}</span>${r.id === c.lead ? '<b class="chip make">★ Lead</b>' : ''}</li>`).join('') || none('Nobody is in this group yet.')}</ul>
       <div class="ask">${button('Call everyone', 'main', `data-call="${id}" ${here ? '' : 'disabled'}`)}</div>`, false, calm)
   }
   const crewRows = () => order.filter((r) => r.name.toLowerCase().includes(seek.trim().toLowerCase())).map((r) => {
     const on = state.draft!.members.includes(r.id)
     const lead = state.draft!.lead === r.id
     return `<li><button class="tick" role="checkbox" aria-checked="${on}" data-member="${r.id}" ${!on && state.draft!.members.length >= most ? 'disabled' : ''}><i></i>${face(r)}<span>${safe(r.name)}</span></button>${on ? `<button class="btn ${lead ? 'main' : 'plain'}" data-lead="${r.id}" aria-pressed="${lead}"><span>${lead ? '★ Lead' : 'Make lead'}</span></button>` : ''}</li>`
-  }).join('') || none(order.length ? 'No agent with that name.' : 'No agents yet. You can make the channel now and add agents later.')
+  }).join('') || none(order.length ? 'No agent with that name.' : 'No agents yet. You can make the group now and add agents later.')
   const crewDraw = () => {
     const focus = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : {}
     const [name, id] = focus.member ? ['member', focus.member] : ['lead', focus.lead]
@@ -62,11 +62,11 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
     seek = ''
     order = [...residents].sort((a, b) => Number(next.members.includes(b.id)) - Number(next.members.includes(a.id)))
     state.draft = next
-    open(old ? `channel ${id}` : 'edit', old ? safe(old.name) : 'New channel', pic('channel'), `${old ? `<p class="top">${headcount(old)}</p>` : ''}<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
+    open(old ? `channel ${id}` : 'edit', old ? safe(old.name) : 'New group', pic('channel'), `${old ? `<p class="top">${headcount(old)}</p>` : ''}<form id="draft" data-form="draft"><label for="cname">Name</label><input class="field" id="cname" maxlength="${limits.name}" required pattern=".*\\S.*" title="Write a name" value="${safe(next.name)}" placeholder="Garden team"><label for="cabout">What is it for?</label><input class="field" id="cabout" maxlength="${limits.about}" value="${safe(next.about)}" placeholder="Plan the flowers"></form>
       <h3>Members <span id="crew">${next.members.length} of ${most}</span></h3>${order.length > 4 ? '<input class="field" id="seek" aria-label="Search agents" placeholder="Search agents">' : ''}<ul class="choose">${crewRows()}</ul>
       <h3>Color</h3>${toneButtons(tones, next.color, 'paint')}
       ${meetings(next)}
-      ${old ? pageEnd(`data-scrap="${id}"`, button('Open chat', 'go', `data-channel="${id}"`)) : `<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Make channel', 'go', 'form="draft"')}</div>`}`)
+      ${old ? pageEnd(`data-scrap="${id}"`, button('Open chat', 'go', `data-channel="${id}"`)) : `<div class="ask foot">${button('Cancel', 'plain', 'data-back')}${button('Make group', 'go', 'form="draft"')}</div>`}`)
     if (!old) panel.querySelector<HTMLElement>('#cname')!.focus()
   }
   const call = (id: string) => {

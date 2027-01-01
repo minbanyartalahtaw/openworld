@@ -41,7 +41,7 @@ const glows: Partial<Record<Doing, string>> = { recall: 'memory', remember: 'mem
 const dock = [
   [
     ['agents', 'agent', 'Agents', 'Your AI helpers. Talk with one or create a new one.'],
-    ['channels', 'channel', 'Channels', 'Team chats where several agents work together.'],
+    ['channels', 'channel', 'Groups', 'Team chats where several agents work together.'],
     ['library', 'book', 'Library', 'All the files your agents made.'],
     ['shop', 'shop', 'Shop', 'Buy things for your houses and your town with Burn.'],
     ['layout', 'layout', 'Layout', 'Change your town. Move houses, roads and trees.']
@@ -207,7 +207,7 @@ export const startUi = (game: Game) => {
   game.onExit = leave
   game.onNear = (pick, name) => {
     prompt.hidden = !pick
-    if (pick) prompt.innerHTML = `<kbd>E</kbd><span>${game.room ? (pick.kind === 'person' ? 'Talk to ' : 'Open ') : channels.some((c) => c.id === pick.id) ? 'Open channel: ' : 'Go in: '}${safe(name)}</span>`
+    if (pick) prompt.innerHTML = `<kbd>E</kbd><span>${game.room ? (pick.kind === 'person' ? 'Talk to ' : 'Open ') : channels.some((c) => c.id === pick.id) ? 'Open group: ' : 'Go in: '}${safe(name)}</span>`
   }
   game.onPick = (pick) => {
     state.picked = pick
@@ -221,7 +221,7 @@ export const startUi = (game: Game) => {
     const agent = residents.find((a) => a.id === pick.id)
     const place = game.places.find((p) => p.id === pick.id)
     const owner = residents.find((a) => a.id === (agent ?? place?.owner)?.id)
-    const tiles = place?.channel ? [['enter', 'chat', 'Open'], ['call', 'group', 'Call all'], ['visit', 'house', 'Walk there'], ['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [...(agent ? [['talk', 'chat', 'Talk']] : []), ['enter', 'house', agent ? 'See house' : 'Go in'], ...(pick.id === 'library' ? [['library', 'page', 'Files']] : []), ['visit', 'group', 'Walk there'], ...(agent || place?.owner ? [['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [])]
+    const tiles = place?.channel ? [['enter', 'chat', 'Open'], ['call', 'channel', 'Call all'], ['visit', 'house', 'Walk there'], ['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [...(agent ? [['talk', 'chat', 'Talk']] : []), ['enter', 'house', agent ? 'See house' : 'Go in'], ...(pick.id === 'library' ? [['library', 'page', 'Files']] : []), ['visit', 'player', 'Walk there'], ...(agent || place?.owner ? [['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [])]
     actions.innerHTML = `<div class="who">${agent ? face(agent) : badge(place!)}<div><b>${safe(agent?.name ?? place!.name)}</b><span>${owner ? `House ${owner.slot + 1}. ${status(owner.id)}` : safe(place!.about)}</span></div></div><div class="tiles">${tiles.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div><button class="btn plain x" data-open="none" aria-label="Close">✕</button>`
   }
   game.onCount = (working, needs) => {

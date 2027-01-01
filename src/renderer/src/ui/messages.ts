@@ -10,7 +10,7 @@ import { bare, button, face, find, none, pic, safe } from './html'
 import { makeGroups } from './groups'
 import type { Shell } from './shell'
 
-const names: Record<View, [string, string]> = { world: ['World', 'house'], messages: ['Messages', 'chat'] }
+const names: Record<View, [string, string]> = { world: ['World', 'house'], messages: ['Chats', 'chat'] }
 
 const timeOf = (at: number) => {
   const day = dayOf(at)
@@ -32,8 +32,8 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
 
   views.innerHTML = (Object.keys(names) as View[]).map((view) => `<button data-view="${view}">${pic(names[view][1])}<span>${names[view][0]}</span>${view === 'messages' ? '<b class="news" hidden></b>' : ''}</button>`).join('')
   box.innerHTML = `<div class="knobs"><button class="btn plain x" id="tools" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button><button class="btn plain x" data-knob="list"></button></div>
-    <section class="window inbox" aria-label="Chats"><div class="body"><div class="seek"><input class="field" id="look" aria-label="Search agents and channels" placeholder="Search"><button class="btn main" data-knob="add" popovertarget="add" aria-label="Create" title="Create">+</button></div><ul class="places"></ul></div></section>
-    <div id="add" class="menu" popover role="group" aria-label="Create">${[['shape', 'agent', 'Create New Agent'], ['edit', 'channel', 'New Channel'], ['group', 'group', 'New Group']].map(([what, icon, text]) => `<button data-${what}="" popovertarget="add" popovertargetaction="hide">${pic(icon)}<span>${text}<small></small></span></button>`).join('')}</div>
+    <section class="window inbox" aria-label="Chats"><div class="body"><div class="seek"><input class="field" id="look" aria-label="Search agents and groups" placeholder="Search"><button class="btn main" data-knob="add" popovertarget="add" aria-label="Create" title="Create">+</button></div><ul class="places"></ul></div></section>
+    <div id="add" class="menu" popover role="group" aria-label="Create">${[['shape', 'agent', 'Create New Agent'], ['edit', 'channel', 'New Group'], ['group', 'section', 'New Section']].map(([what, icon, text]) => `<button data-${what}="" popovertarget="add" popovertargetaction="hide">${pic(icon)}<span>${text}<small></small></span></button>`).join('')}</div>
     <div class="window vacant"><div class="body"></div></div>`
   const [list, vacant, shape, edit, flock, fold] = ['.places', '.vacant .body', '#add [data-shape]', '#add [data-edit]', '#add [data-group]', '[data-knob=list]'].map((q) => box.querySelector<HTMLButtonElement>(q)!)
   const folded = () => brains.settings.list === 'icons'
@@ -66,7 +66,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
       const news = own.reduce((sum, chat) => sum + chat.news, 0)
       const asks = own.some(({ agent }) => agent && liveOf(agent.id)?.status === 'needs_user')
       const here = own.some(({ id }) => id === state.chat)
-      return `<li class="pack${shut ? ' shut' : ''}" data-pack="${at}"><div class="lid${shut && here ? ' here' : ''}" draggable="true"><button class="fold" data-knob="fold" data-at="${at}" aria-expanded="${!shut}" title="${name}"><b>${name}</b><span>(${own.length})</span>${shut && asks ? `<em data-live="needs_user">${statusWords.needs_user}</em>` : ''}${shut && news ? `<b class="news" aria-label="${news} new">${news > 99 ? '99+' : news}</b>` : ''}${folder(shut)}</button><button class="tune" data-group="${at}" title="Change this group" aria-label="Change the group ${name}">${pic('gear')}</button></div>${shut ? '' : `<ul>${rows || '<li class="blank">Drag a chat here.</li>'}</ul>`}</li>`
+      return `<li class="pack${shut ? ' shut' : ''}" data-pack="${at}"><div class="lid${shut && here ? ' here' : ''}" draggable="true"><button class="fold" data-knob="fold" data-at="${at}" aria-expanded="${!shut}" title="${name}"><b>${name}</b><span>(${own.length})</span>${shut && asks ? `<em data-live="needs_user">${statusWords.needs_user}</em>` : ''}${shut && news ? `<b class="news" aria-label="${news} new">${news > 99 ? '99+' : news}</b>` : ''}${folder(shut)}</button><button class="tune" data-group="${at}" title="Change this section" aria-label="Change the section ${name}">${pic('gear')}</button></div>${shut ? '' : `<ul>${rows || '<li class="blank">Drag a chat here.</li>'}</ul>`}</li>`
     }
     return part(null, -1) + groups().map(part).join('')
   }
@@ -82,7 +82,7 @@ export const makeMessages = (shell: Shell, rest: (on: boolean) => void, show: (i
     shape.disabled = residents.length >= limit
     edit.disabled = channels.length >= most
     shape.querySelector('small')!.textContent = shape.disabled ? `The town is full: ${limits.agents} agents.` : ''
-    edit.querySelector('small')!.textContent = edit.disabled ? `Full: ${most} channels.` : ''
+    edit.querySelector('small')!.textContent = edit.disabled ? `Full: ${most} groups.` : ''
     flock.disabled = !roomForGroup()
     flock.querySelector('small')!.textContent = flock.disabled ? 'You have as many groups as fit.' : ''
     if (held) return

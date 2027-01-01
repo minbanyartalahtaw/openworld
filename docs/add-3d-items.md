@@ -16,7 +16,7 @@ Only the `.ts` files in `src/items/`:
 | **Agents**: a new look for an agent, together with its house | `src/items/prices.ts` | `src/items/agent-design.ts` |
 | **Decorations**: stand in the town | `src/items/prices.ts` | `src/items/decorations.ts` |
 | **Streets**: a pattern for the streets, sold under Decorations | `src/items/prices.ts` | `src/items/street-style.ts` |
-| **Channel style**: the place where the agents of a channel meet | `src/items/prices.ts` | `src/items/channel-style.ts` |
+| **Group style**: the place where the agents of a group meet | `src/items/prices.ts` | `src/items/channel-style.ts` |
 
 Everything else is core code. Please do not change it: the check on GitHub refuses it. If your idea needs
 more, [open an issue](https://github.com/minbanyartalahtaw/openworld/issues) first.
@@ -77,7 +77,7 @@ beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
 - **Change:** edit its model or its line in `prices.ts`.
 - **Delete:** remove its line in `prices.ts`, its line in the model list, and its drawing code. Users who had it lose
   it and do not get their Burn back, so ask before you delete an item of somebody else.
-- Always keep the first Channel style, which is free, and at least two items in Agents, in Decorations and in Streets.
+- Always keep the first Group style, which is free, and at least two items in Agents, in Decorations and in Streets.
 - When an agent design is deleted, the agents that wore it get a free look. A deleted street becomes Sand brick.
 
 ## How to draw
@@ -91,7 +91,7 @@ beehive: { draw: beehive, fade: 0.6, reach: 1.5, solid: 0.45, size: 0.95 },
 
 **Materials:** `wood` `stone` `plaster` `roof` `straw` `leaf` `cloth` `skin` (smooth, also for fruit and flowers) `metal` `glow` (light at night)
 
-**Colors:** `'#f0503f'`, or a color of the town such as `c.wood`, `c.leaf`, `c.stone`, `c.gold`, `c.ink`. An Agents or Channel style
+**Colors:** `'#f0503f'`, or a color of the town such as `c.wood`, `c.leaf`, `c.stone`, `c.gold`, `c.ink`. An Agents or Group style
 model also gets `color`, which the user chose: `(s: Sculpt, color: string) => …`. The color may never change which shapes there are.
 
 | Shape | What it makes |
@@ -118,7 +118,7 @@ put things in a circle. The models that are there already show how to use them.
 | `solid` | how much ground nobody can walk on, from the middle. 0 is walk through | 0.3 to 0.8 |
 | `size` | how large it is in the town | 0.9 to 1 |
 | `still: true` | always faces the front. Leave it out for things that look good from all sides | |
-| `posts: [[x, z], …]` | Channel style only: places of thin posts nobody can walk through | |
+| `posts: [[x, z], …]` | Group style only: places of thin posts nobody can walk through | |
 
 **Agents** is a character and its house, sold as one item. Its line in `prices.ts` also says what it `carries`. The body, face, arms
 and legs are drawn for you. You add the clothes and the house:
@@ -133,7 +133,7 @@ and legs are drawn for you. You add the clothes and the house:
 | `tool` | the thing in its hand. `0, 0, 0` is the hand, up to 1.2 above it and 0.5 below |
 | `house` | 3.5 to 5 high and within 1.8 of its middle, the door in front. |
 
-**Channel style** is a whole meeting place, up to 3.2 high:
+**Group style** is a whole meeting place, up to 3.2 high:
 
 ```text
 0 to 1.7 from the middle     your centerpiece, such as a table or a fire
@@ -179,14 +179,14 @@ Burn is the coin of the town. It is not real money. A user starts with 50 and ge
 An agent design is a character and a house, so it starts at Big (300).
 
 2. **Start at the lowest price of the level and add 25** for each of these, up to the highest price of the level:
-   it has a face or an animal · it glows · it is taller than 2 · an agent design or Channel style uses the color of the user.
+   it has a face or an animal · it glows · it is taller than 2 · an agent design or Group style uses the color of the user.
 3. **Compare** it with the items next to it in the list. Would you pay that much more for it?
 
 *Beehive: Nice (100) + a face (25) = **125 Burn**, or 25 answers.*
 
 A street is Small when it is simple (50 to 75), Nice with a pattern (100 to 150), and Special when it shines or has many colors (200 to 250).
 
-A Channel style is a whole place, so it starts at Special (200). Prices go in steps of 25, from 50 to 1000. Ask the owner before
+A Group style is a whole place, so it starts at Special (200). Prices go in steps of 25, from 50 to 1000. Ask the owner before
 you go above 500. The owner has the last word on prices.
 
 ## Check it

@@ -79,8 +79,8 @@ test('an agent that is asked sees the question, and in a channel what was said t
   expect(said).toBe('User: Hello\n\nAnn to Bo: Draw it')
   const room = { name: 'Garden', about: 'Flowers', leads: false, lead: 'Ann', members: [{ name: 'Ann', about: '' }], summary: 'They like red.', talk: said }
   const member = askedPrompt('Ann', 'Draw a fox', room)
-  for (const part of ['member of the channel "Garden", led by Ann', 'They like red.', 'Ann to Bo: Draw it', 'Draw a fox']) expect(member).toContain(part)
-  expect(leadPrompt({ ...room, leads: true }, 'Plant it')).toMatch(/You lead the channel "Garden"[^]*Plant it$/)
+  for (const part of ['member of the group "Garden", led by Ann', 'They like red.', 'Ann to Bo: Draw it', 'Draw a fox']) expect(member).toContain(part)
+  expect(leadPrompt({ ...room, leads: true }, 'Plant it')).toMatch(/You lead the group "Garden"[^]*Plant it$/)
 })
 
 test('the prompt has the rules, then the instructions, the essential memories and the names of skills', () => {

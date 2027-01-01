@@ -1,6 +1,6 @@
 # Items: the only folder contributors change
 
-You add, change or delete **Agents**, **Decorations**, **Streets** and **Channel style** items here.
+You add, change or delete **Agents**, **Decorations**, **Streets** and **Group style** items here.
 Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and the price levels.
 
 | File | Holds |
@@ -9,7 +9,7 @@ Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and t
 | `agent-design.ts` | agent designs: the look of an agent and its house |
 | `decorations.ts` | models of Decorations |
 | `street-style.ts` | the patterns of street styles, sold under Decorations |
-| `channel-style.ts` | models of Channel style |
+| `channel-style.ts` | models of Group style |
 
 - **Only change `.ts` files in this folder.** You may add one, such as `dragon.ts`, for a long model.
   Never change this file, the docs, tests, settings or anything else. If an item needs more than
@@ -20,7 +20,7 @@ Read `docs/add-3d-items.md` before you start. It has the steps, the shapes and t
   No packages, no 3D files or pictures, no network, no `Math.random`.
 - Do not copy characters, logos or models of other games.
 - Set the price with the table in the docs, and keep each list in `prices.ts` from cheap to expensive.
-- Never delete or change an item your user did not name. Never delete the first Channel style.
+- Never delete or change an item your user did not name. Never delete the first Group style.
 - No comments in the code.
 - Before you say it is done: `npm run typecheck`, `npm run lint`, `npm test`, and look at the item in
   the Shop with `npm run dev`. If a check fails, fix the item, never the check.

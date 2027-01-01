@@ -22,6 +22,7 @@ test('a question finds the right chapter', () => {
   expect(first('skill')).toBe('skills')
   expect(first('memory')).toBeDefined()
   expect(first('make a channel')).toBe('channels')
+  expect(first('make a group')).toBe('channels')
   expect(first('sign in to a website')).toBe('browser')
   expect(first('move a house')).toBeDefined()
   expect(findChapters('zebra')).toEqual([])

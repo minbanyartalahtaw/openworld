@@ -174,7 +174,7 @@ const specs: Record<string, (color: string) => Spec[]> = {
     ['skills', 'Skills', 3.2, -3.5, 0, 2.3, 1, 2.6, (s) => bench(s, color)],
     ['settings', 'Settings', 5.7, -3.5, 0, 2.2, 1, 2.4, desk],
     ['tasks', 'Tasks', -6.8, 1.9, q, 2.2, 0.5, 2.9, (s) => board(s, 'check')],
-    ['channels', 'Channels', 2.6, 0.7, 0, 2, 2, 1.7, meeting]
+    ['channels', 'Groups', 2.6, 0.7, 0, 2, 2, 1.7, meeting]
   ],
   library: () => [
     ['files-text', 'Documents', -5.5, -3.65, 0, 2.3, 0.8, 3.3, (s) => shelf(s, 5)],

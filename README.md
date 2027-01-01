@@ -29,7 +29,7 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 | **Talk with it** | **You have the last word** |
 | ![A chat with Garden Helper about what to plant next to a fence](docs/images/chat.jpg) | ![Garden Helper asks before it replaces a shopping list, with the buttons Deny and Allow once](docs/images/allow.jpg) |
 | **Let agents work as a team** | **They really walk over to each other** |
-| ![Three agents plan a weekend trip together in a channel](docs/images/channel.jpg) | ![Agents leave their houses and walk to their meeting circles](docs/images/walk.gif) |
+| ![Three agents plan a weekend trip together in a group](docs/images/channel.jpg) | ![Agents leave their houses and walk to their meeting circles](docs/images/walk.gif) |
 
 <details>
 <summary><b>More pictures</b></summary>
@@ -37,9 +37,9 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 
 | Your own house | A team in its meeting circle |
 |---|---|
-| ![Inside your own house, with places for agents, channels, skills and settings](docs/images/my-house.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
-| **Messages, in the dark look** | **Settings beside the chat** |
-| ![The Messages view in its dark look, with chats sorted into groups](docs/images/dark.jpg) | ![The settings of Garden Helper next to the open chat](docs/images/settings.jpg) |
+| ![Inside your own house, with places for agents, groups, skills and settings](docs/images/my-house.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
+| **Chats, in the dark look** | **Settings beside the chat** |
+| ![The Chats view in its dark look, with chats sorted into sections](docs/images/dark.jpg) | ![The settings of Garden Helper next to the open chat](docs/images/settings.jpg) |
 | **The commands it runs, in the open** | **Ready layouts, to start with a finished town** |
 | ![Garden Helper shows two finished commands in a box called Terminal](docs/images/terminal.jpg) | ![The page Ready layouts, with a small map of each of the six towns](docs/images/gallery.jpg) |
 | **The Library, with everything they made** | **Layout, to build the town you like** |
@@ -70,7 +70,7 @@ Start with one of six ready towns. Each has room for 100 houses, one for every a
 
 Open **Layout**, press **Ready layouts** and choose one. Your agents move along with it. After that you can change everything: move houses, draw streets and place decorations. Not what you wanted? **Undo** brings your old map back.
 
-<sub>The pictures show each town with 90 sample agents and 6 channels.</sub>
+<sub>The pictures show each town with 90 sample agents and 6 groups.</sub>
 
 ## Make the town yours
 

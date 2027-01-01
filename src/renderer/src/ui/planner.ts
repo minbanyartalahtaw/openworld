@@ -15,7 +15,7 @@ const shelves: [Shelf, string][] = [['free', 'Free'], ['shop', 'From the Shop']]
 const shelfOf = (item: Decor): Shelf => (freeDecor.some((one) => one === item) ? 'free' : 'shop')
 const onShelf = (shelf: Shelf) => (Object.keys(decors) as Decor[]).filter((item) => shelfOf(item) === shelf && mayPlace(item))
 const help: Record<Tool, string> = {
-  move: 'Drag a building or a channel to a new place. Click one to turn it. Drag the grass to move the map.',
+  move: 'Drag a building or a group to a new place. Click one to turn it. Drag the grass to move the map.',
   street: 'Drag on the grass to draw a street. Hold right click to move the map.',
   decor: 'Click the grass to place it. Hold right click to move the map.',
   erase: 'Drag over streets or decorations to remove them. Buildings go to the tray. Hold right click to move the map.'
@@ -52,7 +52,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
     const stock = design.tray
     if (asking && stock.length) return `<p>${things(stock.length)}. Everything needs a place before you finish.</p>${plain('Place all for me', 'seat', false, 'go')}${plain('Keep editing', 'keep')}`
     const lot = lotOf(design.picked)
-    const extra = !design.picked ? '' : lot >= 0 && !ownerAt(lot) ? plain('Create New Agent here', 'build', false, 'go') : lot >= 0 || channels.some((c) => c.id === design.picked) ? plain(lot >= 0 ? 'Delete agent' : 'Delete channel', 'remove', false, 'stop') : ''
+    const extra = !design.picked ? '' : lot >= 0 && !ownerAt(lot) ? plain('Create New Agent here', 'build', false, 'go') : lot >= 0 || channels.some((c) => c.id === design.picked) ? plain(lot >= 0 ? 'Delete agent' : 'Delete group', 'remove', false, 'stop') : ''
     const away = design.picked ? plain(lot >= 0 && !ownerAt(lot) ? 'Remove this place' : 'Put in tray', 'store', false, 'main') : ''
     if (design.tool === 'move' && stock.length) return `<div class="chips stock">${stock.map((ref) => {
       const { icon, name } = card(ref)
@@ -93,7 +93,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
       for (const [at] of left) got!.decor.delete(at)
       const bare = got ? [...got.roads].filter(([, name]) => !mayPave(name)) : []
       for (const [at] of bare) got!.roads.set(at, freeStreets[0])
-      word = got ? `Map opened. Your agents and channels stay. ${left.length ? 'Decorations you did not buy yet were left out. ' : ''}${bare.length ? `Streets you did not buy yet are ${streets[freeStreets[0]]} now. ` : ''}Undo brings the old map back.` : 'That file does not open here. Use a map saved from this town.'
+      word = got ? `Map opened. Your agents and groups stay. ${left.length ? 'Decorations you did not buy yet were left out. ' : ''}${bare.length ? `Streets you did not buy yet are ${streets[freeStreets[0]]} now. ` : ''}Undo brings the old map back.` : 'That file does not open here. Use a map saved from this town.'
       if (got) design.swap(got)
       else draw()
       word = ''

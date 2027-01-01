@@ -375,7 +375,7 @@ test('in a channel only the lead answers, and members work when they are asked',
   // The members of the channel, and nobody else.
   expect(fake.turns[0].system).toContain('- Bo: I am Bo.')
   expect(fake.turns[0].system).not.toContain('Di')
-  expect(fake.turns[0].prompt).toMatch(/You lead the channel "Garden"[^]*Which roses\?$/)
+  expect(fake.turns[0].prompt).toMatch(/You lead the group "Garden"[^]*Which roses\?$/)
   expect(fake.turns[1].prompt).toMatch(/led by Ann[^]*User: Which roses\?[^]*<request from="Ann">/)
   // Its own work is told again, because no conversation remembers it.
   expect(fake.turns[2].prompt).toMatch(/Which roses\?[^]*You asked Bo: Please help, Bo[^]*You wrote: I asked Bo\.[^]*<reply from="Bo">/)
@@ -391,7 +391,7 @@ test('without a chosen lead the first member leads, and outsiders cannot be aske
   expect(store.channels.list()[0].lead).toBe(b)
   runner.sendToChannel(id, 'Hello')
   await quiet()
-  expect(heard).toBe('Not sent: there is no agent called "Ann" in this channel. You can write to: Cy.')
+  expect(heard).toBe('Not sent: there is no agent called "Ann" in this group. You can write to: Cy.')
   expect(() => runner.sendToChannel(channel([]), 'Hello')).toThrow('no members')
 })
 

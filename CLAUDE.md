@@ -13,7 +13,7 @@ Agents physically walk to each other when they talk.
 ## Who may change what
 
 - **Contributors and their agents change only the `.ts` files in `src/items/`**: they add, edit or
-  delete Agents, Decorations and Channel style items. Everything else is core code, also this
+  delete Agents, Decorations and Group style items. Everything else is core code, also this
   file, the docs, the tests and the settings of the tools.
 - Before you add or change an item, read `src/items/CLAUDE.md` and `docs/add-3d-items.md`. The
   sections below are for the core and do not apply to items: no Grill round, no Decisions log.
@@ -99,15 +99,15 @@ Bad    changes
   following the player. Bright, readable, harmonious look. All characters, buildings and the
   logo are **original** — match the feel of popular village games, never copy their art.
 - The **town starts empty**: only **My house** and the **Library**. No agents, no channels.
-- **Create New Agent** (under the **Agents** button, next to **Channels**) asks for a
+- **Create New Agent** (under the **Agents** button, next to **Groups**) asks for a
   **name** (unique) and **instructions**, like OpenBot. Each new agent gets its **own house**
   on the first free lot; the street grows to reach it.
 - **Max 100 agents.** Up to 12 channels with up to 12 members each (prototype limits).
 - **Deleting an agent deletes its house**, after a confirm, with a 15-second Undo. The lot
   goes back to plain grass. The agent also leaves its channels.
-- **Channels** are meeting circles (gate, table, one flag per member, lead flag has a star).
+- **Groups** (`channels` in the code) are meeting circles (gate, table, one flag per member, lead flag has a star).
   "Call everyone" makes members walk to the circle.
-- **My house** rooms: **Study** (your private notes), Skills, Tasks, Agents & Channels board,
+- **My house** rooms: **Study** (your private notes), Skills, Tasks, Agents & Groups board,
   Settings. **Library** building: every file agents make, with who made it and when.
 - Agent house rooms: bookshelf = memory, gear = settings, board = tasks, star = skills,
   clock = routines.
@@ -439,3 +439,4 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2026-12-31 — ui polish — messages of agents have no bubble, by the user's decision: plain text in one column of at most 860 pixels, with more space, and light tables. Only the user's messages have a bubble. While an agent works, the chat says **Working** with what it does now, up to three things it did before (`deeds` in `Live`, never saved) and the running command in full. Commands that ran one after another share one **Terminal** box with **Done** or **Failed**; of more than five, the last four are shown and the others are folded.
 - 2026-12-31 — layout — **Ready layouts** in the Layout mode shows six finished towns with a picture (`world/layouts.ts`, `ui/layouts.ts`), each with 100 houses and room for 12 channels, by the user's wish. It replaces the **Starter map** button; that map is now the first of the six. The other five have all their streets from the start (`own`), and use only free streets and decorations. Choosing one swaps the whole map, so everything can be edited after it and **Undo** brings the old map back.
 - 2027-01-01 — ui polish — an agent can have a photo of the user's choice (at the top of its Settings), by the user's wish, because the drawn faces look too much alike in Messages. It replaces the face wherever the app shows who an agent is; the town, the house and the page Appearance keep the look. The photo is cut to a square of 256 pixels, saved in the database (`photos`) and never sent to an AI. Channels have no photo, also by the user's decision. In Settings it is one picture in the center without text, by the user's wish: a click chooses a photo and a small cross removes it. House number and state are no longer on that page.
+- 2027-01-01 — names — the user sees **Chats** (was Messages), **Groups** (was Channels) and **Sections** (was groups of the chat list), by the user's wish, because these words are simpler. The code, the database, `settings.json` and older lines here keep `messages`, `channel` and `groups`. A group has the icon of three people (`channel`), a section has a folder (`section`), and Walk there has the player. The agents learn the old name only from the Manual.

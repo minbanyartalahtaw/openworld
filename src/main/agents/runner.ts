@@ -111,7 +111,7 @@ export class Runner {
   /** Saves what you wrote in a channel. Only its lead answers. */
   sendToChannel(channel: string, text: string, files: Sending[] = []): Message {
     const lead = leadOf(this.store.channels.show(channel))
-    if (!lead) throw new Error('This channel has no members')
+    if (!lead) throw new Error('This group has no members')
     const root = { kind: 'channel', id: channel } as const
     const message = this.store.say(root, text, files)
     this.begin(root, lead, message)
@@ -432,7 +432,7 @@ export class Runner {
     const to = store.agents.find(wanted)
     const others = this.others(job)
     if (!to || (to !== agent && to !== job.parent?.agent && !others.some((one) => one.id === to))) {
-      return no(`Not sent: there is no agent called "${wanted}"${chain.root.kind === 'channel' ? ' in this channel' : ''}. You can write to: ${others.map((one) => one.name).join(', ')}.`)
+      return no(`Not sent: there is no agent called "${wanted}"${chain.root.kind === 'channel' ? ' in this group' : ''}. You can write to: ${others.map((one) => one.name).join(', ')}.`)
     }
     const refused = (): string | null => {
       if (signal.aborted || job.over || !store.agents.has(to)) return 'Not sent: this work was stopped.'

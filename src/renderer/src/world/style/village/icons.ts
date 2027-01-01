@@ -40,15 +40,13 @@ export const icons: StylePack['icons'] = {
     for (const k of [-1, 1]) s.add('skin', '#33241c', blob(0.27, 0.4, 0.14), { p: [k * 0.34, 0.9, 0.74] })
     s.add('skin', '#33241c', tube([[-0.24, 0.55, 0.75], [0, 0.44, 0.76], [0.24, 0.55, 0.75]], 0.055, 0.055, 12, 10))
   },
-  channel: (s) => {
-    s.add('plaster', '#8a5cf0', chip(2, 2, 0.44, 0.2))
-    s.within({ p: [0, 0, 0.27], r: [0, 0, -0.1] }, () => {
-      for (const k of [-1, 1]) {
-        s.add('plaster', '#fffdf6', chip(0.27, 1.4, 0.24, 0.1), { p: [k * 0.27, 0, 0] })
-        s.add('plaster', '#fffdf6', chip(1.4, 0.27, 0.24, 0.1), { p: [0, k * 0.27, 0] })
-      }
-    })
-  },
+  channel: (s) => drawEmblem(s, 'group'),
+  section: (s) => s.within({ r: [-0.1, -0.3, 0] }, () => {
+    s.add('plaster', '#e59a1c', box(0.95, 0.5, 0.3, 0.1), { p: [-0.6, 1.35, -0.1] })
+    s.add('plaster', '#e59a1c', box(2.2, 1.5, 0.3, 0.1), { p: [0, 0, -0.1] })
+    s.add('plaster', '#fffdf6', box(1.9, 1.4, 0.14, 0.05), { p: [0, 0.22, 0.1] })
+    s.add('plaster', '#ffc928', box(2.3, 1.3, 0.26, 0.12), { p: [0, 0, 0.3] })
+  }),
   flame: (s) => flame(s),
   shop: (s) => s.within({ r: [0.16, -0.32, 0] }, () => {
     s.add('wood', '#c9803f', box(2.2, 0.8, 1, 0.08))
