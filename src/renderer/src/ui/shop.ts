@@ -1,12 +1,13 @@
-import { type ChannelStyle, type Good, burnRules, designNames, firstStyle, goodOf, isFree, isScenery, offers, pavingNames, placedNames, styleNames } from '../../../shared/shop'
+import { type ChannelStyle, type Good, designNames, firstStyle, goodOf, isFree, isScenery, offers, pavingNames, placedNames, styleNames } from '../../../shared/shop'
 import { type AgentKind, type Decor, type Look, type Street, decorNames, freeKinds, streetNames } from '../../../shared/town'
 import { buy, loadPurse, mayPave, mayPlace, mayWear, leftText, purse, leftOf } from '../state/purse'
 import { limit, residents } from '../state/town'
 import { decors, isStreet, now, streets } from '../world/plan'
-import { bare, find, pic, safe, why } from './html'
+import { bare, find, pic, safe } from './html'
 import { avenueOf, closeUpOf, figureOf, gardenOf, houseOf, meetingOf, pavingOf, portraitOf } from './icons'
 import { wardrobe, wearOf } from './looks'
 import type { Shell } from './shell'
+import { countWallet, showWallet } from './wallet'
 
 const aisles = { agent: 'Agents', decor: 'Decorations', channel: 'Group style' }
 type Aisle = keyof typeof aisles
@@ -32,7 +33,6 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
   const photo = (src: string) => `<img src="${src}" alt="" draggable="false">`
   const scene = (...views: [string, string][]) => `<div class="scene">${views.map(([src, text]) => `<figure>${photo(src)}<figcaption>${text}</figcaption></figure>`).join('')}</div>`
   const halves = (views: string, deal: string, wares: string) => `<div class="seen">${views}${deal ? `<div class="deal">${deal}</div>` : ''}</div><div class="wares">${wares}</div>`
-  const wallet = () => `${pic('flame')}<b>${purse.burn} Burn</b>${why('burn', 'How to get Burn', `Just talk to your agents. The more you talk, the more Burn you earn. Each finished answer brings ${burnRules.answer}.`)}`
   const spare = (item: string) => {
     const good = goodOf(item)
     return good && purse.owned.includes(good) ? `<small>${leftText(item as Decor, now.plan.decor)}</small>` : ''
@@ -107,7 +107,7 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
     if (state.showing !== 'shop') return
     const at = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : {}
     const item = at.try ?? at.buy
-    panel.querySelector('.purse b')!.textContent = `${purse.burn} Burn`
+    countWallet(panel)
     panel.querySelector('.stand')!.innerHTML = stands[aisle]()
     if (!item) return
     const again = at.buy && panel.querySelector<HTMLElement>(`[data-buy="${item}"]:enabled`)
@@ -124,7 +124,7 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
       unfolded.clear()
     }
     open('shop', 'Shop', pic('shop'), `<div class="seg aisles" role="group" aria-label="Categories">${tabs()}</div><div class="stand">${stands[aisle]()}</div>`)
-    panel.querySelector('header [data-close]')!.insertAdjacentHTML('beforebegin', `<div class="purse">${wallet()}</div>`)
+    showWallet(panel)
     loadPurse().then(renew).catch((error: unknown) => console.error('No Burn', error))
   }
   const choose = (item: string) => {
