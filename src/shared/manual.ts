@@ -116,7 +116,7 @@ To change or delete a group, open it and press **Settings**. If there is no room
   },
   {
     id: 'houses', title: 'Houses', about: 'What is inside your house, an agent’s house and the Library building.',
-    text: `Double click a building to go in, then click a thing to open it. **Leave** or \`Esc\` takes you out again.
+    text: `Double click a building to go in, then click a thing to open it. **Leave** at the bottom right or \`Esc\` takes you out again.
 
 ## The house of an agent
 

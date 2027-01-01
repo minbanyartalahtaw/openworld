@@ -52,7 +52,7 @@ h2 { font-size: 22px; line-height: 1.1 }
 .count img { width: 46px; margin-left: -10px } .count b { font-size: 22px }
 .count.need { background: linear-gradient(#b87bfa, #8a42dd); box-shadow: var(--edge), inset 0 -4px var(--ask2) }
 button.badge { text-align: left } button.badge:hover img { filter: brightness(1.08) }
-.out { position: fixed; right: 18px; top: 84px }
+.out { position: fixed; right: 18px; bottom: 24px }
 #prompt { position: fixed; left: 50%; bottom: 22px; translate: -50% } .chosen #prompt { display: none } kbd { font: 18px/26px 'Lilita One'; min-width: 28px; padding: 0 7px; text-align: center; border-radius: 8px; color: var(--ink); text-shadow: none; background: var(--card); box-shadow: 0 0 0 2.5px var(--line); margin-right: 6px }
 #veil { position: fixed; inset: 0; background: var(--line); opacity: 0; pointer-events: none; transition: opacity .18s } #veil.on { opacity: 1 }
 .hint { position: fixed; left: 142px; bottom: 32px; color: #fff; font-weight: 700; font-size: 16px; text-shadow: var(--cut) }
@@ -233,7 +233,7 @@ select.field::picker-icon { display: none }
 /* The switch between the town and the messages, and the view with all chats */
 #top { position: fixed; right: 18px; top: 18px; display: flex; align-items: center; gap: 16px } #purse { height: 46px; border-radius: 14px } .texting #purse { display: none } #views { border-radius: 14px; box-shadow: var(--edge), 0 6px 0 1px #0003 } #views button { position: relative; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 18px 0 10px; font: 19px/1 'Lilita One' } #views img { width: 34px } #views button:hover:not([aria-pressed=true]) { background: var(--hover) } #views button:focus-visible { outline: 3px solid var(--info); outline-offset: -5px } body:has(.planner:not([hidden])) #views { display: none }
 #views { anchor-name: --views } #update { position: fixed; right: 18px; top: 84px; min-width: 150px } #update[hidden], body:has(.planner:not([hidden])) #update { display: none } #update[aria-disabled=true] { cursor: default; filter: none; transform: none } #update.loading { background: linear-gradient(90deg, var(--go) var(--part), #8d867d var(--part)) } #update span { font-variant-numeric: tabular-nums }
-body:has(#update:not([hidden])) :is(.counts, .out) { top: 146px } .texting #update { position-anchor: --views; right: anchor(left); top: 18px; margin-right: 16px } .texting:has(#update:not([hidden])) #toast { top: 80px; max-width: calc(100vw - 104px) }
+body:has(#update:not([hidden])) .counts { top: 146px } .texting #update { position-anchor: --views; right: anchor(left); top: 18px; margin-right: 16px } .texting:has(#update:not([hidden])) #toast { top: 80px; max-width: calc(100vw - 104px) }
 .news { flex: none; min-width: 24px; padding: 4px 7px 5px; border-radius: 12px; font: 700 14px/1 'Rubik Variable' !important; text-align: center; color: #fff; background: #d63a2a; box-shadow: 0 0 0 2px var(--line) }
 .texting { --list: 350px; --side: 460px } .texting.folded { --list: 104px }
 .texting :is(#world, #air, #labels, #hud) { visibility: hidden }
@@ -357,7 +357,7 @@ button.count:hover { filter: brightness(1.1) }
 
 /* The computer beside the chat. Main draws the page over the glass */
 body { --tv: clamp(380px, 34vw, 460px) } .pc { width: 48px; padding-inline: 0 !important } .pc svg { width: 30px; margin-bottom: -2px } .pc.lit { --c: var(--info); --d: var(--info2) } .pc[aria-expanded=true] { --c: var(--pick); --d: var(--plain2) }
-.screened #panel { padding-right: calc(34px + var(--tv)) } .screened.texting #panel { padding: 0 } .screened #talk { right: calc(38px + var(--tv)) }
+.screened #panel { padding-right: calc(34px + var(--tv)) } .screened.texting #panel { padding: 0 } .screened #talk { right: calc(38px + var(--tv)) } .screened .out { right: calc(34px + var(--tv)) }
 #screen { position: fixed; inset: 16px 16px 16px auto; width: var(--tv); height: auto; max-width: none; max-height: none; margin: 0; padding: 8px; border: 0; border-radius: 24px; overflow: visible; color: var(--ink); background: var(--wood); box-shadow: var(--edge), inset 0 4px var(--shine), 0 12px 0 4px #0004; flex-direction: column; gap: 8px } #screen.on { display: flex } #screen:not(.on) { display: none }
 .texting #screen { inset: 86px 18px 18px auto } #screen.on:not([open]) { animation: plug .3s cubic-bezier(.3, .8, .3, 1) } @keyframes plug { from { translate: calc(100% + 30px) } }
 #screen:not([open]) .tabs { min-height: 54px; padding: 0 6px; color: #fff; text-shadow: var(--cut) } #screen:not([open]) .tabs > svg { flex: none; width: 42px; margin: 0 2px } #screen .tabs h2 { flex: 1; min-width: 0; padding: 2px 3px; font-size: 25px } #screen:not([open]) .tabs .key { width: 42px; height: 42px; margin-right: 4px; color: var(--ink) }
