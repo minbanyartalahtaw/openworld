@@ -45,16 +45,23 @@ export const drawTool = (s: Sculpt, tool: Tool, color: string) => {
   }
 }
 
+const robot = (s: Sculpt, tone: string, ear: string) => {
+  for (const k of [-1, 1]) s.add('metal', ear, drum(0.3, 0.3, 0.24, 22, 0.07), { p: [k * 0.84, 0.74, 0], r: [0, 0, k * -pi / 2] })
+  s.add('metal', ear, drum(0.08, 0.11, 0.34, 12), { p: [0, 1.48, 0] })
+  s.add('skin', ear, blob(0.34, 0.34, 0.34), { p: [0, 1.9, 0] })
+  s.add('plaster', tone, box(1.8, 1.55, 1.1, 0.42))
+  s.add('plaster', '#fffdf6', box(1.42, 1, 0.2, 0.09), { p: [0, 0.26, 0.48] })
+  for (const k of [-1, 1]) s.add('skin', '#33241c', blob(0.3, 0.44, 0.14), { p: [k * 0.34, 0.84, 0.68] })
+}
+
 export const drawEmblem = (s: Sculpt, name: Emblem) => {
   if (name === 'chat') {
     s.add('plaster', '#ffffff', box(1.5, 1, 0.42, 0.2), { p: [0, 0.3, 0] })
     s.add('plaster', '#ffffff', cut('tail', poly([[-0.2, 0.2], [0.25, 0.2], [-0.3, -0.25]]), 0.26, 0.05), { p: [-0.25, 0.22, 0] })
     for (const x of [-0.4, 0, 0.4]) s.add('skin', '#2f9df4', blob(0.25, 0.25, 0.2), { p: [x, 0.8, 0.2] })
   } else if (name === 'group') {
-    for (const [x, z, tone] of [[-0.45, -0.2, '#2f9df4'], [0.45, -0.2, '#6cc02f'], [0, 0.18, '#ffb21e']] as [number, number, string][]) {
-      s.add('cloth', tone, turn([[0.42, 0], [0.44, 0.12], [0.36, 0.42], [0.14, 0.58], [0, 0.6]], 18, true), { p: [x, 0, z] })
-      s.add('skin', '#f8c9a4', blob(0.56, 0.54, 0.52, 2.3), { p: [x, 0.84, z] })
-      s.add('cloth', tone, turn([[0.31, 0], [0.29, 0.14], [0.14, 0.27], [0, 0.29]], 18, true), { p: [x, 0.9, z - 0.03] })
+    for (const [x, y, z, size, tone, ear] of [[-0.48, 0.31, -0.2, 0.43, '#6cc02f', '#ffffff'], [0.48, 0.31, -0.2, 0.43, '#f0503f', '#ffffff'], [0, 0, 0, 0.5, '#2f9df4', '#ffc928']] as [number, number, number, number, string, string][]) {
+      s.within({ p: [x, y, z], s: size }, () => robot(s, tone, ear))
     }
   } else if (name === 'book') {
     for (const k of [-1, 1]) {
