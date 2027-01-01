@@ -79,13 +79,13 @@ const bytes = (max: number): Check<Uint8Array> => (value, at = 'value') =>
 export const sound = (max: number): Check<Float32Array> => (value, at = 'value') =>
   value instanceof Float32Array && value.length > 0 && value.length <= max && value.every((one) => Math.abs(one) <= 8) ? value : fail(at, `sound of at most ${max} samples`)
 
-const webp: Check<Uint8Array> = (value, at = 'value') => {
-  const view = bytes(limits.view)(value, at)
+const webpOf = (max: number): Check<Uint8Array> => (value, at = 'value') => {
+  const view = bytes(max)(value, at)
   const word = (from: number): string => String.fromCharCode(...view.subarray(from, from + 4))
   return word(0) === 'RIFF' && word(8) === 'WEBP' ? view : fail(at, 'a WebP picture')
 }
 
-const sending = shape<Sending>({ name: filled(1000), bytes: bytes(limits.file), view: maybe(webp) })
+const sending = shape<Sending>({ name: filled(1000), bytes: bytes(limits.file), view: maybe(webpOf(limits.view)) })
 
 export const newMessage = (id: Check<string>): Check<{ id: string; text: string; files: Sending[] }> => (value, at = 'value') => {
   const message = shape<{ id: string; text: string; files: Sending[] }>({ id, text: text(limits.message), files: listOf(sending, limits.files) })(value, at)
@@ -100,6 +100,7 @@ export const anAgentId = match(agentId, 'an agent id')
 export const aChannelId = match(channelId, 'a channel id')
 /** An agent or a channel. */
 export const aChatId: Check<string> = (value, at) => (typeof value === 'string' && channelId.test(value) ? value : anAgentId(value, at))
+export const newPhoto = shape<{ agent: string; picture: Uint8Array }>({ agent: anAgentId, picture: webpOf(limits.photo) })
 export const slot = whole(0, limits.agents - 1)
 export const taskList = listOf(tuple<[string, boolean]>(text(), flag))
 export const agentIds = unique(listOf(anAgentId, limits.agents))

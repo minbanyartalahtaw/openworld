@@ -473,6 +473,20 @@ test('attached files are saved beside the agent, also under the same name, and s
   expect([store.picture(message.files![1].id), store.picture(999)]).toEqual([null, null])
 })
 
+test('the photo of an agent survives a restart and Undo, and goes away with the agent', () => {
+  const { id } = store.agents.create(draft('Ann', 0))
+  const shown = () => store.photos.list().map(({ agent, picture }) => [agent, [...picture]])
+  store.photos.save(id, new Uint8Array([1]))
+  store.photos.save(id, new Uint8Array([2, 2]))
+  store.deleteAgents([id])
+  reopen()
+  store.restoreAgents([{ id, slot: 0 }])
+  expect(shown()).toEqual([[id, [2, 2]]])
+  store.deleteAgents([id], Date.now() - 2 * keepFor)
+  reopen()
+  expect(shown()).toEqual([])
+})
+
 test('files of a channel go to the shared folder, and its last line names them', () => {
   const { id } = store.agents.create(draft('Ann', 0))
   const channel = store.channels.create({ name: 'Team', about: '', color: '#f0503f', style: firstStyle, members: [id], lead: id })

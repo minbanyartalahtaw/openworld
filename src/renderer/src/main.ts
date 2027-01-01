@@ -1,6 +1,7 @@
 import '@fontsource/lilita-one'
 import '@fontsource-variable/rubik'
 import { loadInbox } from './state/inbox'
+import { loadPhotos } from './state/photos'
 import { api, loadTown } from './state/store'
 import { startLive } from './state/live'
 import { brains, loadSettings } from './state/mind'
@@ -19,7 +20,7 @@ api().on('app:closing', () => { void store().then(() => api().app.readyToClose()
 
 const start = async () => {
   const { saved, problems } = await loadTown()
-  await Promise.all([loadSettings(), loadPurse()])
+  await Promise.all([loadSettings(), loadPurse(), loadPhotos().catch((error: unknown) => console.error('The photos could not be read', error))])
   loadTerminals().catch((error: unknown) => console.error('The terminal could not be checked', error))
   if (!restore(saved)) {
     if (saved.town) await api().town.setAside()

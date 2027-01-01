@@ -32,7 +32,7 @@ export const limits = {
   /** Skills: letters in the name, the description and the text, and how many are on for one agent. */
   skillName: 60, skillAbout: 200, skill: 20_000, skillsOn: 20, skills: 200,
   seen: 20, path: 1000, command: 20_000, output: 40_000,
-  files: 10, file: 20_000_000, allFiles: 50_000_000, view: 1_500_000, fileName: 100
+  files: 10, file: 20_000_000, allFiles: 50_000_000, view: 1_500_000, photo: 300_000, fileName: 100
 }
 
 /** A building's place: x and z on the map, and quarter turns (0 to 3). */

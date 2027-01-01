@@ -1,4 +1,5 @@
 import type { Look } from '../../../shared/town'
+import { photoOf } from '../state/photos'
 import { faceOf, icons } from './icons'
 import { safe } from './safe'
 
@@ -7,7 +8,13 @@ export type Tone = 'go' | 'main' | 'info' | 'stop' | 'plain'
 
 export const find = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!
 export const pic = (name: string) => `<img src="${icons[name]}" alt="" draggable="false">`
-export const face = (look: Look) => `<img src="${faceOf(look)}" alt="" draggable="false">`
+/** What an agent looks like in town, also when it has a photo. */
+export const figurine = (look: Look) => `<img src="${faceOf(look)}" alt="" draggable="false">`
+/** The photo of an agent, or its look in town. */
+export const face = (look: Look) => {
+  const photo = photoOf(look.id)
+  return photo ? `<img class="photo" src="${photo}" alt="" draggable="false">` : figurine(look)
+}
 /** Lets a long name such as `my_long_file.txt` go to the next line after `_`, `-` or `.`. Give it safe text. */
 export const bend = (text: string) => text.replace(/[_.-](?=[^\s_.-])/g, '$&<wbr>')
 export const button = (text: string, tone: Tone, attrs = '', icon = '') => `<button class="btn ${tone}" ${attrs}>${icon ? pic(icon) : ''}<span>${text}</span></button>`

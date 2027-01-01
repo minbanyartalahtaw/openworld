@@ -80,6 +80,11 @@ export interface IpcContract {
   /** Brings back a note removed since the app started. */
   'notes:restore': { req: { id: string }; res: Note }
 
+  /** The photos of agents, as `data:` addresses. */
+  'photos:list': { req: void; res: { agent: string; picture: string }[] }
+  'photos:save': { req: { agent: string; picture: Uint8Array }; res: string }
+  'photos:remove': { req: { agent: string }; res: void }
+
   'memory:list': { req: { agent: string }; res: Memory[] }
   /** Saves a memory you wrote. It comes back as searchable when there is no room for one more essential one. Passwords and keys are refused. */
   'memory:save': { req: { agent: string; text: string; essential: boolean }; res: Memory | { problem: string } }
@@ -250,6 +255,7 @@ export interface OpenWorldApi {
     restore: Call<'channels:restore'>
     send: Call<'channel:send'>
   }
+  photos: { list: Call<'photos:list'>; save: Call<'photos:save'>; remove: Call<'photos:remove'> }
   messages: { latest: Call<'messages:latest'>; list: Call<'messages:list'>; picture: Call<'messages:picture'> }
   chat: {
     send: Call<'chat:send'>

@@ -485,7 +485,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
     })
     root.addEventListener('change', (e) => {
       const field = e.target as HTMLInputElement
-      if (field.type !== 'file') return
+      if (field.type !== 'file' || !field.closest('.write')) return
       add([...field.files ?? []])
       field.value = ''
     })

@@ -1,15 +1,19 @@
 import { type AgentKind, type Look, limits } from '../../../shared/town'
 import { readFill } from '../state/live'
 import { readSkills } from '../state/shelf'
+import { dropPhoto, photoOf, savePhoto } from '../state/photos'
 import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, tones } from '../state/town'
 import { figureOf, houseOf } from './icons'
-import { bare, button, count, face, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
+import { bare, button, count, face, figurine, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
 import { contextRow, drawContext, drawLeft } from './left'
 import { wardrobe, wearOf } from './looks'
 import { mindFields } from './mind'
 import type { Shell } from './shell'
 import { browserFields } from './surf'
 import { terminalFields } from './terminal'
+
+const cameraIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5q0-2 2-2h2.6L9.2 4h5.6l1.6 2.5H19q2 0 2 2V18q0 2-2 2H5q-2 0-2-2z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'
+const crossIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>'
 
 /** The agent list, the page with everything about one agent, and creating and deleting agents. */
 export const makeAgents = ({ game, panel, state, desk, open, close, keep, applySoon, stored, retitle, frame, apply, tell, ask, attempt, status }: Shell, checkTerminal: () => void) => {
@@ -36,7 +40,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     if (!residents.length) return open('agents', 'Agents', pic('agent'), bare(pic('agent'), 'No agents yet', 'An agent is a helper with a name, instructions and its own house in your town.', create))
     open('agents', 'Agents', pic('agent'), `<input class="field" id="search" aria-label="Search agents" placeholder="Search agents"><ul class="places tall">${rows()}</ul>${full ? `<p class="no full">The town is full: ${limit} of ${limit} agents. Delete one to make room.</p>` : ''}<div class="ask foot">${create}</div>`)
   }
-  const looks = (r: Resident) => `<h3>Look</h3><div class="hats">${wardrobe(r.kind).map((kind) => `<button type="button" aria-pressed="${kind === r.kind}" data-hat="${kind}">${face({ ...r, kind })}<b>${wearOf(kind).name}</b><span>${wearOf(kind).carries}</span></button>`).join('')}</div>
+  const looks = (r: Resident) => `<h3>Look</h3><div class="hats">${wardrobe(r.kind).map((kind) => `<button type="button" aria-pressed="${kind === r.kind}" data-hat="${kind}">${figurine({ ...r, kind })}<b>${wearOf(kind).name}</b><span>${wearOf(kind).carries}</span></button>`).join('')}</div>
       <h3>Color <span id="tone">${toneName(r.color)}</span></h3>${toneButtons(tones, r.color, 'paint')}`
   const more = '<ul class="facts"><li><button data-open="shop"><b>Get more in the Shop</b><i></i></button></li></ul>'
   const scene = (r: Look) => `<figure><img src="${figureOf(r)}" alt="" draggable="false"><figcaption>In town</figcaption></figure><figure><img src="${houseOf(r)}" alt="" draggable="false"><figcaption>Its house</figcaption></figure>`
@@ -44,10 +48,14 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     const r = residents.find((o) => o.id === id)
     if (!r) return
     const who = safe(r.name)
-    open(`look ${id}`, `${who}: appearance`, `<span id="face">${face(r)}</span>`, `<div class="scene">${scene(r)}</div><p>The look decides what ${who} wears and carries, and the shape of its house. The color is used for both.</p>${looks(r)}${more}`)
+    open(`look ${id}`, `${who}: appearance`, `<span id="face">${figurine(r)}</span>`, `<div class="scene">${scene(r)}</div><p>The look decides what ${who} wears and carries, and the shape of its house. The color is used for both.</p>${looks(r)}${more}`)
     state.born = { ...r }
   }
   const fields = (r: Resident) => `<form id="agent" class="stack" data-form="agent"><label for="aname">Name</label><input class="field" id="aname" maxlength="${limits.name}" required value="${safe(r.name)}" placeholder="Garden Helper"><label for="aguide">Instructions</label><p id="ahelp">What should this agent do, and how?</p><textarea class="field" id="aguide" aria-describedby="ahelp" maxlength="${limits.instructions}" rows="6" required placeholder="You help me plan the garden. Keep answers short. Ask me before you buy anything.">${safe(r.instructions)}</textarea></form>`
+  const photoRow = (r: Look) => {
+    const name = photoOf(r.id) ? 'Change photo' : 'Upload photo'
+    return `<div class="portrait" style="--team:${r.color}"><button type="button" data-shot="${r.id}" aria-label="${name}" title="${name}">${face(r)}${cameraIcon}</button>${photoOf(r.id) ? `<button type="button" class="off" data-unshot="${r.id}" aria-label="Remove photo" title="Remove photo">${crossIcon}</button>` : ''}<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" data-photo-of="${r.id}" aria-label="Photo" hidden></div>`
+  }
   const memories = (r: Look) => `${profileOf(r).memory.length || ''}<i></i>`
   const countSkills = (id: string) => void readSkills(id).then((list) => {
     const box = panel.querySelector(`[data-skills="${id}"] span`)
@@ -57,7 +65,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     const r = residents.find((o) => o.id === id)
     if (!r) return
     const mine = channelsOf(id)
-    open(`agent ${id}`, safe(r.name), `<span id="face">${face(r)}</span>`, `<p class="top">House ${r.slot + 1}. ${status(id)}</p>${fields(r)}
+    open(`agent ${id}`, safe(r.name), '', `${photoRow(r)}${fields(r)}
       <ul class="facts"><li><button data-looks="${id}"><b>Appearance</b><span>${wearOf(r.kind).name}<s style="--c:${r.color}"></s><i></i></span></button></li>
       <li><button data-memories="${id}"><b>Memories</b><span>${memories(r)}</span></button></li><li><button data-skills="${id}"><b>Skills</b><span><i></i></span></button></li><li><button data-usage="${id}"><b>Usage</b><i></i></button></li><li><button data-by="${id}"><b>Files in the Library</b><i></i></button></li></ul>
       <h3>AI</h3>${mindFields(r.mind)}${contextRow(id)}
@@ -81,6 +89,25 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     if (r && box) box.innerHTML = memories(r)
     countSkills(id)
   }
+  const reshoot = (id: string) => {
+    apply()
+    const r = residents.find((o) => o.id === id)
+    if (!r || state.showing !== `agent ${id}`) return
+    panel.querySelector('.portrait')!.outerHTML = photoRow(r)
+    panel.querySelector<HTMLElement>('[data-shot]')!.focus()
+  }
+  const shoot = (field: HTMLInputElement) => {
+    const [id, file] = [field.dataset.photoOf!, field.files?.[0]]
+    field.value = ''
+    if (!file) return
+    if (file.size > limits.file) return tell(`This photo is too large. It can have ${limits.file / 1_000_000} MB at most.`)
+    attempt(() => savePhoto(id, file), (done) => (done ? reshoot(id) : tell('This file is not a photo the app can open. Try a PNG or JPG.')))
+  }
+  const press = ({ shot, unshot }: DOMStringMap) => {
+    if (shot) panel.querySelector<HTMLInputElement>('[data-photo-of]')!.click()
+    else if (unshot) attempt(() => dropPhoto(unshot), () => reshoot(unshot))
+    return Boolean(shot ?? unshot)
+  }
   const create = (slot = freeSlot()) => {
     if (slot === undefined) return list()
     const next = blankAgent(slot)
@@ -97,12 +124,12 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
   const restyle = () => {
     const view = panel.querySelector('.scene')
     if (view) view.innerHTML = scene(state.born!)
-    panel.querySelector('#face')!.innerHTML = face(state.born!)
+    panel.querySelector('#face')!.innerHTML = figurine(state.born!)
     panel.querySelector('#tone')!.textContent = toneName(state.born!.color)
     panel.querySelectorAll<HTMLElement>('[data-hat]').forEach((b) => {
       const look = { ...state.born! }
       look.kind = b.dataset.hat as AgentKind
-      b.querySelector('img')!.outerHTML = face(look)
+      b.querySelector('img')!.outerHTML = figurine(look)
       b.setAttribute('aria-pressed', String(b.dataset.hat === state.born!.kind))
     })
   }
@@ -160,5 +187,5 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
     state.born!.kind = hat
     restyle()
   }
-  return { list, show, heard, create, remove, save, settle, appearance, restyle, wear, search }
+  return { list, show, heard, create, remove, save, settle, appearance, restyle, wear, search, shoot, press }
 }

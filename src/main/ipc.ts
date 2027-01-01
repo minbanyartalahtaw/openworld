@@ -15,7 +15,7 @@ import type { Store } from './store'
 import type { Updates } from './update'
 import { appImage } from './update/github'
 import { openAfter } from './update/install'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, sound, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, newPhoto, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, sound, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { mostSound } from '../shared/speech'
@@ -159,6 +159,15 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
   handle('notes:remove', oneNote, ({ id }) => store.me.notes.remove(id))
   handle('notes:restore', oneNote, ({ id }) => store.me.notes.restore(id))
 
+  const pictureUrl = (picture: Uint8Array): string => `data:image/webp;base64,${Buffer.from(picture).toString('base64')}`
+  handle('photos:list', noPayload, () => store.photos.list().map(({ agent, picture }) => ({ agent, picture: pictureUrl(picture) })))
+  handle('photos:save', newPhoto, ({ agent, picture }) => {
+    if (!store.agents.has(agent)) throw new Error('No such agent')
+    store.photos.save(agent, picture)
+    return pictureUrl(picture)
+  })
+  handle('photos:remove', owner, ({ agent }) => store.photos.save(agent, null))
+
   const shelf = (agent: string) => store.agents.memory(agent)
   const textOf = (agent: string, id: string): string => {
     const memory = shelf(agent).get(id)
@@ -239,7 +248,7 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
   handle('messages:list', shape({ thread, before: maybe(whole(1, Number.MAX_SAFE_INTEGER)) }), (page) => store.readMessages(page.thread, page.before))
   handle('messages:picture', shape({ id: whole(1, Number.MAX_SAFE_INTEGER) }), ({ id }) => {
     const view = store.picture(id)
-    return view && `data:image/webp;base64,${Buffer.from(view).toString('base64')}`
+    return view && pictureUrl(view)
   })
   handle('channel:send', newMessage(aChannelId), ({ id, text, files }) => runner.sendToChannel(id, text, files))
 

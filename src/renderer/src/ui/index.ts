@@ -254,7 +254,7 @@ export const startUi = (game: Game) => {
     if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill], [data-photo], [data-copy]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
-    if (chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || maps.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
+    if (agents.press(hit.dataset) || chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || maps.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
     const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, meet, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
@@ -400,6 +400,7 @@ export const startUi = (game: Game) => {
 
   document.addEventListener('change', (e) => {
     if (e.target instanceof HTMLInputElement && e.target.id === 'level') return mind.slide(e.target, true)
+    if (e.target instanceof HTMLInputElement && e.target.dataset.photoOf) return agents.shoot(e.target)
     const field = e.target as HTMLSelectElement
     if (field.closest('[data-of=terminal]')) return terminal.change(field)
     if (field.dataset.staff) return mind.assign(field.dataset.staff, field.value)

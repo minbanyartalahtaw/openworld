@@ -63,6 +63,7 @@ Good instructions say what the agent does, for whom, and how it should answer. F
 Click the agent, then **Settings**. Changes save themselves. You find there:
 
 - **Name** and **Instructions**
+- **Photo:** click the picture at the top to choose a photo, so you find the agent fast in **Messages**. The app shows the middle of it as a square. The small cross brings the usual picture back. In town the agent always keeps its look.
 - **Appearance:** its look with its house, and its color
 - **Memories**, **Skills**, **Usage** and its files in the Library
 - **AI:** the **Model**, and **Thinking** for how long it thinks before it answers

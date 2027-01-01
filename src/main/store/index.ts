@@ -13,6 +13,7 @@ import { Library, shared } from './library'
 import { Links } from './links'
 import { Me } from './me'
 import { type Extra, Messages } from './messages'
+import { Photos } from './photos'
 import { storePaths } from './paths'
 import { Records, type Used } from './records'
 import { SettingsStore } from './settings'
@@ -42,6 +43,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const records = new Records(db, (id) => agents.nameOf(id))
   const channels = new Channels(db, messages, records, (id) => agents.has(id))
   const works = new Works(db)
+  const photos = new Photos(db)
   const settings = new SettingsStore(paths, report)
   const keys = new Keys(paths, lock, report)
   const links = new Links(paths, report)
@@ -49,6 +51,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const burn = new Burn(paths, report, used(), town.load())
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)
+  photos.sweep((id) => agents.has(id) || agents.inTrash(id))
   me.skills.sweep(now - keepFor)
   const library = new Library(db, paths, () => agents.ids(), (id) => agents.inTrash(id))
 
@@ -132,6 +135,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
     channels,
     records,
     works,
+    photos,
     settings,
     keys,
     links,
