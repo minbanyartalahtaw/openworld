@@ -16,7 +16,7 @@ import { makeChat } from './chat'
 import type { Span } from './graph'
 import { makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
-import { icons } from './icons'
+import { houseOf, icons, mansionOf } from './icons'
 import { makeLayouts } from './layouts'
 import { makeLibrary } from './library'
 import { makeManual } from './manual'
@@ -131,7 +131,7 @@ export const startUi = (game: Game) => {
   const openThing = (what: string) => {
     const { picked } = state
     const place = game.room?.place
-    const agent = residents.find((r) => r.id === (place ? place.owner?.id : picked?.id))
+    const agent = residents.find((r) => r.id === (place ? place.owner?.id : picked?.id.replace(/^home-/, '')))
     if (what === 'near') return game.act()
     if (what === 'manual') return manual.show()
     if (what === 'none') return game.select(null)
@@ -156,20 +156,11 @@ export const startUi = (game: Game) => {
     if (place && !agent && what === 'tasks') return house.tasks()
     if (place && !agent && what === 'memory') return shelf.study()
     const spot = game.places.find((p) => p.id === picked?.id)
-    if (what === 'delete') {
-      const target = agent ?? spot?.owner
-      if (target) agents.remove(target)
-      else if (spot?.channel) team.remove(spot.channel)
-      return
-    }
-    if (what === 'edit' && (agent || spot?.owner)) return agents.show((agent ?? spot!.owner)!.id)
     if (!place && spot?.channel) {
       if (what === 'enter') return team.show(spot.id)
       if (what === 'call') return team.call(spot.id)
-      if (what === 'edit') return team.edit(spot.id)
     }
     if (what === 'enter') return picked ? enter(agent ? `home-${agent.id}` : picked.id) : undefined
-    if (what === 'visit') return picked ? game.visit(picked) : undefined
     if (what === 'talk' && agent) return chat.chat(agent)
     if (agent) return ['tasks', 'routines'].includes(what) ? house.agentThing(agent, what) : agents.show(agent.id)
     house.settings()
@@ -218,11 +209,14 @@ export const startUi = (game: Game) => {
     actions.inert = true
     clearTimeout(calm)
     calm = window.setTimeout(() => (actions.inert = false), twice + 250)
-    const agent = residents.find((a) => a.id === pick.id)
     const place = game.places.find((p) => p.id === pick.id)
-    const owner = residents.find((a) => a.id === (agent ?? place?.owner)?.id)
-    const tiles = place?.channel ? [['enter', 'chat', 'Open'], ['call', 'channel', 'Call all'], ['visit', 'house', 'Walk there'], ['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [...(agent ? [['talk', 'chat', 'Talk']] : []), ['enter', 'house', agent ? 'See house' : 'Go in'], ...(pick.id === 'library' ? [['library', 'page', 'Files']] : []), ['visit', 'player', 'Walk there'], ...(agent || place?.owner ? [['edit', 'gear', 'Settings'], ['delete', 'bin', 'Delete']] : [])]
-    actions.innerHTML = `<div class="who">${agent ? face(agent) : badge(place!)}<div><b>${safe(agent?.name ?? place!.name)}</b><span>${owner ? `House ${owner.slot + 1}. ${status(owner.id)}` : safe(place!.about)}</span></div></div><div class="tiles">${tiles.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div><button class="btn plain x" data-open="none" aria-label="Close">✕</button>`
+    const agent = residents.find((a) => a.id === (place ? place.owner?.id : pick.id))
+    const tiles = agent ? [['talk', 'chat', 'Talk'], ['enter', 'house', 'Go in']]
+      : place?.channel ? [['enter', 'chat', 'Talk'], ['call', 'channel', 'Call all']]
+        : [['enter', 'house', 'Go in'], ...(pick.id === 'library' ? [['library', 'page', 'Files']] : [])]
+    const design = place && (agent ? houseOf(agent) : place.id === 'mine' ? mansionOf(mine.color) : place.id === 'library' ? icons.library : '')
+    const image = design ? `<img class="design" src="${design}" alt="" draggable="false">` : agent ? face(agent) : badge(place!)
+    actions.innerHTML = `<div class="who">${image}<div><b>${safe(place?.name ?? agent!.name)}</b><span>${agent ? `House ${agent.slot + 1}. ${status(agent.id)}` : safe(place!.about)}</span></div></div><div class="tiles">${tiles.map(([a, i, t]) => `<button class="tile" data-open="${a}">${pic(i)}<span>${t}</span></button>`).join('')}</div><button class="btn plain x" data-open="none" aria-label="Close">✕</button>`
   }
   game.onCount = (working, needs) => {
     find('#working').textContent = String(working)

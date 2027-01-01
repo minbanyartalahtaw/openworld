@@ -18,7 +18,7 @@ export const manual: Chapter[] = [
 
 1. **Connect an AI.** Agents need one to think. Press **Connect an AI** and choose which one. Nothing is connected until you press **Connect**.
 2. **Create an agent.** Open **Agents** and press **Create New Agent**. Give it a name and write in **Instructions** what it should do for you.
-3. **Talk with it.** Click the agent in the town, then **Talk**. Write as you would to a person.
+3. **Talk with it.** Click the agent or its house in the town, then **Talk**. Write as you would to a person.
 
 ## Two ways to see the app
 
@@ -60,7 +60,7 @@ Good instructions say what the agent does, for whom, and how it should answer. F
 
 ## Change one
 
-Click the agent, then **Settings**. Changes save themselves. You find there:
+Open the chat with the agent, then **Settings**. Changes save themselves. You find there:
 
 - **Name** and **Instructions**
 - **Photo:** click the picture at the top to choose a photo, so you find the agent fast in **Chats**. The app shows the middle of it as a square. The small cross brings the usual picture back. In town the agent always keeps its look.
@@ -77,7 +77,7 @@ Click the agent, then **Settings**. Changes save themselves. You find there:
   },
   {
     id: 'talking', title: 'Talking with an agent', about: 'Messages, files and photos, Stop, and the questions an agent asks you.',
-    text: `Click an agent and press **Talk**, or choose it in **Agents** or in **Chats**. \`Enter\` sends, and \`Shift\` + \`Enter\` starts a new line.
+    text: `Click an agent or its house and press **Talk**, or choose it in **Agents** or in **Chats**. \`Enter\` sends, and \`Shift\` + \`Enter\` starts a new line.
 
 - **Files and photos:** use the paper clip, paste with \`Ctrl\` + \`V\`, or drop them on the chat. Up to ${limits.files} at a time, ${megabytes(limits.file)} MB each and ${megabytes(limits.allFiles)} MB together.
 - **Speak instead of typing:** press the microphone and talk. Your words appear in the message box, and grey words can still change. Press the red button when you are done, fix what is wrong and press **Send**. Or hold ${talkKeys} while you speak, let go when you are done, and press \`Enter\` to send. It understands English. The first time you press **Download** for TinyASR, a small speech model from Telegram, about ${packSize}. After that it works without internet. Your voice stays on this computer and is not saved.

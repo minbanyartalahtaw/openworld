@@ -12,6 +12,7 @@ export const faceOf = (look: Look) => (icons[look.kind + look.color] ??= shooter
 /** The whole agent with its tool, and the house it lives in. */
 export const figureOf = (look: Look) => (icons[`figure ${look.kind}${look.color}`] ??= shooter.figure(style.makePerson(look)))
 export const houseOf = (look: Look) => (icons[`house ${look.kind}${look.color}`] ??= shooter.icon((s) => style.house(s, look)))
+export const mansionOf = (color: string) => (icons[`mansion ${color}`] ??= shooter.icon((s) => style.mansion(s, color)))
 export const portraitOf = (item: Decor) => (icons[`portrait ${item}`] ??= shooter.icon(style.icons[item]))
 export const gardenOf = (item: Decor) => (icons[`garden ${item}`] ??= shooter.icon((s) => style.garden(s, style.decor[item])))
 export const pavingOf = (street: Street) => (icons[`paving ${street}`] ??= swatch(street))
