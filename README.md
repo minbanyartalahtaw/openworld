@@ -76,11 +76,15 @@ Open **Layout**, press **Ready layouts** and choose one. Your agents move along 
 
 You earn **Burn**, the coin of the town, each time an agent finishes an answer. Spend it in the **Shop**:
 
-- **Agents:** new characters, each with its own house, such as a gardener, a baker and an astronaut
-- **Decorations:** a campfire, a fountain, a wishing well and more
-- **Streets:** ten styles, from stepping stones to a starry night
+- **Agents:** new characters, each with its own house, such as a gardener, a baker and an astronaut. Buy one once for all your agents
+- **Decorations:** a campfire, a fountain, a wishing well and more. Each purchase is one piece
+- **Streets:** ten styles, from stepping stones to a starry night. Buy one once and use it everywhere
 
-Open **Layout** to place decorations and draw streets, and choose a new character in the settings of an agent. Burn is only for fun: you cannot buy it with real money.
+Open **Layout** to place decorations and draw streets, and choose a new character in the settings of an agent.
+
+You can change yourself too: press the three dots on **Find me**, then **Change character**. Play as a knight, a ninja, a pirate captain and more. Buy one once with Burn and change whenever you like.
+
+Burn is only for fun: you cannot buy it with real money.
 
 ## How to install
 
