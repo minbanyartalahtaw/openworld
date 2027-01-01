@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Settings } from '../../shared/agent-events'
-import { type Good, burnRules, decorLimits, designNames, firstStyle, offers, pavingNames, placeOf, sceneryNames } from '../../shared/shop'
+import { type Good, burnRules, decorLimits, designNames, firstStyle, heroNames, offers, pavingNames, placeOf, sceneryNames } from '../../shared/shop'
 import { type Decor, type MapSnapshot, type NewAgent, type Street, type Town, freeKinds, freeStreets, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
@@ -421,6 +421,24 @@ test('an agent design is worn only after it was bought, and what an agent wears 
   rmSync(join(root, 'burn.json'))
   reopen()
   expect(store.burn.load()).toEqual({ burn: 50, owned: [design], pieces: {} })
+})
+
+test('the main character is kept, and the one you play as is yours', () => {
+  const [hero] = heroNames
+  saveBurn(offers[hero].price)
+  expect(() => store.burn.check(hero)).toThrow('not bought')
+  store.burn.check('player')
+  expect(store.burn.buy(hero)).toEqual({ burn: 0, owned: [hero], pieces: {} })
+  store.me.save([['Rest', true]], hero)
+  rmSync(join(root, 'burn.json'))
+  reopen()
+  expect(store.me.load()).toEqual({ notes: [], tasks: [['Rest', true]], hero })
+  expect(store.burn.load().owned).toEqual([hero])
+  const path = join(root, 'me', 'me.json')
+  writeFileSync(path, readFileSync(path, 'utf8').replace(`"${hero}"`, '"gone"'))
+  reopen()
+  expect(store.problems()).toEqual([])
+  expect(store.me.load()).toEqual({ notes: [], tasks: [['Rest', true]], hero: 'player' })
 })
 
 test('an agent whose design is gone from the app gets a free look', () => {

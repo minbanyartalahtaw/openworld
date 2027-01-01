@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { agentDesigns } from '../../../../items/agent-design'
 import { channelStyles } from '../../../../items/channel-style'
 import { decorations } from '../../../../items/decorations'
+import { mainCharacters } from '../../../../items/main-character'
 import { streetStyles } from '../../../../items/street-style'
 import type { Pen } from './paint'
 import { type V3, Sculpt, random } from './shapes'
@@ -78,6 +79,20 @@ test.each(designs)('%s is a sound agent with a house', (name, { head, body, tool
       expect(other.kinds, `${name}, ${part}: the same shapes in every color`).toEqual(kinds)
       expect(other.spots, `${name}, ${part}: the same places in every color, without chance`).toEqual(spots)
     }
+  }
+})
+
+test.each(Object.entries(mainCharacters))('%s is a sound main character', (name, { head, body, tool, left, wide, tall, color, skin, hair, legs, boot }) => {
+  between(wide, 0.8, 1.3, `${name}: wide`)
+  between(tall, 2, 3, `${name}: tall`)
+  for (const tone of [color, skin, hair, legs, boot]) expect(tone, `${name}: a color`).toMatch(/^#[0-9a-f]{6}$/)
+  for (const [part, draw] of Object.entries({ head, body, tool, ...(left && { left }) })) {
+    const { spots, kinds, out } = measure(draw)
+    expect(spots.every((spot) => spot.every(Number.isFinite)), `${name}, ${part}: every number is a real one`).toBe(true)
+    between(spots.length / 3, 12, 30000, `${name}, ${part}: the number of triangles`)
+    between(out, 0.05, 1.2, `${name}, ${part}: the distance from the middle to the edge`)
+    expect(measure(draw, '#000000').kinds, `${name}, ${part}: the same shapes in every color`).toEqual(kinds)
+    expect(measure(draw).spots, `${name}, ${part}: the same places every time`).toEqual(spots)
   }
 })
 

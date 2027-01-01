@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { agentDesigns, channelStyles, mainCharacters, streetStyles } from '../items/prices'
 import { designNames, firstStyle, goodNames, goodOf, goodsIn, goodsOf, heroNames, isFree, offers, pavingNames, placedNames, scenery, sceneryNames, styleNames } from './shop'
-import { agentKinds, decorNames, freeDecor, freeKinds, freeStreets, streetNames } from './town'
+import { agentKinds, decorNames, freeDecor, freeKinds, freeStreets, heroKinds, streetNames } from './town'
 
 test('every item has a key and a name of its own', () => {
   const names = goodNames.map((item) => offers[item].name)
@@ -42,6 +42,11 @@ test('an agent design is a look of its own beside the free ones', () => {
   expect(agentKinds).toEqual([...freeKinds, ...designNames])
   expect(new Set(agentKinds).size).toBe(agentKinds.length)
   for (const item of designNames) expect(agentDesigns[item].carries, item).toMatch(/^[A-Z][a-z ]{2,20}$/)
+})
+
+test('a main character is bought beside the free one', () => {
+  expect(heroKinds).toEqual(['player', ...heroNames])
+  for (const item of heroNames) expect(mainCharacters[item].carries, item).toMatch(/^[A-Z][a-z ]{2,20}$/)
 })
 
 test('the first decorations stay free, and names in saved towns keep their meaning', () => {
