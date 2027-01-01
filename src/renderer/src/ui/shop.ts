@@ -1,8 +1,8 @@
-import { type ChannelStyle, type Good, burnRules, designNames, firstStyle, goodOf, isFree, offers, pavingNames, placedNames, styleNames } from '../../../shared/shop'
+import { type ChannelStyle, type Good, burnRules, designNames, firstStyle, goodOf, isFree, isScenery, offers, pavingNames, placedNames, styleNames } from '../../../shared/shop'
 import { type AgentKind, type Decor, type Look, type Street, decorNames, freeKinds, streetNames } from '../../../shared/town'
-import { buy, loadPurse, mayPave, mayPlace, mayWear, purse } from '../state/purse'
+import { buy, loadPurse, mayPave, mayPlace, mayWear, leftText, purse, leftOf } from '../state/purse'
 import { limit, residents } from '../state/town'
-import { decors, isStreet, streets } from '../world/plan'
+import { decors, isStreet, now, streets } from '../world/plan'
 import { bare, find, pic, safe, why } from './html'
 import { avenueOf, closeUpOf, figureOf, gardenOf, houseOf, meetingOf, pavingOf, portraitOf } from './icons'
 import { wardrobe, wearOf } from './looks'
@@ -33,6 +33,10 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
   const scene = (...views: [string, string][]) => `<div class="scene">${views.map(([src, text]) => `<figure>${photo(src)}<figcaption>${text}</figcaption></figure>`).join('')}</div>`
   const halves = (views: string, deal: string, wares: string) => `<div class="seen">${views}${deal ? `<div class="deal">${deal}</div>` : ''}</div><div class="wares">${wares}</div>`
   const wallet = () => `${pic('flame')}<b>${purse.burn} Burn</b>${why('burn', 'How to get Burn', `Just talk to your agents. The more you talk, the more Burn you earn. Each finished answer brings ${burnRules.answer}.`)}`
+  const spare = (item: string) => {
+    const good = goodOf(item)
+    return good && purse.owned.includes(good) ? `<small>${leftText(item as Decor, now.plan.decor)}</small>` : ''
+  }
   const look = (item: string, name: string, image: string, on: boolean) => `<button class="try" data-try="${item}" aria-pressed="${on}" aria-label="Look at ${name}">${image}<b>${name}</b></button>`
   const card = (key: string, image: string, on: boolean) => {
     const { name, price } = offers[goodFor(key)]
@@ -48,7 +52,7 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
   const parts = <T extends string>(all: readonly T[], has: (item: T) => boolean, name: (item: T) => string, image: (item: T) => string, chosen: string, kind = '') => {
     const mine = all.filter(has)
     const left = all.filter((item) => !has(item))
-    return part('mine', 'Purchased', mine.length, !left.length, `<ul class="goods mine${kind}">${mine.map((item) => `<li>${look(item, name(item), image(item), item === chosen)}</li>`).join('')}</ul>`)
+    return part('mine', 'Purchased', mine.length, !left.length, `<ul class="goods mine${kind}">${mine.map((item) => `<li>${look(item, name(item), image(item), item === chosen)}${spare(item)}</li>`).join('')}</ul>`)
       + part('left', 'Unpurchased', left.length, true, left.length ? `<ul class="goods${kind}">${left.map((item) => card(item, image(item), item === chosen)).join('')}</ul>` : '<p>You have everything here. New ones will come.</p>')
   }
 
@@ -68,10 +72,16 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
     return isStreet(viewed) ? streetRack(viewed, racks) : gardenRack(viewed, racks)
   }
   const placing = (item: Decor | Street) => `<button class="btn go" data-place="${item}"><span>Place in town</span></button>`
+  const another = (item: Decor) => {
+    const good = goodOf(item)
+    if (!good) return ''
+    const { name, price } = offers[good]
+    return `<button class="btn main" data-buy="${item}" aria-label="Buy another ${name} for ${price} Burn" ${price > purse.burn ? 'disabled' : ''}><span>Buy another</span>${pic('flame')}<span>${price}</span></button>`
+  }
   const streetRack = (street: Street, racks: string) =>
     halves(scene([closeUpOf(street), streets[street]], [avenueOf(street), 'In your town']).replace('scene', 'scene wide'), mayPave(street) ? placing(street) : '', racks + parts(streetNames, mayPave, (item) => streets[item], (item) => photo(pavingOf(item)), street, ' paved'))
   const gardenRack = (item: Decor, racks: string) =>
-    halves(scene([portraitOf(item), decors[item]], [gardenOf(item), 'In your town']), mayPlace(item) ? placing(item) : '', racks + parts(decorNames, mayPlace, (one) => decors[one], pic, item))
+    halves(scene([portraitOf(item), decors[item]], [gardenOf(item), 'In your town']), mayPlace(item) ? (leftOf(item, now.plan.decor) ? placing(item) : '') + another(item) : '', racks + parts(decorNames, mayPlace, (one) => decors[one], pic, item))
 
   const channelStand = () => {
     if (styleNames.every(isFree)) return bare(sign('channel'), 'Nothing here yet', 'New styles for the meeting places of your groups will come here.', '')
@@ -141,12 +151,13 @@ export const makeShop = ({ panel, state, open, attempt, tell }: Shell, place: (i
       renew()
     } else if (item) {
       const good = goodFor(item)
+      const more = isScenery(good) && purse.owned.includes(good)
       choose(item)
       attempt(() => buy(good), () => {
         unfolded.set(`${rackOf()} mine`, true)
         renew()
-        panel.querySelector<HTMLElement>(`[data-try="${item}"]`)?.focus()
-        tell(`Bought: ${offers[good].name}. ${after[aisle]}`)
+        ;((more && panel.querySelector<HTMLElement>(`[data-buy="${item}"]:enabled`)) || panel.querySelector<HTMLElement>(`[data-try="${item}"]`))?.focus()
+        tell(`Bought: ${offers[good].name}. ${more ? `You have ${isScenery(good) ? purse.pieces[good] : 1} now.` : after[aisle]}`)
       })
     } else if (spot) place(spot as Decor | Street)
     return Boolean(look ?? item ?? next ?? spot ?? rack ?? fold)
