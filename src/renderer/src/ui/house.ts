@@ -1,11 +1,11 @@
-import { limits, pairOf } from '../../../shared/town'
+import { pairOf } from '../../../shared/town'
 import { activityLine, clockOf, readActivity } from '../state/records'
-import { type Resident, channels, mine, profileOf, residents, save, tones } from '../state/town'
+import { type Resident, channels, mine, profileOf, residents, tones } from '../state/town'
 import { button, count, none, pic, safe, tick, toneButtons } from './html'
 import type { Shell } from './shell'
 
 /** What the things in a house open: tasks and settings. Also the list of buildings. */
-export const makeHouse = ({ game, panel, state, open, badge, tell, status }: Shell) => {
+export const makeHouse = ({ game, panel, state, open, badge, status }: Shell) => {
   let word = ''
 
   const rows = () => {
@@ -20,27 +20,6 @@ export const makeHouse = ({ game, panel, state, open, badge, tell, status }: She
   const search = (text: string) => {
     word = text
     panel.querySelector('.places')!.innerHTML = rows()
-  }
-
-  /** Your own list of things to do. */
-  const tasks = () => {
-    const remove = (i: number, text: string) => `<button class="btn stop x" aria-label="Remove ${safe(text)}" data-remove="${i}">✕</button>`
-    open('tasks', 'My tasks', pic('check'), `<ul class="notes">${mine.tasks.map(([t, done], i) => tick(safe(t), done, `data-mine="${i}"`).replace('</li>', () => `${remove(i, t)}</li>`)).join('') || none('Nothing to do. Add your first task below.')}</ul>
-      <form class="send foot" data-form="task"><input class="field" id="task" maxlength="${limits.line}" aria-label="Add a task" placeholder="Something to do">${button('Add', 'go')}</form>`)
-  }
-  const addTask = (text: string) => {
-    if (text) {
-      mine.tasks.push([text, false])
-      save()
-      tasks()
-    }
-    panel.querySelector<HTMLElement>('#task')?.focus()
-  }
-  const removeTask = (at: number) => {
-    const [gone] = mine.tasks.splice(at, 1)
-    save()
-    tasks()
-    tell('Removed.', () => Promise.resolve(mine.tasks.splice(at, 0, gone).length + 1))
   }
 
   /** The last things an agent did with others, in its board room. */
@@ -67,5 +46,5 @@ export const makeHouse = ({ game, panel, state, open, badge, tell, status }: She
   }
   const settings = () => open('settings', 'My house', pic('gear'), `<h3>Color of my house</h3>${toneButtons([...tones, '#3f6fe0'], mine.color, 'tone')}
     <ul class="facts"><li><button data-open="layout"><b>Change the map in Layout</b><i></i></button></li></ul>`)
-  return { buildings, search, tasks, addTask, removeTask, agentThing, settings }
+  return { buildings, search, agentThing, settings }
 }

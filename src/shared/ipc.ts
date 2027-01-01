@@ -73,7 +73,7 @@ export interface IpcContract {
 
   'me:load': { req: void; res: Mine }
   'me:save': { req: Omit<Mine, 'notes'>; res: void }
-  /** The notes in your Study. */
+  /** The notes in your house. */
   'notes:add': { req: { text: string }; res: Note }
   'notes:update': { req: Note; res: Note }
   'notes:remove': { req: { id: string }; res: void }

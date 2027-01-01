@@ -5,7 +5,7 @@ import { Notes } from './notes'
 import type { StorePaths } from './paths'
 import { Skills } from './skills'
 
-/** The owner's Study notes and tasks, and the skills that all agents share. */
+/** The owner's notes and old tasks, and the skills that all agents share. */
 export class Me {
   readonly notes: Notes
   readonly skills: Skills

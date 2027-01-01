@@ -153,8 +153,7 @@ export const startUi = (game: Game) => {
     if (what.startsWith('files-')) return library.shelf(what.slice(6))
     if (agent && what === 'memory') return shelf.memory(agent)
     if (what === 'skills') return shelf.skillPage(agent?.id ?? 'me')
-    if (place && !agent && what === 'tasks') return house.tasks()
-    if (place && !agent && what === 'memory') return shelf.study()
+    if (place && !agent && what === 'memory') return shelf.notes()
     const spot = game.places.find((p) => p.id === picked?.id)
     if (!place && spot?.channel) {
       if (what === 'enter') return team.show(spot.id)
@@ -249,7 +248,7 @@ export const startUi = (game: Game) => {
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
     if (agents.press(hit.dataset) || chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || maps.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
-    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, remove, mine: done, call: ring, member, lead, meet, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, brain } = hit.dataset
+    const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, call: ring, member, lead, meet, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
     if ((born && (paint ?? hat)) ?? (draft && (paint ?? member ?? lead ?? meet))) touch()
@@ -347,12 +346,6 @@ export const startUi = (game: Game) => {
       mine.color = tone
       apply()
       openThing('settings')
-    } else if (remove) house.removeTask(Number(remove))
-    else if (done) {
-      const item = mine.tasks[Number(done)]
-      item[1] = !item[1]
-      hit.setAttribute('aria-checked', String(item[1]))
-      save()
     } else if (task) {
       const [id, i] = task.split(':')
       const item = profileOf(residents.find((a) => a.id === id)!).tasks[Number(i)]
@@ -418,7 +411,6 @@ export const startUi = (game: Game) => {
     if (form.dataset.form === 'key') return input.value.trim() ? settings.connect(form.dataset.provider!, 'key', input.value.trim()) : input.focus()
     const text = input.value.trim()
     if (form.dataset.form === 'group') return messages.groups.settle(text, input)
-    if (form.dataset.form === 'task') return house.addTask(text)
     if (form.dataset.form === 'agent') {
       const area = form.querySelector('textarea')!
       const wrong = (field: HTMLInputElement | HTMLTextAreaElement, why: string) => {

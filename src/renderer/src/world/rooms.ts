@@ -166,14 +166,12 @@ const specs: Record<string, (color: string) => Spec[]> = {
     ['tasks', 'Tasks', -4.45, -0.9, q, 2.2, 0.5, 2.9, (s) => board(s, 'check')],
     ['skills', 'Skills', -4.1, 2.1, q, 2.3, 1, 2.6, (s) => bench(s, color)]
   ],
-  mine: (color) => [
-    ['memory', 'Study', -5.5, -3.65, 0, 2.3, 0.8, 3.3, (s) => shelf(s)],
-    ['memory', 'Study', -3.1, -3.65, 0, 2.3, 0.8, 3.3, (s) => shelf(s, 8)],
-    ['memory', 'Study', -6.55, -1.1, q, 2.3, 0.8, 3.3, (s) => shelf(s, 12)],
-    ['agents', 'Agents', 0.7, -3.8, 0, 2.2, 0.5, 2.9, (s) => board(s, 'group')],
-    ['skills', 'Skills', 3.2, -3.5, 0, 2.3, 1, 2.6, (s) => bench(s, color)],
+  mine: () => [
+    ['memory', 'Notes', -5.5, -3.65, 0, 2.3, 0.8, 3.3, (s) => shelf(s)],
+    ['memory', 'Notes', -3.1, -3.65, 0, 2.3, 0.8, 3.3, (s) => shelf(s, 8)],
+    ['memory', 'Notes', -6.55, -0.3, q, 2.3, 0.8, 3.3, (s) => shelf(s, 12)],
+    ['agents', 'Agents', 1.3, -3.8, 0, 2.2, 0.5, 2.9, (s) => board(s, 'group')],
     ['settings', 'Settings', 5.7, -3.5, 0, 2.2, 1, 2.4, desk],
-    ['tasks', 'Tasks', -6.8, 1.9, q, 2.2, 0.5, 2.9, (s) => board(s, 'check')],
     ['channels', 'Groups', 2.6, 0.7, 0, 2, 2, 1.7, meeting]
   ],
   library: () => [
@@ -226,7 +224,8 @@ export const buildRoom = (place: Place): Room => {
     s.within({ p: [6.2, 0, -0.6], s: 1.1 }, () => lamp(s))
     block(6.2, -0.6, 0.1, 0.1)
   } else {
-    window_(-1.15)
+    window_(-0.85)
+    window_(3.5)
     rug(s, -3.6, -0.2, 1.8, '#23b5b0')
     s.within({ p: [-3.5, 0, 1.15], r: [0, q * 2, 0] }, () => sofa(s, '#23b5b0'))
     block(-3.5, 1.15, 1, 0.5)

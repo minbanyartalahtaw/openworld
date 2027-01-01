@@ -128,9 +128,7 @@ To change or delete a group, open it and press **Settings**. If there is no room
 
 ## My house
 
-- **Study:** your private notes. No agent reads them.
-- **Tasks:** your own list
-- **Skills:** the skills that all agents share
+- **Notes:** your private notes. No agent reads them.
 - **Agents** and **Groups:** the same lists as in the town
 - **Settings:** the color of your house
 
@@ -168,7 +166,7 @@ Passwords and keys are never saved as memories. To stop an agent from saving any
     text: `A skill is a set of steps for a kind of work, such as *how we write an invoice*. The agent opens it when the work fits.
 
 - **Skills of one agent:** open its **Settings**, then **Skills**.
-- **Skills for everybody:** go into your house and open the shared skills. All agents can use these.
+- **Skills for everybody:** open the **Skills** of any agent and press **Change shared skills**. All agents can use these.
 
 ## Add a skill
 
@@ -301,7 +299,7 @@ The installed app looks for a new version when it opens. When there is one, a gr
 
 ## What leaves your computer
 
-What you write to an agent, and the files it reads for you, go to the AI provider of the model you chose for it. If you let an agent use the web or the terminal, it also reaches the websites it opens. Your private notes in the study are not sent to anybody. The installed app also asks GitHub if there is a newer version. It sends nothing about you or your town.
+What you write to an agent, and the files it reads for you, go to the AI provider of the model you chose for it. If you let an agent use the web or the terminal, it also reaches the websites it opens. The private notes in your house are not sent to anybody. The installed app also asks GitHub if there is a newer version. It sends nothing about you or your town.
 
 ## Make a copy
 

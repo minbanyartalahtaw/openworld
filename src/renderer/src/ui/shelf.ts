@@ -8,7 +8,7 @@ import type { Shell } from './shell'
 /** What these pages need from the window around them. */
 type Around = Omit<Shell, 'game'>
 
-/** The bookshelf and the star board of an agent, the skills all agents share, and your Study. */
+/** The bookshelf and the star board of an agent, the skills all agents share, and your notes. */
 export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) => {
   let word = ''
   /** The skills on the open page, and whose page it is. */
@@ -82,8 +82,8 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     const agent = whose === 'me' ? null : agentOf(whose)
     const [own, common] = [list.filter((s) => s.place === whose), list.filter((s) => s.place !== whose)]
     const rows = (some: Skill[], empty: string) => `<ul class="notes skills">${some.map(skillRow).join('') || none(empty)}</ul>`
-    open(`skills ${whose}`, agent ? `${safe(agent.name)}: skills` : 'Shared skills', pic('star'), `<p>${agent ? `A skill tells ${safe(agent.name)} how to do a kind of work. It opens one only when the work needs it.` : 'Every agent can use these. You can turn one off for a single agent at the star board in its house.'}</p>
-      ${agent ? `<h3>Only for ${safe(agent.name)}</h3>` : '<div class="gap"></div>'}${rows(own, 'No skills yet. Write the first one.')}${agent ? `<h3>Shared with everybody</h3>${rows(common, 'None. You can add them at the star board in your house.')}<p class="note">${count(list.filter((s) => s.on).length, 'skill is on', 'skills are on')}. An agent can have ${limits.skillsOn}.</p>` : ''}
+    open(`skills ${whose}`, agent ? `${safe(agent.name)}: skills` : 'Shared skills', pic('star'), `<p>${agent ? `A skill tells ${safe(agent.name)} how to do a kind of work. It opens one only when the work needs it.` : 'Every agent can use these. You can turn one off for a single agent on the skills page of that agent.'}</p>
+      ${agent ? `<h3>Only for ${safe(agent.name)}</h3>` : '<div class="gap"></div>'}${rows(own, 'No skills yet. Write the first one.')}${agent ? `<h3>Shared with everybody</h3>${rows(common, 'None are on.')}<p class="gap">${button('Change shared skills', 'info', 'data-skill="shared"')}</p><p class="note">${count(list.filter((s) => s.on).length, 'skill is on', 'skills are on')}. An agent can have ${limits.skillsOn}.</p>` : ''}
       <div class="ask foot">${button('Copy a folder in', 'info', 'data-skill="copy"')}${button('Write a skill', 'go', 'data-skill="new"')}</div>`)
   })
   const writeSkill = (ref: SkillRef | null) => attempt(() => (ref ? readSkill(ref) : Promise.resolve({ name: '', about: '', text: '' })), (old) => {
@@ -130,9 +130,9 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     inside(result, 'copied')
   })
 
-  // ---- Your Study ----
+  // ---- Your notes ----
 
-  const study = () => open('notes', 'Study', pic('page'), `<p>Your own private notes. No agent can read them. Files your agents make are in the Library.</p><ul class="notes gap">${mine.notes.map((n) => `<li><span class="long">${safe(n.text)}</span><span class="pair">${button('Edit', 'info', `data-note="edit" data-id="${safe(n.id)}"`)}${x('Remove this note', `data-note="drop" data-id="${safe(n.id)}"`)}</span></li>`).join('') || none('No notes yet. Write your first one below.')}</ul>
+  const notes = () => open('notes', 'Notes', pic('page'), `<p>Your own private notes. No agent can read them. Files your agents make are in the Library.</p><ul class="notes gap">${mine.notes.map((n) => `<li><span class="long">${safe(n.text)}</span><span class="pair">${button('Edit', 'info', `data-note="edit" data-id="${safe(n.id)}"`)}${x('Remove this note', `data-note="drop" data-id="${safe(n.id)}"`)}</span></li>`).join('') || none('No notes yet. Write your first one below.')}</ul>
     <form class="stack" data-form="note" data-id=""><label for="text">New note</label><textarea class="field" id="text" maxlength="${limits.note}" rows="4" placeholder="Something to keep"></textarea><div class="ask foot">${button('Open the Library', 'info', 'type="button" data-open="library"')}${button('Save note', 'go')}</div></form>`)
   const writeNote = (id: string) => {
     open('write', 'Edit note', pic('page'), `<form class="stack" data-form="note" data-id="${safe(id)}"><label for="text">Your note</label><textarea class="field" id="text" maxlength="${limits.note}" rows="10">${safe(mine.notes.find((n) => n.id === id)?.text ?? '')}</textarea><div class="ask foot">${button('Cancel', 'plain', 'type="button" data-back')}${button('Save', 'go')}</div></form>`)
@@ -155,6 +155,7 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
         tell(`${agent.name} forgets this.`, undo)
       })
     } else if (skill === 'new') writeSkill(null)
+    else if (skill === 'shared') skillPage('me')
     else if (skill === 'copy') copy()
     else if (skill === 'back') skillPage(owner)
     else if (skill === 'edit') writeSkill(refOf(data))
@@ -164,7 +165,7 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     else if (skill === 'drop') remove(refOf(data))
     else if (note === 'edit') writeNote(id!)
     else if (note === 'drop') attempt(() => dropNote(id!), (undo) => {
-      study()
+      notes()
       tell('Removed.', undo)
     })
     else return false
@@ -180,7 +181,7 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     } else if (what === 'note') {
       if (!text) field('textarea').focus()
       else attempt(() => saveNote(id || null, text), () => {
-        study()
+        notes()
         if (!id) panel.querySelector('textarea')?.focus()
       })
     } else if (what === 'skill') {
@@ -192,5 +193,5 @@ export const makeShelf = ({ panel, state, open, tell, ask, attempt }: Around) =>
     return true
   }
   const again = () => skillPage(owner)
-  return { memory, searchMemory, skillPage, again, study, heard, press, submit }
+  return { memory, searchMemory, skillPage, again, notes, heard, press, submit }
 }

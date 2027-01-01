@@ -113,7 +113,7 @@ export const putNote = <T extends Note>(list: T[], note: T) => {
   else list[at] = note
   list.sort((a, b) => (a.id < b.id ? -1 : 1))
 }
-/** Adds a note to your Study, or changes the one with this id. */
+/** Adds a note to your notes, or changes the one with this id. */
 export const saveNote = async (id: string | null, text: string) => putNote(mine.notes, await (id ? api().notes.update({ id, text }) : api().notes.add({ text })))
 export const dropNote = async (id: string): Promise<Undo> => {
   await api().notes.remove({ id })

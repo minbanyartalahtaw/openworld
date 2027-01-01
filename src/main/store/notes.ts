@@ -18,7 +18,7 @@ export function emptyBin(bin: string, time: number): void {
   }
 }
 
-/** A folder with one Markdown file per note: your Study, or an agent's memories. */
+/** A folder with one Markdown file per note: your own notes, or an agent's memories. */
 export class Notes {
   private notes: Note[]
   /** Removed since the app started, and where the file is now. Only these can come back. */

@@ -166,7 +166,7 @@ export class Village {
       return { at: [spot.x, spot.z] as V2, turn: spot.turn, half, door: place(spot, [lane, front]), stands: stands.map((s) => place(spot, s)), joined: Boolean(path) }
     }
     const places: Place[] = [
-      { id: 'mine', name: 'My house', about: 'Study, skills, tasks and settings', top: 5.4, number: 0, ...settle('mine', plan.sites.mine, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
+      { id: 'mine', name: 'My house', about: 'Notes, agents, groups and settings', top: 5.4, number: 0, ...settle('mine', plan.sites.mine, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
       { id: 'library', name: 'Library', about: 'Files your agents made', top: 4.6, number: 0, ...settle('library', plan.sites.library, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
       ...residents.filter((r) => !plan.away.has(`h${r.slot}`)).map((owner): Place => {
         const lane = doorX[owner.kind] ?? 0
