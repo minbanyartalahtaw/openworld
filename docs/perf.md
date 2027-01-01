@@ -113,3 +113,18 @@ Unpackaged build, 1920×1080 on a hidden Wayland display, 5,000 real files.
 | `.AppImage` | 400 MB |
 | macOS `.zip`, Apple silicon | 397 MB |
 | macOS `.zip`, Intel | 405 MB |
+
+## 2027-01-01, decorations in a full town
+
+100 agents, the Forest layout, the whole town in view at 1920 × 1080 on the Intel graphics. Middle value per picture.
+
+| More from the Shop | Time | | Free decorations | Time |
+|---|---|---|---|---|
+| 0 | 15.4 ms | | 851 (Forest alone) | 15.0 ms |
+| 100 | 16.0 ms | | 1,451 | 17.1 ms |
+| 300 | 17.1 ms | | 2,051 | 18.2 ms |
+| 600 | 20.8 ms | | about 3,940 (full map) | 28 to 31 ms |
+| 1,000 | 24.6 ms | | | |
+
+- The heaviest item is the Flower arch: 300 of them take 25.3 ms, 1,000 take 50.2 ms.
+- So the town holds 300 decorations from the Shop and 1,500 free ones (`decorLimits` in `src/shared/shop.ts`).

@@ -107,7 +107,7 @@ Bad    changes
   goes back to plain grass. The agent also leaves its channels.
 - **Groups** (`channels` in the code) are meeting circles (gate, table, one flag per member, lead flag has a star).
   "Call everyone" makes members walk to the circle.
-- **My house** rooms: **Study** (your private notes), Skills, Tasks, Agents & Groups board,
+- **My house** rooms: **Notes** (your private notes), Agents & Groups board,
   Settings. **Library** building: every file agents make, with who made it and when.
 - Agent house rooms: bookshelf = memory, gear = settings, board = tasks, star = skills,
   clock = routines.
@@ -197,13 +197,13 @@ agents/<agent-id>/
   skills/           the agent's own skills (SKILL.md folders)
   workspace/        the agent's working folder; files here show in the Library
   opencode/         what the OpenCode engine keeps for this agent, such as its conversations
-me/                 the owner's notes/ (one .md file each), skills/ all agents share, me.json (tasks, skills turned off)
+me/                 the owner's notes/ (one .md file each), skills/ all agents share, me.json (tasks, skills turned off, main character)
 shared/             files for all agents; they show in the Library too
 trash/              deleted agent folders, kept 30 days
 town.json           map layout, time of day, owner house color
 openworld.sqlite    channels, chats, messages, event log
 settings.json       app settings (no secrets)
-burn.json           Burn, and what was bought
+burn.json           Burn, what was bought, and how many pieces of each decoration
 keys.json           API keys, locked with safeStorage
 Partitions/agent-<id>/  what the browser of an agent keeps: cookies and sign-ins. Never shown to an agent
 connections.json    which AI the user connected (no secrets)
@@ -442,3 +442,10 @@ Add one line per decision as phases are grilled: date, phase, decision.
 - 2027-01-01 — names — the user sees **Chats** (was Messages), **Groups** (was Channels) and **Sections** (was groups of the chat list), by the user's wish, because these words are simpler. The code, the database, `settings.json` and older lines here keep `messages`, `channel` and `groups`. A group has the icon of three robots (`channel`), chosen by the user from six pictures, a section has a folder (`section`), and Walk there has the player. The agents learn the old name only from the Manual.
 - 2027-01-01 — ui polish — a click on an agent and a click on its house show the same two buttons in the World: **Talk** and **Go in**, by the user's wish, because there were too many. The house shows its design and the agent its photo or face. A group has **Talk** and **Call all**. Settings is in the chat, Delete is in Settings, and walking there is a right click.
 - 2027-01-01 — ui polish — an agent has five statuses, by the user's wish: **Resting** (beige), **Waiting** (yellow), **Working** (green), **Needs you** (purple) and **Could not answer** (red). On the way and Talking are gone, because free agents only stroll around and the words looked like AI work. The town moves them as before.
+- 2027-01-01 — town — **one purchase of a decoration is one piece**, by the user's wish, because unlimited use was too cheap and can make the town slow. This replaces "as often as wanted" of 2026-12-29 for decorations. `pieces` in `burn.json` counts them; erasing gives the piece back. Agent designs and streets are still bought once and used everywhere, at three times the old price (900 to 1500, and 150 to 750). What stood in a town before the change is counted as owned.
+- 2027-01-01 — town — the town holds 300 decorations from the Shop and 1,500 free ones (`decorLimits`), measured in `docs/perf.md`. Main refuses a map with more from the Shop; the free limit is only in Layout, because the town plants lamps and flowers by itself when agents move in. A town that had more before the change keeps them.
+- 2027-01-01 — town — My house has no Tasks and no Skills any more, and **Study** is called **Notes**, by the user's wish. Shared skills are changed from the skills page of any agent, with **Change shared skills**. The owner's old tasks stay in `me.json`, but nothing shows them. Agent houses keep their Tasks and Skills.
+- 2027-01-01 — ui polish — in Layout, a decoration from the Shop shows the number of pieces left as a badge in its top right corner, by the user's wish, instead of a line like "None left". 0 is shown too, in a calm color. The words stay on hover and for screen readers.
+- 2027-01-01 — ui polish — the line under the message box says only "Press Ctrl + D to talk", by the user's wish. Enter, Shift + Enter and who answers in a group are in the Manual. The notes while an agent works, while the microphone is on and for an empty group stay.
+- 2027-01-01 — ui polish — inside a house, **Leave** is in the bottom right corner, in line with the gear and **?**, by the user's wish. Next to an open browser window it moves to the left of it.
+- 2027-01-01 — shop — six main characters are sold on a page of their own, **Your character**, and not in the Shop, by the user's wish. Three dots on **Find me** open **Change character**, which leads there. They are Forest ranger, Ninja, Inventor, Pirate captain, Knight and Fox kid, bought once, 1000 to 1400 Burn (the user wants them to start at 1000). The Explorer stays free. The choice is saved as `hero` in `me.json`, the main process refuses one that was not bought, and one that is gone from the app becomes the Explorer. Models are in `src/items/main-character.ts`.
