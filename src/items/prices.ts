@@ -1,9 +1,9 @@
 interface Offer { name: string; price: number }
 
 export const agentDesigns = {
-  gardener: { name: 'Gardener', price: 300, carries: 'Watering can' },
-  baker: { name: 'Baker', price: 400, carries: 'Rolling pin' },
-  astronaut: { name: 'Astronaut', price: 500, carries: 'Star flag' }
+  gardener: { name: 'Gardener', price: 900, carries: 'Watering can' },
+  baker: { name: 'Baker', price: 1200, carries: 'Rolling pin' },
+  astronaut: { name: 'Astronaut', price: 1500, carries: 'Star flag' }
 } as const satisfies Record<string, Offer & { carries: string }>
 
 export const decorations = {
@@ -29,16 +29,16 @@ export const decorations = {
 } as const satisfies Record<string, Offer>
 
 export const streetStyles = {
-  stepping: { name: 'Stepping stones', price: 50 },
-  leaves: { name: 'Autumn leaves', price: 50 },
-  petals: { name: 'Petal path', price: 75 },
-  herringbone: { name: 'Herringbone', price: 100 },
-  checker: { name: 'Chess board', price: 100 },
-  candy: { name: 'Candy stripes', price: 150 },
-  ocean: { name: 'Ocean tiles', price: 150 },
-  rainbow: { name: 'Rainbow', price: 200 },
-  starry: { name: 'Starry night', price: 250 },
-  golden: { name: 'Golden bricks', price: 250 }
+  stepping: { name: 'Stepping stones', price: 150 },
+  leaves: { name: 'Autumn leaves', price: 150 },
+  petals: { name: 'Petal path', price: 225 },
+  herringbone: { name: 'Herringbone', price: 300 },
+  checker: { name: 'Chess board', price: 300 },
+  candy: { name: 'Candy stripes', price: 450 },
+  ocean: { name: 'Ocean tiles', price: 450 },
+  rainbow: { name: 'Rainbow', price: 600 },
+  starry: { name: 'Starry night', price: 750 },
+  golden: { name: 'Golden bricks', price: 750 }
 } as const satisfies Record<string, Offer>
 
 export const channelStyles = {
