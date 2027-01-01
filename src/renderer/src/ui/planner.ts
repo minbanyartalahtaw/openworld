@@ -1,6 +1,6 @@
 import { type Decor, type Street, freeDecor, freeStreets } from '../../../shared/town'
 import { channels, ownerAt, save as store } from '../state/town'
-import { mayPave, mayPlace } from '../state/purse'
+import { leftOf, leftText, mayPave, mayPlace, onlyMine } from '../state/purse'
 import type { Brush, Tool } from '../world/design'
 import type { Game } from '../world/game'
 import { decors, isStreet, now, read, streets, write } from '../world/plan'
@@ -44,7 +44,11 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
   }
   const eraseParts = () => part('Size', '', `<div class="seg" role="group" aria-label="Size">${widths.filter(([id]) => id !== 'area').map(([id, text]) => `<button data-brush="${id}" aria-pressed="${design.brush === id}">${text}</button>`).join('')}</div>`)
   const decorParts = () => {
-    const items = onShelf(shelf).map((id) => `<button class="pickme model" data-decor="${id}" aria-pressed="${design.decor === id}">${pic(id)}<span>${decors[id]}</span></button>`).join('')
+    const items = onShelf(shelf).map((id) => {
+      const text = shelf === 'shop' ? leftText(id, now.plan.decor) : ''
+      const left = text && leftOf(id, now.plan.decor)
+      return `<button class="pickme model" data-decor="${id}" aria-pressed="${design.decor === id}" ${text ? `title="${text}" aria-label="${decors[id]}, ${text}"` : ''}>${pic(id)}<span>${decors[id]}</span>${text ? `<i class="have ${left ? '' : 'zero'}">${left}</i>` : ''}</button>`
+    }).join('')
     const tabs = `<div class="seg" role="group" aria-label="Show">${shelves.map(([id, text]) => `<button data-shelf="${id}" aria-pressed="${shelf === id}">${text} (${onShelf(id).length})</button>`).join('')}</div>`
     return part('Decoration', items ? `<div class="chips decors">${items}</div>` : '<p>Nothing here yet. Decorations you buy in the Shop show up here.</p>', tabs)
   }
@@ -89,11 +93,12 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
       const file = input.files?.[0]
       const got = file && read(await file.text())
       if (!file) return
-      const left = got ? [...got.decor].filter(([, name]) => !mayPlace(name)) : []
-      for (const [at] of left) got!.decor.delete(at)
+      const all = got?.decor.size ?? 0
+      if (got) got.decor = onlyMine(got.decor)
+      const left = all - (got?.decor.size ?? 0)
       const bare = got ? [...got.roads].filter(([, name]) => !mayPave(name)) : []
       for (const [at] of bare) got!.roads.set(at, freeStreets[0])
-      word = got ? `Map opened. Your agents and groups stay. ${left.length ? 'Decorations you did not buy yet were left out. ' : ''}${bare.length ? `Streets you did not buy yet are ${streets[freeStreets[0]]} now. ` : ''}Undo brings the old map back.` : 'That file does not open here. Use a map saved from this town.'
+      word = got ? `Map opened. Your agents and groups stay. ${left ? `${left === 1 ? 'One decoration was' : `${left} decorations were`} left out, because you have no more of them or the town is full. ` : ''}${bare.length ? `Streets you did not buy yet are ${streets[freeStreets[0]]} now. ` : ''}Undo brings the old map back.` : 'That file does not open here. Use a map saved from this town.'
       if (got) design.swap(got)
       else draw()
       word = ''

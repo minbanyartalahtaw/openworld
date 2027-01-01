@@ -1,5 +1,5 @@
 import { atOnceLimits } from './agent-events'
-import { type Good, burnRules, goodNames, isFree, offers, styleNames } from './shop'
+import { type Good, burnRules, decorLimits, goodNames, isFree, offers, styleNames } from './shop'
 import { packSize, talkKeys } from './speech'
 import { limits } from './town'
 
@@ -234,6 +234,7 @@ ${prices}`
 - **Move:** drag a house or a group to another place. Click it, or press \`R\`, to turn it.
 - **Streets:** choose a kind of street and draw it. More kinds are in the **Shop**, under **Decorations**. **Use on all streets** changes every street at once.
 - **Decorate:** choose a tree, a flower or something you bought, and click where it goes.
+- **Limits:** the town holds ${decorLimits.shop} decorations from the Shop and ${decorLimits.free} free ones, so that it stays fast.
 - **Erase:** drag over streets or decorations to remove them. Houses and groups go to the tray, and you can place them again.
 
 **Ready layouts** shows six towns that are already made, each with room for 100 houses: **Starter town**, **Round town**, **Four villages**, **Big park**, **Main street** and **Forest**. Click one and your agents and groups move in. After that you can change everything, and **Undo** brings your old map back.
