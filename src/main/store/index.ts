@@ -47,7 +47,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
   const settings = new SettingsStore(paths, report)
   const keys = new Keys(paths, lock, report)
   const links = new Links(paths, report)
-  const used = () => [...agents.list().map(({ kind }) => kind), ...channels.list().map(({ style }) => style)]
+  const used = () => [me.hero, ...agents.list().map(({ kind }) => kind), ...channels.list().map(({ style }) => style)]
   const burn = new Burn(paths, report, used(), town.load())
   channels.sweep(now - keepFor)
   agents.emptyTrash(now - keepFor)

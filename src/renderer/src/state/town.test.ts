@@ -65,7 +65,7 @@ const addAgents = async (...names: string[]) => {
   for (const name of names) await addAgent(name)
   return [...residents]
 }
-const empty = { town: null, me: { notes: [], tasks: [] }, agents: [], channels: [] }
+const empty = { town: null, me: { notes: [], tasks: [], hero: 'player' as const }, agents: [], channels: [] }
 const team = (members: string[]): Channel => ({ id: '', name: 'Team', about: '', color: '#f0503f', style: firstStyle, members, lead: members[0], count: 0, last: null })
 
 beforeEach(() => {

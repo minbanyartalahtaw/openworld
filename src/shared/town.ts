@@ -128,7 +128,7 @@ export interface Agent extends NewAgent { id: string; profile: Profile }
 /** What can change about an agent. Memories and skills are added and removed one by one. */
 export type AgentChanges = Partial<Omit<NewAgent, 'slot'> & Omit<Profile, 'memory'>>
 
-export interface Mine { notes: Note[]; tasks: [string, boolean][] }
+export interface Mine { notes: Note[]; tasks: [string, boolean][]; hero: Hero }
 
 export interface NewChannel { name: string; about: string; color: string; style: ChannelStyle; members: string[]; lead: string | null }
 export interface Channel extends NewChannel { id: string; count: number; last: Line | null }

@@ -15,7 +15,7 @@ import type { Store } from './store'
 import type { Updates } from './update'
 import { appImage } from './update/github'
 import { openAfter } from './update/install'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, newPhoto, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownTasks, providerId, settings, shape, skillSwitch, slot, sound, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, newPhoto, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownThings, providerId, settings, shape, skillSwitch, slot, sound, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { mostSound } from '../shared/speech'
@@ -153,7 +153,10 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
   handle('browser:clear', owner, ({ agent }) => browsers.clear(agent))
 
   handle('me:load', noPayload, () => store.me.load())
-  handle('me:save', ownTasks, ({ tasks }) => store.me.save(tasks))
+  handle('me:save', ownThings, ({ tasks, hero }) => {
+    store.burn.check(hero)
+    store.me.save(tasks, hero)
+  })
   handle('notes:add', newNote, ({ text }) => store.me.notes.add(text))
   handle('notes:update', changedNote, ({ id, text }) => store.me.notes.update(id, text))
   handle('notes:remove', oneNote, ({ id }) => store.me.notes.remove(id))

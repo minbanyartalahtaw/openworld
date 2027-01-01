@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import {
-  type AgentKind, type AgentChanges, type Line, type MapSnapshot, type Memory, type Mind, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type Sending, type SkillText, type Spot, type Terminal, type Thread, type Town,
-  agentKinds, decorNames, freeKinds, freeStreets, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
+  type AgentKind, type AgentChanges, type Hero, type Line, type MapSnapshot, type Memory, type Mind, type Mine, type Model, type NewAgent, type NewChannel, type Owner, type Seen, type Sending, type SkillText, type Spot, type Terminal, type Thread, type Town,
+  agentKinds, decorNames, freeKinds, freeStreets, heroKinds, limits, ownTerminal, pairOf, stepLimits, streetNames, terminalModes, times, townMind
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, textNames, views, ways } from '../../shared/agent-events'
 import { webAddress } from '../../shared/link'
@@ -202,10 +202,11 @@ export const agentChanges: Check<AgentChanges> = partial<Required<AgentChanges>>
   routines: listOf(tuple<[string, string]>(text(limits.message), text(limits.message)), 1000)
 })
 
-export const ownTasks = shape<{ tasks: [string, boolean][] }>({ tasks: shortTasks })
+const savedHero: Check<Hero> = (value) => heroKinds.find((kind) => kind === value) ?? 'player'
+export const ownThings = shape<Omit<Mine, 'notes'>>({ tasks: shortTasks, hero: oneOf(heroKinds) })
 /** What `me.json` holds. `skills` are lines from before Phase 6. */
-export interface OwnLists { skills: string[]; skillsOff: string[]; tasks: [string, boolean][] }
-export const mineFile = shape<OwnLists>({ skills: orElse(listOf(text()), () => []), skillsOff: offList, tasks: taskList })
+export interface OwnLists { skills: string[]; skillsOff: string[]; tasks: [string, boolean][]; hero: Hero }
+export const mineFile = shape<OwnLists>({ skills: orElse(listOf(text()), () => []), skillsOff: offList, tasks: taskList, hero: savedHero })
 
 /** Ids of notes and skills are names of files. They only ever pick one that is there. */
 const fileId = text(255)

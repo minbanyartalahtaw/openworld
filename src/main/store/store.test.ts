@@ -162,10 +162,10 @@ test('notes are Markdown files that keep their order, also after undo and edits 
 
 test('the map and your own lists survive a restart', () => {
   store.town.save(town)
-  store.me.save([['Rest', false]])
+  store.me.save([['Rest', false]], 'player')
   reopen()
   expect(store.town.load()).toEqual(town)
-  expect(store.me.load()).toEqual({ notes: [], tasks: [['Rest', false]] })
+  expect(store.me.load()).toEqual({ notes: [], tasks: [['Rest', false]], hero: 'player' })
 })
 
 test('damaged files are set aside and reported, and the rest still opens', () => {

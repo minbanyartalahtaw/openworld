@@ -10,7 +10,7 @@ export const limit = limits.agents
 export const residents: Resident[] = []
 export const channels: Channel[] = []
 export const most = limits.channels
-export const mine: Mine & { color: string } = { notes: [], tasks: [], color: '#3f6fe0' }
+export const mine: Mine & { color: string } = { notes: [], tasks: [], hero: 'player', color: '#3f6fe0' }
 
 export const clock: { time: Time } = { time: 'morning' }
 
@@ -178,7 +178,7 @@ export const restore = ({ town, me, agents: people, channels: groups }: Saved) =
  */
 export const saver = new Saver(() => [
   part('town', { map: land.map(), time: clock.time, color: mine.color }, (_, town) => api().town.save(town)),
-  part('me', { tasks: mine.tasks }, (_, lists) => api().me.save(lists)),
+  part('me', { tasks: mine.tasks, hero: mine.hero }, (_, lists) => api().me.save(lists)),
   ...residents.map((r) => {
     const { switches, tasks, routines } = profileOf(r)
     return part(r.id, { kind: r.kind, name: r.name, color: r.color, trait: r.trait, instructions: r.instructions, mind: r.mind, terminal: r.terminal, browser: r.browser, switches, tasks, routines }, (changes) => api().agents.update({ id: r.id, changes }))

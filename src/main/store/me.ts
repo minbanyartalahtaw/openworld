@@ -14,16 +14,20 @@ export class Me {
   constructor(private paths: StorePaths, report: Report) {
     this.notes = new Notes(paths.notes, report)
     this.skills = new Skills(paths.skills)
-    this.lists = readOrSetAside(paths.me, mineFile, 'Your tasks', report) ?? { skills: [], skillsOff: [], tasks: [] }
+    this.lists = readOrSetAside(paths.me, mineFile, 'Your tasks', report) ?? { skills: [], skillsOff: [], tasks: [], hero: 'player' }
     this.convert()
   }
 
   load(): Mine {
-    return { notes: this.notes.list(), tasks: this.lists.tasks }
+    return { notes: this.notes.list(), tasks: this.lists.tasks, hero: this.lists.hero }
   }
 
-  save(tasks: Mine['tasks']): void {
-    this.write({ ...this.lists, tasks })
+  save(tasks: Mine['tasks'], hero: Mine['hero']): void {
+    this.write({ ...this.lists, tasks, hero })
+  }
+
+  get hero(): Mine['hero'] {
+    return this.lists.hero
   }
 
   /** Shared skills that are off for everybody. */
