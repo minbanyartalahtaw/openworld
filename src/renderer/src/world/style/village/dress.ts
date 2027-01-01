@@ -1,5 +1,6 @@
 import { agentDesigns } from '../../../../../items/agent-design'
-import { isDesign } from '../../../../../shared/shop'
+import { mainCharacters } from '../../../../../items/main-character'
+import { isDesign, isHero } from '../../../../../shared/shop'
 import type { FreeKind } from '../../../../../shared/town'
 import type { Sculpt } from '../shapes'
 import type { Kind, Look, Tool } from '../types'
@@ -14,7 +15,7 @@ const bodies: Record<'player' | FreeKind, Body> = {
   build: { tool: 'hammer', skin: '#eba878', hair: '#a5512a', wide: 1.25, tall: 2.25, roof: 3.9 },
   research: { tool: 'lens', skin: '#9a603c', hair: '#2d1f22', wide: 1, tall: 2.25, roof: 3.9 }
 }
-const bodyOf = (kind: Kind): Omit<Body, 'tool'> => (isDesign(kind) ? agentDesigns[kind] : bodies[kind])
+const bodyOf = (kind: Kind): Omit<Body, 'tool'> => (isDesign(kind) ? agentDesigns[kind] : isHero(kind) ? { ...mainCharacters[kind], roof: 4 } : bodies[kind])
 
 export type Figure = Look & Omit<Body, 'tool'>
 export const dress = (look: Look): Figure => {
@@ -22,4 +23,4 @@ export const dress = (look: Look): Figure => {
   return { ...look, skin, hair, wide, tall, roof }
 }
 export const roofOf = (kind: Kind) => bodyOf(kind).roof
-export const carry = (s: Sculpt, { kind, color }: Look) => (isDesign(kind) ? agentDesigns[kind].tool(s, color) : drawTool(s, bodies[kind].tool, color))
+export const carry = (s: Sculpt, { kind, color }: Look) => (isDesign(kind) ? agentDesigns[kind].tool(s, color) : isHero(kind) ? mainCharacters[kind].tool(s, color) : drawTool(s, bodies[kind].tool, color))

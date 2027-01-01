@@ -1,7 +1,7 @@
 /** Everything the town saves. Plain data only: main keeps it on disk, the renderer shows it. */
 
 import { plain } from './plain'
-import { type ChannelStyle, designNames, pavingNames, placedNames } from './shop'
+import { type ChannelStyle, designNames, pavingNames, placedNames, heroNames } from './shop'
 
 export const times = ['morning', 'afternoon', 'evening', 'midnight'] as const
 export type Time = (typeof times)[number]
@@ -19,7 +19,9 @@ export type FreeKind = (typeof freeKinds)[number]
 /** The looks an agent can have: the free ones, and the agent designs of the Shop. */
 export const agentKinds = [...freeKinds, ...designNames] as const
 export type AgentKind = (typeof agentKinds)[number]
-export type Kind = 'player' | AgentKind
+export const heroKinds = ['player', ...heroNames] as const
+export type Hero = (typeof heroKinds)[number]
+export type Kind = Hero | AgentKind
 /** What every view needs to show somebody. The style pack decides what a kind looks like. */
 export interface Look { id: string; kind: Kind; name: string; color: string; trait: string }
 

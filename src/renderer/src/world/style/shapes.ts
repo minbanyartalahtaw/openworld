@@ -141,6 +141,41 @@ export const archShape = (w: number, h: number) => () => {
   return s
 }
 
+export const capeShape = (wide = 1) => () => {
+  const s = new THREE.Shape()
+  s.moveTo(-0.24 * wide, 0)
+  s.lineTo(0.24 * wide, 0)
+  s.quadraticCurveTo(0.32 * wide, -0.4, 0.42 * wide, -0.74)
+  s.quadraticCurveTo(0, -0.86, -0.42 * wide, -0.74)
+  s.quadraticCurveTo(-0.32 * wide, -0.4, -0.24 * wide, 0)
+  return s
+}
+
+export const curvy = (start: V2, ...bends: [V2, V2][]) => () => {
+  const s = new THREE.Shape()
+  s.moveTo(...start)
+  for (const [pull, end] of bends) s.quadraticCurveTo(...pull, ...end)
+  return s
+}
+
+export const shellShape = (open: number, down: number) => keep(`shell${[open, down].join()}`, () =>
+  new THREE.SphereGeometry(1, 36, 22, open + Math.PI / 2, (Math.PI - open) * 2, 0, Math.PI * down))
+
+export const inside = (geo: THREE.BufferGeometry) => {
+  const turned = geo.clone()
+  for (const name of ['position', 'normal']) {
+    const list = turned.getAttribute(name)
+    for (let i = 0; i < list.count; i += 3) {
+      const [x, y, z] = [list.getX(i), list.getY(i), list.getZ(i)]
+      list.setXYZ(i, list.getX(i + 1), list.getY(i + 1), list.getZ(i + 1))
+      list.setXYZ(i + 1, x, y, z)
+    }
+  }
+  const nor = turned.getAttribute('normal')
+  for (let i = 0; i < nor.count; i++) nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i))
+  return turned
+}
+
 const wrapUv = (geo: THREE.BufferGeometry, scale: THREE.Vector3) => {
   const pos = geo.getAttribute('position')
   geo.computeBoundingBox()

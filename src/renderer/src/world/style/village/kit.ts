@@ -1,18 +1,19 @@
-import type { AgentDesign, ChannelStyle, Scenery, StreetStyle } from '../../../../../shared/shop'
+import type { AgentDesign, ChannelStyle, HeroDesign, Scenery, StreetStyle } from '../../../../../shared/shop'
 import type { Pavement } from '../paint'
-import { type Sculpt, type V3, blob } from '../shapes'
-import type { Meeting, Plant, Tinted } from '../types'
+import { type Sculpt, type V3, blob, capeShape, cut, inside, mix, shellShape, tube } from '../shapes'
+import type { Draw, Meeting, Plant, Tinted } from '../types'
 import { palette as c } from './tokens'
 
 export type { Pen } from '../paint'
 export { daub, pick, slab, slabs, spread, star } from '../paint'
 export type { Sculpt, V2, V3 } from '../shapes'
-export { archShape, blob, box, chip, cut, drum, flameShape, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
+export { archShape, blob, box, chip, curvy, cut, drum, flameShape, hoop, mix, poly, puff, starShape, tube, turn } from '../shapes'
 export { barrel, bloom, bush, crate, drawEmblem, flowers, lamp, pine, rock, stump, tree } from './props'
 export { palette } from './tokens'
 export { chimney, door, gable, pane, plinth, shell, spire, tower } from './walls'
 
 export type AgentDesigns = Record<AgentDesign, { skin: string; hair: string; wide: number; tall: number; roof: number; head: Tinted; body: Tinted; tool: Tinted; house: Tinted }>
+export type MainCharacters = Record<HeroDesign, { color: string; skin: string; hair: string; legs: string; boot: string; glove?: string; wide: number; tall: number; head: Tinted; body: Tinted; tool: Tinted; left?: Draw }>
 export type Decorations = Record<Scenery, Plant>
 export type StreetStyles = Record<StreetStyle, Pavement>
 export type ChannelStyles = Record<ChannelStyle, Meeting>
@@ -28,6 +29,16 @@ export const ring = (count: number, r: number, place: (x: number, z: number, ang
 export const eyes = (s: Sculpt, wide: number, y: number, z: number, size: number) => {
   for (const k of [-1, 1]) s.add('skin', c.ink, blob(size, size * 1.2, size, 2, 10), { p: [k * wide, y, z] })
 }
+
+export const hood = (s: Sculpt, kind: 'cloth' | 'metal', tone: string, open = 1) => {
+  const shell = shellShape(open, 0.74)
+  s.add(kind, tone, shell, { p: [0, 0.03, -0.03], s: [0.585, 0.56, 0.545] })
+  s.add(kind, tone, shellShape(0, 0.27), { p: [0, 0.03, -0.03], s: [0.59, 0.565, 0.55] })
+  s.add(kind, mix(tone, '#000000', 0.3), inside(shell), { p: [0, 0.03, -0.03], s: [0.55, 0.53, 0.51] })
+}
+export const hoodEdge = (s: Sculpt, kind: 'cloth' | 'metal', tone: string, thick = 0.05) =>
+  s.add(kind, tone, tube([[-0.45, -0.38, 0.2], [-0.53, -0.1, 0.24], [-0.49, 0.2, 0.27], [-0.3, 0.37, 0.35], [0, 0.42, 0.4], [0.3, 0.37, 0.35], [0.49, 0.2, 0.27], [0.53, -0.1, 0.24], [0.45, -0.38, 0.2]], thick, thick, 12, 30))
+export const cape = (s: Sculpt, tone: string, wide = 1.15) => s.add('cloth', tone, cut(`cape ${wide}`, capeShape(wide), 0.04, 0.03), { p: [0, 0.66, -0.31], r: [0.22, 0, 0] })
 
 export const duck = (s: Sculpt) => {
   s.add('skin', '#ffd23d', blob(0.3, 0.19, 0.38, 2.1), { p: [0, 0.07, 0] })

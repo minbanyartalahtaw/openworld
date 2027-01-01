@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { Decor, Kind, Look, Street } from '../../../../shared/town'
+import type { Decor, Hero, Kind, Look, Street } from '../../../../shared/town'
 import type { ChannelStyle } from '../../../../shared/shop'
 import type { Pavement } from './paint'
 import type { Part, Sculpt, V2 } from './shapes'
@@ -20,7 +20,7 @@ export interface Person {
   tick: (dt: number) => void
 }
 
-type Draw = (s: Sculpt) => void
+export type Draw = (s: Sculpt) => void
 export type Tinted = (s: Sculpt, color: string) => void
 
 /** `reach` is for culling, `solid` is how much of the ground it blocks. A `still` one always stands in the middle and looks the same way. */
@@ -39,6 +39,7 @@ export interface StylePack {
   stuff: Record<Stuff, THREE.MeshStandardMaterial>
   blobShadow: THREE.Mesh
   makePerson: (look: Look) => Person
+  player: (hero: Hero) => Look
   /** The same character standing still, in few parts, for drawing crowds. */
   statue: (look: Look) => Part[]
   house: (s: Sculpt, look: Look) => void

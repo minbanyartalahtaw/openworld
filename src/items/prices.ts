@@ -6,6 +6,15 @@ export const agentDesigns = {
   astronaut: { name: 'Astronaut', price: 1500, carries: 'Star flag' }
 } as const satisfies Record<string, Offer & { carries: string }>
 
+export const mainCharacters = {
+  ranger: { name: 'Forest ranger', price: 1000, carries: 'Bow' },
+  ninja: { name: 'Ninja', price: 1100, carries: 'Two swords' },
+  inventor: { name: 'Inventor', price: 1150, carries: 'Big wrench' },
+  pirate: { name: 'Pirate captain', price: 1250, carries: 'Curved sword' },
+  knight: { name: 'Knight', price: 1300, carries: 'Sword and shield' },
+  fox: { name: 'Fox kid', price: 1400, carries: 'Glowing staff' }
+} as const satisfies Record<string, Offer & { carries: string }>
+
 export const decorations = {
   sunflowers: { name: 'Sunflowers', price: 50 },
   flowers: { name: 'Flower cart', price: 50 },

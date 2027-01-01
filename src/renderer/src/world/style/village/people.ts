@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { agentDesigns } from '../../../../../items/agent-design'
-import { isDesign } from '../../../../../shared/shop'
+import { mainCharacters } from '../../../../../items/main-character'
+import { isDesign, isHero } from '../../../../../shared/shop'
 import { dyed } from './materials'
 import type { Look, Mood, Stuff } from '../types'
-import { type Part, Sculpt, type V3, detail, dye, isMesh, blob, box, chip, cut, drum, hoop, mix, starShape, tube, turn } from '../shapes'
+import { type Part, Sculpt, type V3, detail, dye, isMesh, blob, box, capeShape, chip, cut, drum, hoop, mix, starShape, tube, turn } from '../shapes'
 import { type Figure, carry, dress } from './dress'
 import { palette as c } from './tokens'
 
@@ -97,6 +98,11 @@ const drawHead = (s: Sculpt, { kind, skin, hair, color }: Figure) => {
     smile()
     agentDesigns[kind].head(s, color)
   }
+  if (isHero(kind)) {
+    brow(hair)
+    smile()
+    mainCharacters[kind].head(s, color)
+  }
 }
 
 const drawEyes = (s: Sculpt) => {
@@ -118,14 +124,14 @@ const drawBody = (s: Sculpt, { kind, color, wide }: Figure) => {
   if (kind === 'player') {
     s.add('cloth', '#f0503f', hoop(0.24, 0.095), { p: [0, 0.68, 0.02], r: [pi / 2 - 0.1, 0, 0] })
     s.add('cloth', '#f0503f', box(0.16, 0.42, 0.07, 0.03, 1.2), { p: [0.16, 0.26, 0.31], r: [-0.12, 0, 0.1] })
-    s.add('cloth', '#2f9df4', cut('cape', () => archCape(), 0.04, 0.03), { p: [0, 0.66, -0.29], r: [0.22, 0, 0] })
+    s.add('cloth', '#2f9df4', cut('cape', capeShape(), 0.04, 0.03), { p: [0, 0.66, -0.29], r: [0.22, 0, 0] })
   }
   if (kind === 'coordinator') {
     for (let i = 0; i < 11; i++) {
       const a = (i / 11) * pi * 2
       s.add('cloth', '#fff6e6', blob(0.24, 0.22, 0.24, 2, 12), { p: [Math.cos(a) * 0.35, 0.62, Math.sin(a) * 0.29] })
     }
-    s.add('cloth', '#f0503f', cut('cape', () => archCape(), 0.04, 0.03), { p: [0, 0.64, -0.36], r: [0.24, 0, 0], s: [1.25, 1, 1] })
+    s.add('cloth', '#f0503f', cut('cape', capeShape(), 0.04, 0.03), { p: [0, 0.64, -0.36], r: [0.24, 0, 0], s: [1.25, 1, 1] })
   }
   if (kind === 'frontend') {
     s.add('cloth', '#fff3d9', box(0.42, 0.44, 0.06, 0.05, 0.86), { p: [0, 0.19, 0.31], r: [-0.1, 0, 0] })
@@ -147,16 +153,7 @@ const drawBody = (s: Sculpt, { kind, color, wide }: Figure) => {
     s.add('wood', c.woodDark, tube([[-0.28, 0.66, 0.05], [0, 0.42, 0.36], [0.3, 0.2, 0.3]], 0.045, 0.045, 8))
   }
   if (isDesign(kind)) agentDesigns[kind].body(s, color)
-}
-
-const archCape = () => {
-  const s = new THREE.Shape()
-  s.moveTo(-0.24, 0)
-  s.lineTo(0.24, 0)
-  s.quadraticCurveTo(0.32, -0.4, 0.42, -0.74)
-  s.quadraticCurveTo(0, -0.86, -0.42, -0.74)
-  s.quadraticCurveTo(-0.32, -0.4, -0.24, 0)
-  return s
+  if (isHero(kind)) mainCharacters[kind].body(s, color)
 }
 
 const drawArm = (s: Sculpt, { kind, color, skin }: Figure, side: number) => {
@@ -164,14 +161,15 @@ const drawArm = (s: Sculpt, { kind, color, skin }: Figure, side: number) => {
   s.add('cloth', color, tube([[0, 0.02, 0], [side * 0.11, -0.12, 0.01], [side * 0.15, -0.27, 0.04]], 0.135 * big, 0.12 * big, 14))
   s.add('cloth', color, blob(0.29 * big, 0.28 * big, 0.28 * big), { p: [0, 0, 0] })
   s.add(kind === 'build' ? 'metal' : 'cloth', kind === 'build' ? c.gold : mix(color, '#3a1630', 0.34), hoop(0.105 * big, 0.045), { p: [side * 0.155, -0.28, 0.045], r: [pi / 2 - 0.1, side * 0.2, 0] })
-  const glove = kind === 'build' ? c.wood : skin
+  const glove = kind === 'build' ? c.wood : isHero(kind) ? mainCharacters[kind].glove ?? skin : skin
   s.add('skin', glove, blob(0.26 * big, 0.25 * big, 0.26 * big, 2.4), { p: [side * 0.17, -0.4, 0.06] })
   s.add('skin', glove, blob(0.1, 0.16, 0.1), { p: [side * 0.08, -0.36, 0.15], r: [0.4, 0, side * 0.4] })
+  if (side > 0 && isHero(kind)) mainCharacters[kind].left?.(s)
 }
 
 const drawLeg = (s: Sculpt, { kind }: Figure) => {
-  const boot = kind === 'coordinator' ? '#a5402f' : c.woodDark
-  s.add('cloth', kind === 'player' ? '#5b7fb8' : '#6a5670', blob(0.29, 0.38, 0.3, 2.4), { p: [0, -0.12, 0] })
+  const { legs, boot } = isHero(kind) ? mainCharacters[kind] : { legs: kind === 'player' ? '#5b7fb8' : '#6a5670', boot: kind === 'coordinator' ? '#a5402f' : c.woodDark }
+  s.add('cloth', legs, blob(0.29, 0.38, 0.3, 2.4), { p: [0, -0.12, 0] })
   s.add('wood', boot, blob(0.31, 0.25, 0.46, 2.8), { p: [0, -0.32, 0.06] })
   s.add('wood', mix(boot, '#ffd9a0', 0.35), hoop(0.135, 0.05), { p: [0, -0.21, 0], r: [pi / 2, 0, 0] })
 }
