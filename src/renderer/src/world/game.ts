@@ -10,7 +10,7 @@ import { type Item, Many } from './many'
 import { Pace } from './pace'
 import { sites } from './plan'
 import { type Room, buildRoom } from './rooms'
-import { type Mood, type Person, style } from './style'
+import { type Person, style } from './style'
 import { player } from './style/looks'
 import { type V2, Sculpt, isMesh, random } from './style/shapes'
 import { Sky, daylight, paintPools } from './time'
@@ -26,11 +26,10 @@ interface Trip { next: string[]; waits: Set<string>; out: boolean; rest: number 
 const noTrip = (): Trip => ({ next: [], waits: new Set(), out: false, rest: 0 })
 interface Tag { el: HTMLElement; note: HTMLElement; at: () => THREE.Vector3; where: Scene; pick: Pick | undefined }
 
-/** What an agent does for you. Everything else it does, such as walking around, is up to the town. */
+/** What an agent does for you. Everything else it does, such as walking around, counts as resting. */
 export type Job = 'wait' | 'work' | 'alert' | 'stuck'
-export const statusText: Record<Mood | Job, string> = {
-  idle: statusWords.idle, work: statusWords.thinking, alert: statusWords.needs_user, wait: statusWords.queued, stuck: statusWords.error,
-  walk: 'On the way', talk: 'Talking', sleep: 'Sleeping'
+export const statusText: Record<'idle' | Job, string> = {
+  idle: statusWords.idle, work: statusWords.thinking, alert: statusWords.needs_user, wait: statusWords.queued, stuck: statusWords.error
 }
 const yaw = Math.PI / 4
 const pitch = 0.74
@@ -518,8 +517,8 @@ export class Game {
     this.onPick(pick)
   }
 
-  statusOf(id: string): Mood | Job {
-    return this.jobs.get(id) ?? (this.resting ? null : this.mover(id)?.person.mood) ?? 'idle'
+  statusOf(id: string): 'idle' | Job {
+    return this.jobs.get(id) ?? 'idle'
   }
 
   /** An agent uses its bookshelf or its star board: the thing glows for a moment, or the house when you are outside. */
@@ -1264,7 +1263,7 @@ export class Game {
       let x = middle
       if (tag.pick?.kind === 'person') {
         const mood = this.statusOf(tag.pick.id)
-        const note = tag.pick.id === 'player' ? '' : statusText[where === 'room' && !this.jobs.has(tag.pick.id) ? 'talk' : mood]
+        const note = tag.pick.id === 'player' ? '' : statusText[mood]
         if (tag.note.textContent !== note) tag.note.textContent = note
         if (tag.el.dataset.mood !== mood) tag.el.dataset.mood = mood
         tag.el.classList.toggle('terminal', this.terminals.has(tag.pick.id))

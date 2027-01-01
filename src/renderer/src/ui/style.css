@@ -1,6 +1,6 @@
 :root {
   --ink: #3a2114; --paper: #fff3d9; --paper2: #f3dcae; --wood: #c9803f; --wood2: #8a4c26;
-  --go: #6cc02f; --go2: #3f8a1b; --main: #ffb21e; --main2: #c9760a; --info: #2f9df4; --info2: #1667b4; --stop: #f0503f; --stop2: #a92a22; --plain: #d9c7a4; --plain2: #a38c63;
+  --go: #6cc02f; --go2: #3f8a1b; --main: #ffb21e; --main2: #c9760a; --info: #2f9df4; --info2: #1667b4; --stop: #f0503f; --stop2: #a92a22; --ask: #a45cf5; --ask2: #6d31b8; --plain: #d9c7a4; --plain2: #a38c63;
   --line: #3a2114; --card: #fff; --card2: #fffaf0; --soft: #7b5f49; --soft2: #6b4d38; --pick: #ffd45c; --pick2: #ffe38a; --hover: #ffe9a8; --mine: #d3efae; --bad: #ffd2c7; --care: #ffe39a; --good: #ecf8d6; --ready: #b9e67f; --make: #ffd062; --blank: #e8dcc4; --shine: #f0b777; --track: #fff; --lip: #cfa765; --plank: #d99450; --link: #0f5c9e; --sky: linear-gradient(#8fd3f0, #b5e3c6 45%, #86c653);
   --edge: 0 0 0 3px var(--line);
   --cut: 1.5px 0 var(--line), -1.5px 0 var(--line), 0 1.5px var(--line), 0 -1.5px var(--line), 1px 1px var(--line), -1px 1px var(--line), 1px -1px var(--line), -1px -1px var(--line), 0 3px var(--line);
@@ -50,7 +50,7 @@ h2 { font-size: 22px; line-height: 1.1 }
 .counts { position: fixed; right: 18px; top: 84px; display: grid; gap: 12px }
 .counts > * { justify-self: end } .count { gap: 6px; height: 38px; padding: 0 14px 2px 0; border-radius: 12px; font-size: 15px; font-weight: 700; background: #3a2114c9; box-shadow: var(--edge) }
 .count img { width: 46px; margin-left: -10px } .count b { font-size: 22px }
-.count.main { background: linear-gradient(#ffd45c, var(--main)); box-shadow: var(--edge), inset 0 -4px var(--main2) }
+.count.need { background: linear-gradient(#b87bfa, #8a42dd); box-shadow: var(--edge), inset 0 -4px var(--ask2) }
 button.badge { text-align: left } button.badge:hover img { filter: brightness(1.08) }
 .out { position: fixed; right: 18px; top: 84px }
 #prompt { position: fixed; left: 50%; bottom: 22px; translate: -50% } .chosen #prompt { display: none } kbd { font: 18px/26px 'Lilita One'; min-width: 28px; padding: 0 7px; text-align: center; border-radius: 8px; color: var(--ink); text-shadow: none; background: var(--card); box-shadow: 0 0 0 2.5px var(--line); margin-right: 6px }
@@ -68,7 +68,7 @@ button.badge { text-align: left } button.badge:hover img { filter: brightness(1.
 .tiles + .tiles .tip { left: auto; right: 0; translate: none } .tiles + .tiles .tip::after { left: auto; right: 37px }
 .actions { position: fixed; left: 50%; bottom: 18px; translate: -50%; width: max-content; max-width: calc(100vw - 160px); display: flex; align-items: center; gap: 26px; padding: 14px 18px 20px; border-radius: 22px; background: linear-gradient(var(--plank), var(--wood)); box-shadow: var(--edge), inset 0 3px var(--shine), inset 0 -6px var(--wood2), 0 8px 0 2px #0003 } .actions .x { align-self: start; margin-left: -10px; width: 40px; min-height: 40px; font-size: 17px }
 .who { gap: 12px; min-width: 0; text-align: left } .who img { flex: none; width: 64px } .who .design { width: 124px; margin: -28px -18px -28px -20px } .who b { font: 24px/1.1 'Lilita One' } .who div { display: grid; gap: 4px; min-width: 0; max-width: 280px; overflow-wrap: anywhere } .who div > span { font-weight: 700; font-size: 15px }
-.state::before, [data-live]::before { content: ''; display: inline-block; width: 10px; height: 10px; margin: 0 7px 1px 3px; border-radius: 50%; background: #cdbd9c; box-shadow: 0 0 0 2px var(--line) } :is(.state, [data-live]):is([data-mood=work], [data-live=thinking], [data-live=tool])::before { background: var(--go) } :is(.state, [data-live]):is([data-mood=wait], [data-mood=alert], [data-live=queued], [data-live=needs_user])::before { background: var(--main) } :is(.state, [data-live]):is([data-mood=stuck], [data-live=error])::before { background: var(--stop) } :is(.state, [data-live]):is([data-mood=walk], [data-mood=talk])::before { background: #8ecbff }
+.state::before, [data-live]::before { content: ''; display: inline-block; width: 10px; height: 10px; margin: 0 7px 1px 3px; border-radius: 50%; background: #cdbd9c; box-shadow: 0 0 0 2px var(--line) } :is(.state, [data-live]):is([data-mood=work], [data-live=thinking], [data-live=tool])::before { background: var(--go) } :is(.state, [data-live]):is([data-mood=wait], [data-live=queued])::before { background: var(--main) } :is(.state, [data-live]):is([data-mood=alert], [data-live=needs_user])::before { background: var(--ask) } :is(.state, [data-live]):is([data-mood=stuck], [data-live=error])::before { background: var(--stop) }
 
 .tag { position: absolute; top: 0; left: 0; display: grid; justify-items: center; color: #fff; text-align: center; white-space: nowrap; text-shadow: var(--cut); will-change: transform }
 .tag p { display: none }
@@ -76,7 +76,7 @@ button.badge { text-align: left } button.badge:hover img { filter: brightness(1.
 .tag.person b { color: color-mix(in srgb, var(--team), #fff 62%) }
 .tag.person { padding-bottom: 4px }
 .tag[data-mood=stuck] span { margin-top: 3px; padding: 2px 10px 4px; border-radius: 10px; background: #a8342a; box-shadow: 0 0 0 2.5px var(--line) }
-.tag[data-mood=alert] span { margin-top: 3px; padding: 2px 10px 4px; border-radius: 10px; text-shadow: none; color: #3a2114; background: var(--main); box-shadow: 0 0 0 2.5px var(--line) }
+.tag[data-mood=alert] span { margin-top: 3px; padding: 2px 10px 4px; border-radius: 10px; background: var(--ask2); box-shadow: 0 0 0 2.5px var(--line) }
 .tag.place b { font-size: 21px } .tag.thing b { font-size: 18px; padding: 3px 11px 5px; border-radius: 11px; background: #3a2114d9 }
 
 

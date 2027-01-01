@@ -54,7 +54,7 @@ const dock = [
 
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
-    <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count main" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
+    <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count need" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
     <div class="plate" id="welcome" hidden></div>
     <div class="dock">${dock.map((set) => `<div class="tiles">${set.map(([a, i, t, about]) => `<button class="tile" data-open="${a}" aria-label="${t}" aria-describedby="tip-${a}">${pic(i)}<span>${t}</span><small class="tip" id="tip-${a}" role="tooltip">${about}</small></button>`).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>

@@ -85,6 +85,16 @@ Open the chat with the agent, then **Settings**. Changes save themselves. You fi
 - **The model** is the small button under the agent's name. Click it to choose another model or how much it thinks.
 - **The round meters** at the top show how much is left of your AI plan, when the AI tells the app.
 
+## What an agent is doing
+
+| You see | It means |
+|---|---|
+| **Resting** | It has nothing to do. It may still walk around the town, and that uses no AI. |
+| **Waiting** | It has a task and starts when another agent is done. |
+| **Working** | It thinks, writes or uses a tool. |
+| **Needs you** | It waits for your answer. |
+| **Could not answer** | Something went wrong. Open its chat to see why. |
+
 ## When an agent asks you
 
 Before something risky the agent shows a card and waits. **Allow once** lets it do that one thing. **Deny** stops it, and the agent goes on without it. Read what stands on the card first.
