@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Settings } from '../../shared/agent-events'
-import { type Good, burnRules, designNames, firstStyle, offers, pavingNames, placeOf, sceneryNames } from '../../shared/shop'
+import { type Good, burnRules, decorLimits, designNames, firstStyle, offers, pavingNames, placeOf, sceneryNames } from '../../shared/shop'
 import { type Decor, type MapSnapshot, type NewAgent, type Street, type Town, freeKinds, freeStreets, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
@@ -451,6 +451,30 @@ test('an item that is gone from the app takes nothing else with it', () => {
   expect(store.town.load()?.map.decor).toEqual([[0, 'oak']])
   expect(store.agents.list()[0]).toMatchObject({ name: 'Ann' })
   expect(store.channels.list()[0]).toEqual(channel)
+})
+
+test('a decoration can be bought again, and each one stands in the town once', () => {
+  saveBurn(offers[plant].price * 3)
+  store.burn.buy(plant)
+  expect(store.burn.buy(plant).pieces).toEqual({ [plant]: 2 })
+  store.burn.checkTown(townOf(plant, 'oak', plant))
+  expect(() => store.burn.checkTown(townOf(plant, plant, plant))).toThrow('Not enough of this')
+  reopen()
+  expect(store.burn.load()).toEqual({ burn: offers[plant].price, owned: [plant], pieces: { [plant]: 2 } })
+})
+
+test('a town from before the change keeps every decoration, and the free ones are never refused', () => {
+  const many = (n: number, item: Decor) => townOf(...Array<Decor>(n).fill(item))
+  store.town.save(many(340, plant))
+  saveBurn(20, [plant, bigger])
+  expect(store.burn.load().pieces).toEqual({ [plant]: 340, [bigger]: 1 })
+  store.burn.checkTown(many(340, plant))
+  store.town.save(many(2, plant))
+  reopen()
+  expect(store.burn.load().pieces).toEqual({ [plant]: 340, [bigger]: 1 })
+  store.burn.checkTown(many(decorLimits.shop, plant))
+  expect(() => store.burn.checkTown(many(decorLimits.shop + 1, plant))).toThrow('Too many things')
+  store.burn.checkTown(many(decorLimits.free + 200, 'oak'))
 })
 
 test('damaged Burn is set aside and told', () => {

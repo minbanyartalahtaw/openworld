@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { decorLimits } from '../../../shared/shop'
 import { freeDecor, freeStreets, limits } from '../../../shared/town'
 import { type LayoutName, layouts } from './layouts'
 import { cols, doorway, openSpot, read, room, settleAt, sizeOf, spotOf, taken, write } from './plan'
@@ -33,5 +34,6 @@ test.each(ready)('%s has one connected street and nothing from the Shop', (name)
   for (const k of seen) for (const next of [k + 1, k - 1, k + cols, k - cols]) if (roads.has(next)) seen.add(next)
   expect(seen.size).toBe(roads.size)
   expect([...roads.values()].filter((street) => !freeStreets.some((one) => one === street))).toEqual([])
+  expect(decor.size).toBeLessThan(decorLimits.free)
   expect([...decor.values()].filter((item) => !freeDecor.some((one) => one === item))).toEqual([])
 })
