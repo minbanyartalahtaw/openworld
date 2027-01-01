@@ -4,7 +4,7 @@ import { type Walk, textSizes } from '../../../shared/agent-events'
 import type { Time } from '../../../shared/town'
 import { statusWords } from '../state/live'
 import { brains } from '../state/mind'
-import { type Resident, clock, residents } from '../state/town'
+import { type Resident, clock, mine, residents } from '../state/town'
 import { Design } from './design'
 import { type Item, Many } from './many'
 import { Pace } from './pace'
@@ -105,7 +105,7 @@ export class Game {
   private sky: Sky
   private village = new Village()
   private crowd: Many[] = []
-  private me = style.makePerson(player)
+  private me = style.makePerson(style.player(mine.hero))
   private path: V2[] = []
   private mine = { stuck: 0, side: 1 }
   private movers: Mover[] = []
@@ -193,6 +193,19 @@ export class Game {
   private get best() { return Math.min(devicePixelRatio, 1.75 * textSizes[brains.settings.text]) }
   private get sharp() { return this.best * { auto: this.quality.share, low: 0.6, high: 1 }[brains.settings.picture] }
   private get small() { return this.zoom > 1.65 }
+
+  dressUp() {
+    const old = this.me
+    this.me = style.makePerson(style.player(mine.hero))
+    this.me.root.position.copy(old.root.position)
+    this.me.root.rotation.copy(old.root.rotation)
+    this.me.root.scale.copy(old.root.scale)
+    this.me.root.visible = old.root.visible
+    Object.assign(this.me, { facing: old.facing, mood: old.mood })
+    old.root.parent?.add(this.me.root)
+    old.root.removeFromParent()
+    this.wake()
+  }
 
   private over(person: Person) {
     return person.root.position.clone().add(new THREE.Vector3(0, person.height * 0.92 + 0.1, 0))

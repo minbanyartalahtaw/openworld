@@ -65,8 +65,8 @@ export const makeShell = (game: Game) => {
   }
   const badge = (p: Place) => (p.owner ? face(p.owner) : pic(p.channel ? 'channel' : p.id === 'library' ? 'library' : 'house'))
   const texting = () => state.view === 'messages'
-  /** The App Settings and the Shop are one large window over everything, not a page beside the chat. */
-  const whole = () => ['choices', 'shop'].includes(state.showing)
+  /** The App Settings, the Shop and Your character are one large window over everything, not a page beside the chat. */
+  const whole = () => ['choices', 'shop', 'character'].includes(state.showing)
   const berth = () => {
     const cross = panel.hidden || toast.hidden || (texting() && !whole()) ? null : panel.querySelector('.window > header [data-close]')
     if (cross) cross.before(toast)

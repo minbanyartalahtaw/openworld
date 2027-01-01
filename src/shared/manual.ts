@@ -42,7 +42,7 @@ Press the **?** button at the bottom left of the town, and click any of your age
 
 ## The buttons on the town screen
 
-- **Bottom right:** **Agents**, **Groups**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**.
+- **Bottom right:** **Agents**, **Groups**, **Library**, **Shop** and **Layout**, and beside them **Find me** and **Whole town**. The three dots on **Find me** open **Change character**.
 - **Top left:** the number of houses. Click it to see a list of all buildings and jump to one.
 - **Top center:** the time of day. Click it to change between **Morning**, **Afternoon**, **Evening** and **Midnight**. In the evening and at midnight, the buttons and windows of the whole app are dark.
 - **Top right:** your **Burn** and the switch between **World** and **Chats**. Below them are how many agents are **working**, and **needs you** when an agent waits for your answer. Click that to go to the agent. A green **Update** button shows here when there is a new version of the app.
@@ -221,9 +221,11 @@ Open the **Shop** with its button at the bottom right, or click your Burn at the
 
 Each part shows what is **Purchased** and what is **Unpurchased**. Click one of these two headings to open or fold it. What is free is under **Purchased** from the start.
 
-A decoration is one piece for each purchase. The Shop and Layout show how many you have left, and **Buy another** brings one more. Erase one in Layout and you can place it again. Agent designs, ${forChannels ? 'group styles' : 'streets'}${forChannels ? ' and streets' : ''} are bought once and then used as often as you like.
+A decoration is one piece for each purchase. The Shop and Layout show how many you have left, and **Buy another** brings one more. Erase one in Layout and you can place it again. Agent designs, main characters${forChannels ? ', group styles' : ''} and streets are bought once and then used as often as you like.
 
 **Place in town** takes you to **Layout** to put it somewhere, or to draw with a street you bought. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a group.' : ''}
+
+Your own character is not in the Shop. Press the three dots on **Find me** in the town, then **Change character**. The page **Your character** shows all of them. Buy one with Burn once, then press **Use** to change into it, right away. The one you are now says **In use**. The **Explorer** is free, and you can change back at any time.
 
 | Thing | Burn |
 |---|---|

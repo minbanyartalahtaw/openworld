@@ -1,5 +1,5 @@
-import { type ChannelStyle, type Good, type Wallet, decorLimits, goodOf, isDesign, isFree, isPaving } from '../../../shared/shop'
-import type { AgentKind, Decor, Street } from '../../../shared/town'
+import { type ChannelStyle, type Good, type Wallet, decorLimits, goodOf, isDesign, isFree, isHero, isPaving } from '../../../shared/shop'
+import type { AgentKind, Decor, Hero, Street } from '../../../shared/town'
 import { api } from './store'
 
 export const purse: Wallet = { burn: 0, owned: [], pieces: {} }
@@ -7,6 +7,7 @@ export const hearPurse = (wallet: Wallet) => { Object.assign(purse, wallet) }
 export const loadPurse = async () => hearPurse(await api().shop.load())
 export const buy = async (item: Good) => hearPurse(await api().shop.buy({ item }))
 export const mayWear = (kind: AgentKind) => !isDesign(kind) || purse.owned.includes(kind)
+export const mayPlay = (hero: Hero) => !isHero(hero) || purse.owned.includes(hero)
 export const mayPlace = (item: Decor) => {
   const good = goodOf(item)
   return !good || purse.owned.includes(good)

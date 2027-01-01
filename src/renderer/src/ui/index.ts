@@ -12,11 +12,12 @@ import { timeNames } from '../world/time'
 import { makeAgents } from './agents'
 import { makeBrowser } from './browser'
 import { makeChannels } from './channels'
+import { makeCharacter } from './character'
 import { makeChat } from './chat'
 import type { Span } from './graph'
 import { makeHouse } from './house'
 import { button, face, find, pic, safe } from './html'
-import { houseOf, icons, mansionOf } from './icons'
+import { houseOf, icons, mansionOf, showPlayer } from './icons'
 import { makeLayouts } from './layouts'
 import { makeLibrary } from './library'
 import { makeManual } from './manual'
@@ -52,11 +53,15 @@ const dock = [
   ]
 ]
 
+const tile = ([a, i, t, about]: string[]) => `<button class="tile" data-open="${a}" aria-label="${t}" aria-describedby="tip-${a}">${pic(i)}<span>${t}</span><small class="tip" id="tip-${a}" role="tooltip">${about}</small></button>`
+const change = () => `<button class="swap" popovertarget="change" aria-label="Your character" title="Your character"><i></i><i></i><i></i></button>
+  <div id="change" class="menu" popover role="group" aria-label="Your character"><button data-open="character" popovertarget="change" popovertargetaction="hide" autofocus>${pic('player')}<span>Change character</span></button></div>`
+
 const drawHud = (hud: HTMLElement) => {
   hud.innerHTML = `<div class="town"><button class="badge" data-open="buildings">${pic('house')}<div><b id="total"></b><span id="kinds"></span></div></button>
     <div class="counts"><p class="count" id="busy" hidden>${pic('hammer')}<b id="working">0</b><span>working</span></p><button class="count need" id="needs" hidden>${pic('alert')}<b id="waiting">0</b><span id="asks"></span></button></div>
     <div class="plate" id="welcome" hidden></div>
-    <div class="dock">${dock.map((set) => `<div class="tiles">${set.map(([a, i, t, about]) => `<button class="tile" data-open="${a}" aria-label="${t}" aria-describedby="tip-${a}">${pic(i)}<span>${t}</span><small class="tip" id="tip-${a}" role="tooltip">${about}</small></button>`).join('')}</div>`).join('')}</div>
+    <div class="dock">${dock.map((set) => `<div class="tiles">${set.map((one) => (one[0] === 'me' ? `<div class="me">${tile(one)}${change()}</div>` : tile(one))).join('')}</div>`).join('')}</div>
     <div class="actions" hidden></div></div>
     <div class="inside" hidden><div class="badge"></div><p class="hint">Click a thing to open it.</p><div class="out">${button('Leave', 'main', 'data-open="leave"')}</div></div>
     <div class="corner"><button class="btn plain x" id="gear" data-open="choices" aria-label="App Settings" title="App Settings">${pic('gear')}</button><button class="btn plain x" id="help" data-open="manual" aria-label="Manual" title="Manual: ask your agents about this app"><span>?</span></button></div>
@@ -98,6 +103,13 @@ export const startUi = (game: Game) => {
     if (game.room) game.leave()
     planner(true, item)
   })
+  const character = makeCharacter(shell, (hero) => {
+    mine.hero = hero
+    showPlayer(hero)
+    hud.querySelectorAll<HTMLImageElement>('.me img').forEach((img) => { img.src = icons.player })
+    game.dressUp()
+    save()
+  }, shop.renew)
   const terminal = makeTerminal(shell)
   const browser = makeBrowser(shell, chat.askCards)
   const agents = makeAgents(shell, terminal.refresh)
@@ -150,6 +162,7 @@ export const startUi = (game: Game) => {
     if (what === 'channels') return team.list()
     if (what === 'library') return library.list()
     if (what === 'shop') return shop.show()
+    if (what === 'character') return character.show()
     if (what.startsWith('files-')) return library.shelf(what.slice(6))
     if (agent && what === 'memory') return shelf.memory(agent)
     if (what === 'skills') return shelf.skillPage(agent?.id ?? 'me')
@@ -247,7 +260,7 @@ export const startUi = (game: Game) => {
     if (hit.closest('#desk, #talk header, #talk .said, #talk [data-settings]') && !('extra' in hit.dataset) && !hit.matches('.brain, [data-older], [data-starter], [data-kill], [data-photo], [data-copy]') && leaveOpen()) return
     if (beside && state.outside && [`agent ${hit.dataset.agent}`, `channel ${hit.dataset.edit}`, hit.dataset.open].includes(state.showing)) return close()
     if (hit.dataset.view) return messages.turn(hit.dataset.view as View)
-    if (agents.press(hit.dataset) || chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || maps.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
+    if (agents.press(hit.dataset) || chat.press(hit.dataset) || terminal.press(hit.dataset) || shelf.press(hit.dataset) || library.press(hit.dataset) || shop.press(hit.dataset) || character.press(hit.dataset) || maps.press(hit.dataset) || messages.groups.press(hit.dataset, hit)) return
     const { find: seekId, tone, task, rule, folder, channel: group, edit, scrap, call: ring, member, lead, meet, paint, agent, shape, fire, talk, hat, kind, by, join, part, unkey, pair, usage, memories, skills, settings: section, brain } = hit.dataset
     const { draft, born } = state
     if (hit.classList.contains('switch')) hit.setAttribute('aria-checked', String(hit.getAttribute('aria-checked') !== 'true'))
@@ -481,7 +494,7 @@ export const startUi = (game: Game) => {
       agents.heard(id)
     },
     files: library.heard,
-    burn: shop.renew,
+    burn: character.renew,
     pages: browser.hear
   }
   void update.start()
