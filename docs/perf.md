@@ -128,3 +128,13 @@ Unpackaged build, 1920×1080 on a hidden Wayland display, 5,000 real files.
 
 - The heaviest item is the Flower arch: 300 of them take 25.3 ms, 1,000 take 50.2 ms.
 - So the town holds 300 decorations from the Shop and 1,500 free ones (`decorLimits` in `src/shared/shop.ts`).
+
+## 2027-01-01, sixth Linux beta (0.1.0-beta.6)
+
+| File | Download |
+|---|---|
+| `.deb` | 351 MB |
+| `.rpm` | 314 MB |
+| `.AppImage` | 400 MB |
+| macOS `.zip`, Apple silicon | 397 MB |
+| macOS `.zip`, Intel | 405 MB |
