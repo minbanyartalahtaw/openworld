@@ -243,7 +243,7 @@ export const makeChat = ({ panel, talk, stage, mark, state, modal, turnTo, berth
   const hintOf = (key: string) => {
     const channel = channels.find((c) => c.id === key)
     if (channel && !channel.members.length) return 'Nobody is in this group yet. Add agents in Settings, and they can answer.'
-    return `Enter sends. Shift + Enter starts a new line. Hold ${talkKeys} to speak.${channel ? ` ${nameOf(channel.lead) ?? 'The lead'} answers, and asks the others when that helps.` : ''}`
+    return `Press ${talkKeys} to talk`
   }
   const shown = () => state.chat || null
   /** An agent did something. It can matter for any chat, so the open one is drawn again. */
