@@ -2,7 +2,7 @@ import { type ChannelStyle, type Good, type Wallet, goodOf, isDesign, isFree, is
 import type { AgentKind, Decor, Street } from '../../../shared/town'
 import { api } from './store'
 
-export const purse: Wallet = { burn: 0, owned: [] }
+export const purse: Wallet = { burn: 0, owned: [], pieces: {} }
 export const hearPurse = (wallet: Wallet) => { Object.assign(purse, wallet) }
 export const loadPurse = async () => hearPurse(await api().shop.load())
 export const buy = async (item: Good) => hearPurse(await api().shop.buy({ item }))

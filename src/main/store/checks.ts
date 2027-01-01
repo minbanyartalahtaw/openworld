@@ -5,7 +5,7 @@ import {
 } from '../../shared/town'
 import { type Fill, type Group, type Settings, type Way, atOnceLimits, budgetLimits, groupLimits, listSizes, newSettings, pictures, textNames, views, ways } from '../../shared/agent-events'
 import { webAddress } from '../../shared/link'
-import { type Good, goodNames, styleNames } from '../../shared/shop'
+import { type Good, type Pieces, goodNames, sceneryNames, styleNames } from '../../shared/shop'
 import { agentId, channelId } from './ids'
 
 /** Turns something unknown into a T, or throws and says where it went wrong. Unknown fields are dropped. */
@@ -182,8 +182,10 @@ export const agentFields = {
   switches: taskList, tasks: taskList,
   routines: listOf(tuple<[string, string]>(text(), text()))
 }
-export interface BurnFile { burn: number; owned: Good[] }
-export const burnFile = shape<BurnFile>({ burn: whole(0, Number.MAX_SAFE_INTEGER), owned: (value, at) => unique(listOf(text(40)))(value, at).filter(known(goodNames)) })
+export interface BurnFile { burn: number; owned: Good[]; pieces: Pieces }
+const pieces: Check<Pieces> = (value, at = 'value') =>
+  Object.fromEntries(Object.entries(fieldsOf(value ?? {}, at)).filter(([name]) => known(sceneryNames)(name)).map(([name, count]) => [name, whole(1, Number.MAX_SAFE_INTEGER)(count, `${at}.${name}`)]))
+export const burnFile = shape<BurnFile>({ burn: whole(0, Number.MAX_SAFE_INTEGER), owned: (value, at) => unique(listOf(text(40)))(value, at).filter(known(goodNames)), pieces })
 export const oneLink = shape<{ url: string }>({ url: (value, at = 'value') => webAddress(text(2000)(value, at)) ?? fail(at, 'the address of a web page') })
 export const oneGood = shape<{ item: Good }>({ item: oneOf(goodNames) })
 

@@ -1,23 +1,28 @@
-import { type Good, type Wallet, burnRules, goodsOf, isForSale, isFree, offers } from '../../shared/shop'
+import { isDeepStrictEqual } from 'node:util'
+import { type Good, type Pieces, type Wallet, burnRules, countGoods, decorLimits, goodsOf, isForSale, isFree, isScenery, offers, sceneryNames } from '../../shared/shop'
 import type { Town } from '../../shared/town'
 import { type BurnFile, burnFile } from './checks'
 import { type Report, readOrSetAside, writeJson } from './files'
 import type { StorePaths } from './paths'
 
+const totalOf = (pieces: Pieces): number => Object.values(pieces).reduce((sum, n) => sum + n, 0)
+
 export class Burn {
   private now: BurnFile
+  private room: number = decorLimits.shop
 
   constructor(private paths: StorePaths, report: Report, used: (string | null)[], town: Town | null) {
     const saved = readOrSetAside(paths.burn, burnFile, 'Your Burn', report)
-    this.now = saved ?? { burn: burnRules.gift, owned: [] }
+    this.now = saved ?? { burn: burnRules.gift, owned: [], pieces: {} }
     if (!saved) this.write(this.now)
     this.keep(used)
     if (town) this.add(goodsOf(town.map))
+    this.count(town)
   }
 
   load(): Wallet {
-    const { burn, owned } = this.now
-    return { burn, owned: [...owned] }
+    const { burn, owned, pieces } = this.now
+    return { burn, owned: [...owned], pieces: { ...pieces } }
   }
 
   earn(): Wallet {
@@ -26,11 +31,15 @@ export class Burn {
   }
 
   buy(item: Good): Wallet {
-    const { burn, owned } = this.now
+    const { burn, owned, pieces } = this.now
     const { price } = offers[item]
-    if (owned.includes(item) || isFree(item)) throw new Error('This is yours already')
+    if (isFree(item) || (owned.includes(item) && !isScenery(item))) throw new Error('This is yours already')
     if (burn < price) throw new Error('Not enough Burn')
-    this.write({ ...this.now, burn: burn - price, owned: [...owned, item] })
+    this.write({
+      burn: burn - price,
+      owned: owned.includes(item) ? owned : [...owned, item],
+      pieces: isScenery(item) ? { ...pieces, [item]: (pieces[item] ?? 0) + 1 } : pieces
+    })
     return this.load()
   }
 
@@ -44,6 +53,17 @@ export class Burn {
 
   checkTown({ map }: Town): void {
     for (const item of goodsOf(map)) this.mine(item)
+    const used = countGoods(map.decor)
+    for (const item of sceneryNames) if ((used[item] ?? 0) > (this.now.pieces[item] ?? 0)) throw new Error('Not enough of this was bought')
+    if (totalOf(used) > this.room) throw new Error('Too many things from the Shop in the town')
+  }
+
+  private count(town: Town | null): void {
+    const used = countGoods(town?.map.decor ?? [])
+    const { owned, pieces } = this.now
+    this.room = Math.max(decorLimits.shop, totalOf(used))
+    const next = Object.fromEntries(owned.filter(isScenery).map((item) => [item, Math.max(pieces[item] ?? 1, used[item] ?? 0)]))
+    if (!isDeepStrictEqual(next, pieces)) this.write({ ...this.now, pieces: next })
   }
 
   private mine(item: Good): void {
