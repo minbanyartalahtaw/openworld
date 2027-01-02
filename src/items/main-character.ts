@@ -1,4 +1,4 @@
-import { type MainCharacters, type Sculpt, type V3, blob, box, cape, chip, curvy, cut, drum, hood, hoodEdge, hoop, lying, palette as c, poly, starShape, tube, turn } from '../renderer/src/world/style/village/kit'
+import { type MainCharacters, type Sculpt, type V3, blob, box, chip, curvy, cut, drape, drum, fall, hood, hoodEdge, hoop, lock, lying, onFace, palette as c, poly, starShape, tube, turn } from '../renderer/src/world/style/village/kit'
 
 const steel = '#d5dcea'
 const shade = '#a9b4ca'
@@ -31,15 +31,15 @@ const rangerHead = (s: Sculpt) => {
     for (const [y, w] of [[-0.3, 0.25], [-0.47, 0.24], [-0.63, 0.21]]) s.add('cloth', ginger, blob(w, 0.22, w), { p: [k * 0.37, y, 0.33] })
     s.add('cloth', '#ffd23d', hoop(0.07, 0.035), { p: [k * 0.37, -0.73, 0.33], r: lying })
     s.add('cloth', ginger, blob(0.14, 0.17, 0.14), { p: [k * 0.37, -0.81, 0.33] })
-    for (const [x, y] of [[0.27, -0.09], [0.35, -0.12]]) s.add('skin', '#d98a5e', blob(0.04, 0.04, 0.03, 2, 8), { p: [k * x, y, 0.425] })
+    for (const [x, y] of [[0.27, -0.09], [0.35, -0.12]]) s.add('skin', '#d98a5e', blob(0.04, 0.04, 0.02, 2, 8), onFace(k * x, y - 0.03, 0.012))
   }
-  s.add('leaf', '#c8ef6a', cut('hood leaf', starShape(0.15, 0.06, 2), 0.02, 0.02), { p: [0.34, 0.42, 0.33], r: [-0.3, 0.5, -0.6], s: [1, 1.5, 1] })
+  s.add('leaf', '#c8ef6a', cut('hood leaf', starShape(0.15, 0.06, 2), 0.02, 0.02), { p: [0.37, 0.47, 0.35], r: [-0.3, 0.5, -0.6], s: [1, 1.5, 1] })
 }
 const rangerBody = (s: Sculpt) => {
-  cape(s, green, 1.1)
+  cloak(s, green, '#8bd14f', 1)
   s.add('cloth', green, turn([[0.42, 0], [0.4, 0.05], [0.24, 0.24], [0.15, 0.26]], 22, true), { p: [0, 0.48, 0], s: [0.95, 1, 0.9] })
   s.add('leaf', '#c8ef6a', blob(0.14, 0.14, 0.08), { p: [0, 0.57, 0.33] })
-  s.add('wood', c.woodDark, tube([[0.24, 0.5, 0.2], [0, 0.34, 0.33], [-0.27, 0.18, 0.26]], 0.04, 0.04, 8))
+  s.add('wood', c.woodDark, tube([[0.24, 0.5, 0.2], [0, 0.34, 0.33], [-0.24, 0.2, 0.28], [-0.4, 0.08, 0.06]], 0.04, 0.04, 8))
   s.within({ p: [0.2, 0.2, -0.42], r: [0, 0, -0.35] }, () => {
     s.add('wood', c.wood, drum(0.16, 0.13, 0.56, 16, 0.03))
     s.add('wood', c.woodDark, hoop(0.16, 0.03), { p: [0, 0.52, 0], r: lying })
@@ -59,11 +59,10 @@ const bow = (s: Sculpt) => s.within({ s: 0.8 }, () => {
 
 const ninjaHead = (s: Sculpt) => {
   hood(s, 'cloth', night, 0.95)
-  for (const k of sides) s.add('cloth', night, tube([[k * 0.46, -0.34, 0.18], [k * 0.5, -0.1, 0.24], [k * 0.48, 0.18, 0.27]], 0.06, 0.06, 10))
-  s.add('cloth', '#454d80', blob(1.02, 0.44, 0.92, 3, 30), { p: [0, -0.31, 0.03] })
-  s.add('cloth', red, turn([[0.5, -0.09], [0.54, -0.08], [0.55, 0], [0.54, 0.08], [0.5, 0.09]], 34, true), { p: [0, 0.27, -0.01], s: [1.03, 1, 0.97] })
-  s.add('metal', steel, box(0.38, 0.17, 0.06, 0.03), { p: [0, 0.185, 0.515] })
-  s.add('metal', shade, cut('throwing star', starShape(0.06, 0.025, 4), 0.02, 0.01), { p: [0, 0.27, 0.58] })
+  s.add('cloth', '#454d80', blob(1.18, 0.46, 0.96, 3, 30), { p: [0, -0.31, 0.03] })
+  s.add('cloth', red, turn([[0.5, -0.09], [0.54, -0.08], [0.55, 0], [0.54, 0.08], [0.5, 0.09]], 34, true), { p: [0, 0.27, -0.01], s: [1.1, 1, 1] })
+  s.add('metal', steel, box(0.38, 0.17, 0.06, 0.03), { p: [0, 0.185, 0.53] })
+  s.add('metal', shade, cut('throwing star', starShape(0.06, 0.025, 4), 0.02, 0.01), { p: [0, 0.27, 0.595] })
   s.add('cloth', red, blob(0.17, 0.17, 0.14), { p: [0, 0.27, -0.58] })
   for (const [x, y] of [[-0.14, -0.5], [0.16, -0.38]]) s.add('cloth', red, tube([[0, 0.27, -0.58], [x, 0.1, -0.74], [x * 2, y, -0.72]], 0.05, 0.1, 10))
 }
@@ -120,9 +119,9 @@ const brimShape = curvy([-0.86, 0.1], [[-0.5, -0.1], [0, -0.08]], [[0.5, -0.1], 
 const brim = (depth: number, bevel: number) => cut('pirate brim', brimShape, depth, bevel)
 const pirateHead = (s: Sculpt) => {
   mane(s, coal)
-  for (const k of sides) s.add('cloth', coal, blob(0.26, 0.56, 0.42, 2.3), { p: [k * 0.48, -0.14, -0.1] })
+  for (const k of sides) s.add('cloth', coal, blob(0.26, 0.56, 0.42, 2.3), { p: [k * 0.46, -0.14, -0.24] })
   s.add('cloth', coal, blob(0.8, 0.5, 0.34, 2.4), { p: [0, -0.24, -0.34] })
-  s.add('cloth', coal, blob(0.13, 0.15, 0.08), { p: [0, -0.41, 0.4] })
+  s.add('cloth', coal, blob(0.15, 0.13, 0.12), { p: [0, -0.37, 0.31], r: [0.5, 0, 0] })
   s.add('metal', c.gold, hoop(0.075, 0.028), { p: [0.56, -0.25, 0.06], r: [0, 0.5, 0] })
   s.within({ p: [0, 0.35, -0.02], r: [-0.08, 0, 0] }, () => {
     s.add('cloth', ink, turn([[0.54, 0], [0.52, 0.2], [0.4, 0.4], [0, 0.46]], 26, true))
@@ -138,7 +137,7 @@ const pirateHead = (s: Sculpt) => {
   })
 }
 const pirateBody = (s: Sculpt, color: string) => {
-  s.add('cloth', cream, box(0.34, 0.5, 0.08, 0.04, 0.9), { p: [0, 0.16, 0.32], r: [-0.14, 0, 0] })
+  s.add('cloth', cream, box(0.34, 0.5, 0.08, 0.04, 0.9), { p: [0, 0.16, 0.35], r: [-0.14, 0, 0] })
   for (const y of [0.34, 0.45, 0.56]) s.add('cloth', '#3f74d8', box(0.33, 0.05, 0.05, 0.02), { p: [0, y, 0.375 - (y - 0.3) * 0.16], r: [-0.14, 0, 0] })
   for (const k of sides) {
     s.add('cloth', c.gold, tube([[k * 0.2, 0.06, 0.36], [k * 0.2, 0.36, 0.34], [k * 0.15, 0.64, 0.24]], 0.035, 0.035, 8))
@@ -150,18 +149,33 @@ const pirateBody = (s: Sculpt, color: string) => {
 }
 const cutlass = (s: Sculpt) => {
   grip(s, '#3b2a24')
-  s.add('metal', c.gold, hoop(0.19, 0.035, Math.PI), { r: [0, 0, -half] })
+  s.add('metal', c.gold, hoop(0.19, 0.035, Math.PI), { r: [0, 0, half] })
   s.add('metal', c.gold, box(0.4, 0.09, 0.15, 0.04), { p: [0, 0.17, 0] })
   s.add('metal', blade, cut('cutlass', curvy([-0.08, 0], [[-0.2, 0.5], [0.16, 0.96]], [[0.22, 0.5], [0.1, 0]]), 0.03, 0.035), { p: [0, 0.27, 0] })
 }
 
-const plume: [number, number, number, number][] = [[0.78, -0.02, 0.3, 0.32], [0.86, -0.22, 0.34, 0.34], [0.78, -0.44, 0.32, 0.36], [0.58, -0.6, 0.28, 0.38], [0.36, -0.66, 0.22, 0.34]]
+const plume: [V3[], number][] = [
+  [[[0, 0.58, -0.02], [0, 0.86, 0.1], [0, 0.98, -0.08], [0, 0.92, -0.3]], 0.13],
+  [[[0, 0.6, -0.06], [0.07, 0.92, -0.06], [0.1, 0.96, -0.34], [0.08, 0.76, -0.58]], 0.13],
+  [[[0, 0.6, -0.06], [-0.07, 0.9, -0.1], [-0.1, 0.92, -0.38], [-0.08, 0.7, -0.62]], 0.13],
+  [[[0, 0.6, -0.08], [0, 0.94, -0.16], [0, 0.88, -0.52], [0, 0.56, -0.76]], 0.14],
+  [[[0, 0.58, -0.08], [0, 0.78, -0.24], [0, 0.66, -0.56], [0, 0.36, -0.7]], 0.13]
+]
+const cloak = (s: Sculpt, tone: string, edge: string, wide: number) => s.within({ s: [wide, 1, 1] }, () => {
+  s.add('cloth', tone, drape(0, 0.9, 0.018))
+  s.add('cloth', edge, drape(0.88, 1, 0.024))
+})
 const knightHead = (s: Sculpt) => {
   hood(s, 'metal', steel, 0.88)
   hoodEdge(s, 'metal', c.gold, 0.055)
   for (const k of sides) s.add('metal', c.gold, drum(0.12, 0.12, 0.09, 18, 0.03), { p: [k * 0.54, 0.1, -0.03], r: [0, 0, -k * half] })
   s.add('metal', c.gold, drum(0.07, 0.1, 0.16, 14), { p: [0, 0.55, -0.05] })
-  for (const [y, z, h, d] of plume) s.add('cloth', red, blob(0.24, h, d), { p: [0, y, z] })
+  plume.forEach(([path, r], i) => s.add('cloth', i % 2 ? '#d93a2e' : red, lock(path, r)))
+  s.add('metal', c.gold, tube(Array.from({ length: 12 }, (_, i): V3 => [0, 0.03 + Math.cos(i * 0.21 - 0.75) * 0.575, -0.03 - Math.sin(i * 0.21 - 0.75) * 0.56]), 0.035, 0.035, 10, 30))
+  for (const k of sides) {
+    s.add('metal', steel, blob(0.11, 0.11, 0.06), { p: [k * 0.625, 0.1, -0.03], r: [0, half, 0] })
+    for (const [x, y, z] of [[0.53, 0.3, 0.14], [0.585, 0.02, 0.17], [0.56, -0.26, 0.15]]) s.add('metal', c.gold, blob(0.05, 0.05, 0.05), { p: [k * x, y, z] })
+  }
 }
 const knightBody = (s: Sculpt) => {
   for (const k of sides) {
@@ -170,7 +184,10 @@ const knightBody = (s: Sculpt) => {
   }
   collar(s, 'metal', steel)
   s.add('metal', c.gold, cut('knight star', starShape(0.15, 0.075), 0.05, 0.025), { p: [0, 0.47, 0.335], r: [-0.25, 0, 0] })
-  cape(s, red, 1.25)
+  cloak(s, red, c.gold, 1.15)
+  const [x, y, z] = fall(0, 0.5)
+  s.add('cloth', c.gold, cut('knight back star', starShape(0.17, 0.08), 0.02, 0.018), { p: [x, y, z - 0.03], r: [0.33, 0, 0] })
+  s.add('cloth', c.gold, turn([[0.4, -0.035], [0.42, -0.03], [0.42, 0.005], [0.4, 0.01]], 24), { s: [1.08, 1, 0.955] })
 }
 const knightSword = (s: Sculpt) => {
   grip(s, '#7a3f22')
@@ -215,17 +232,17 @@ const foxBody = (s: Sculpt) => {
   s.add('cloth', cream, turn([[0.19, 0], [0.16, 0.14], [0.06, 0.3], [0, 0.34]], 16, true), { p: [0.34, 0.66, -0.69], r: [0.25, 0, 0.1] })
 }
 const glowStaff = (s: Sculpt) => {
-  s.add('wood', '#a5622e', tube([[0, -0.52, 0], [0.03, -0.2, 0], [-0.02, 0.3, 0], [0.02, 0.72, 0]], 0.06, 0.07, 10, 16))
+  s.add('wood', '#a5622e', tube([[0, -0.52, 0], [0.03, -0.2, 0], [-0.02, 0.3, 0], [0.02, 0.77, 0]], 0.06, 0.07, 10, 16))
   s.add('wood', '#a5622e', hoop(0.17, 0.05, Math.PI * 1.5), { p: [0.02, 0.92, 0], r: [0, 0, 0.2 - half] })
   s.add('glow', c.glow, blob(0.2, 0.2, 0.2), { p: [0.02, 0.92, 0] })
   s.add('leaf', c.leaf, blob(0.1, 0.24, 0.05), { p: [0.13, 0.62, 0.03], r: [0, 0, -0.9] })
 }
 
 export const mainCharacters: MainCharacters = {
-  ranger: { color: '#4faa3c', skin: '#f6bd92', hair: ginger, legs: '#8a6a48', boot: '#7a4526', wide: 0.9, tall: 2.3, head: rangerHead, body: rangerBody, tool: bow },
-  ninja: { color: night, skin: '#f3b98a', hair: '#2b2f4f', legs: '#2f3559', boot: '#23284a', glove: '#23284a', wide: 0.95, tall: 2.25, head: ninjaHead, body: ninjaBody, tool: ninjaSword },
-  inventor: { color: '#f4a62a', skin: '#a86a44', hair: '#3a2420', legs: '#4d6a9c', boot: '#7a4526', glove: c.woodDark, wide: 0.98, tall: 2.35, head: inventorHead, body: inventorBody, tool: wrench },
-  pirate: { color: '#d8402f', skin: '#dc9a68', hair: coal, legs: '#454a66', boot: '#3b2a24', wide: 1.05, tall: 2.65, head: pirateHead, body: pirateBody, tool: cutlass },
-  knight: { color: blue, skin: '#f3b98a', hair: '#7b4526', legs: '#9aa6bf', boot: '#8e9ab4', glove: steel, wide: 1.08, tall: 2.7, head: knightHead, body: knightBody, tool: knightSword, left: shield },
-  fox: { color: orange, skin: '#f8c9a4', hair: '#7b4526', legs: orange, boot: '#5a3326', glove: '#5a3326', wide: 1.02, tall: 2.5, head: foxHead, body: foxBody, tool: glowStaff }
+  ranger: { color: '#4faa3c', skin: '#f6bd92', hair: ginger, legs: '#8a6a48', boot: '#7a4526', eyes: '#3f8f4f', hooded: true, wide: 0.9, tall: 2.3, head: rangerHead, body: rangerBody, tool: bow, hold: [0.8, 0.35, 1.15] },
+  ninja: { color: night, skin: '#f3b98a', hair: '#2b2f4f', legs: '#2f3559', boot: '#23284a', glove: '#23284a', eyes: '#3d6fd0', hooded: true, wide: 0.95, tall: 2.25, head: ninjaHead, body: ninjaBody, tool: ninjaSword },
+  inventor: { color: '#f4a62a', skin: '#a86a44', hair: '#3a2420', legs: '#4d6a9c', boot: '#7a4526', glove: c.woodDark, eyes: '#8a5230', mouth: 'grin', wide: 0.98, tall: 2.35, head: inventorHead, body: inventorBody, tool: wrench },
+  pirate: { color: '#d8402f', skin: '#dc9a68', hair: coal, legs: '#454a66', boot: '#3b2a24', eyes: '#2f8f9a', mouth: 'smirk', wide: 1.05, tall: 2.65, head: pirateHead, body: pirateBody, tool: cutlass },
+  knight: { color: blue, skin: '#f3b98a', hair: '#7b4526', legs: '#9aa6bf', boot: '#8e9ab4', glove: steel, eyes: '#2f74d0', mouth: 'grin', hooded: true, wide: 1.08, tall: 2.7, head: knightHead, body: knightBody, tool: knightSword, left: shield },
+  fox: { color: orange, skin: '#f8c9a4', hair: '#7b4526', legs: orange, boot: '#5a3326', glove: '#5a3326', eyes: '#a8622a', hooded: true, wide: 1.02, tall: 2.5, head: foxHead, body: foxBody, tool: glowStaff, hold: [0.72, 0.42, 0.6] }
 }

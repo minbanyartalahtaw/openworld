@@ -198,7 +198,7 @@ const rocket = (s: Sculpt, color: string) => {
 }
 
 export const agentDesigns: AgentDesigns = {
-  gardener: { skin: '#f3b98a', hair: '#b5532a', wide: 1, tall: 2.4, roof: 4.7, head: gardenerHead, body: gardenerBody, tool: wateringCan, house: flowerpot },
+  gardener: { skin: '#f3b98a', hair: '#b5532a', wide: 1, tall: 2.4, roof: 4.7, head: gardenerHead, body: gardenerBody, tool: wateringCan, hold: [0.66, 0.3, 0.7], house: flowerpot },
   baker: { skin: '#c98254', hair: '#40241c', wide: 1.15, tall: 2.65, roof: 4.3, head: bakerHead, body: bakerBody, tool: rollingPin, house: cake },
-  astronaut: { skin: '#9a603c', hair: '#2d1f22', wide: 1.05, tall: 2.45, roof: 5.2, head: astronautHead, body: astronautBody, tool: starFlag, house: rocket }
+  astronaut: { skin: '#9a603c', hair: '#2d1f22', wide: 1.05, tall: 2.45, roof: 5.2, head: astronautHead, body: astronautBody, tool: starFlag, hold: [0.72, 0.42, 0.5], house: rocket }
 }

@@ -5,31 +5,50 @@ import { mainCharacters } from '../../../../../items/main-character'
 import { isDesign, isHero } from '../../../../../shared/shop'
 import { dyed } from './materials'
 import type { Look, Mood, Stuff } from '../types'
-import { type Part, Sculpt, type V3, detail, dye, isMesh, blob, box, capeShape, chip, cut, drum, hoop, mix, starShape, tube, turn } from '../shapes'
-import { type Figure, carry, dress } from './dress'
+import { type Part, Sculpt, type V3, detail, drape, dye, fall, isMesh, blob, box, capeShape, chip, curvy, cut, drum, hoop, lock, mix, starShape, tube, turn } from '../shapes'
+import { type Figure, type Hold, carry, dress, holdOf } from './dress'
+import { drawBrows, drawCheeks, drawEyes, drawMouth } from './face'
 import { palette as c } from './tokens'
 
 const pi = Math.PI
 
+const swept: [V3[], number][] = [
+  [[[0.2, 0.44, 0.02], [-0.12, 0.54, 0.2], [-0.4, 0.38, 0.28], [-0.53, 0.1, 0.19]], 0.155],
+  [[[0.22, 0.44, 0.06], [-0.02, 0.5, 0.31], [-0.24, 0.37, 0.41], [-0.38, 0.19, 0.42]], 0.16],
+  [[[0.24, 0.44, 0.1], [0.14, 0.47, 0.35], [0, 0.35, 0.45], [-0.12, 0.2, 0.49]], 0.145],
+  [[[0.16, 0.44, 0.02], [0.34, 0.48, 0.16], [0.48, 0.33, 0.21], [0.53, 0.1, 0.17]], 0.14],
+  [[[0.18, 0.44, 0.08], [0.28, 0.45, 0.32], [0.35, 0.33, 0.4], [0.36, 0.19, 0.43]], 0.13],
+  [[[0.06, 0.4, -0.06], [0.02, 0.6, -0.12], [0.1, 0.74, -0.2], [0.24, 0.8, -0.26]], 0.12],
+  [[[-0.08, 0.4, -0.12], [-0.12, 0.56, -0.2], [-0.1, 0.66, -0.32], [-0.02, 0.69, -0.42]], 0.11]
+]
+const leather = '#9a5a2e'
+const sky = '#2f8bf0'
+const scarlet = '#f0503f'
+
 const drawHead = (s: Sculpt, { kind, skin, hair, color }: Figure) => {
   s.add('skin', skin, blob(1, 0.9, 0.88, 2.5, 28))
-  for (const k of [-1, 1]) {
+  const hero = isHero(kind) ? mainCharacters[kind] : undefined
+  if (!hero?.hooded) for (const k of [-1, 1]) {
     s.add('skin', skin, blob(0.17, 0.26, 0.2), { p: [k * 0.5, -0.03, 0] })
-    s.add('skin', mix(skin, '#ff6a5e', 0.32), blob(0.17, 0.1, 0.05), { p: [k * 0.31, -0.13, 0.398], r: [0, k * 0.32, 0] })
+    if (hero || kind === 'player') s.add('skin', mix(skin, '#a8452e', 0.36), blob(0.05, 0.16, 0.1), { p: [k * 0.568, -0.025, 0.02], r: [0, -k * 0.25, 0] })
   }
+  drawCheeks(s, skin)
   s.add('skin', mix(skin, '#ff7a5e', 0.22), blob(0.2, 0.17, 0.2), { p: [0, -0.06, 0.46] })
-  const brow = (tone: string, y = 0.2, tilt = -0.12) => {
-    for (const k of [-1, 1]) s.add('cloth', tone, blob(0.25, 0.08, 0.1, 2.6, 12), { p: [k * 0.2, y, 0.43], r: [0, k * 0.2, k * tilt] })
-  }
-  const smile = () => s.add('skin', '#7a2b22', hoop(0.11, 0.024, pi), { p: [0, -0.2, 0.435], r: [0.1, 0, pi] })
+  const brow = (tone: string, y?: number, tilt?: number) => drawBrows(s, tone, y, tilt)
+  const smile = () => drawMouth(s, skin)
   const mop = (tone: string) => s.add('cloth', tone, blob(1.09, 0.72, 0.95, 2.4, 24), { p: [0, 0.2, -0.1] })
 
   if (kind === 'player') {
+    const light = mix(hair, '#ffb070', 0.16)
     mop(hair)
-    const locks: [V3, V3, number][] = [[[-0.36, 0.34, 0.34], [0.6, 0.2, 0.7], 0.42], [[-0.12, 0.42, 0.4], [0.6, 0, 0.4], 0.46], [[0.15, 0.42, 0.4], [0.6, 0, -0.2], 0.46], [[0.38, 0.32, 0.32], [0.6, -0.2, -0.6], 0.4], [[0.04, 0.42, 0.02], [-0.5, 0, 0.3], 0.5], [[-0.22, 0.38, -0.12], [-0.7, 0, 0.6], 0.46], [[0.26, 0.38, -0.1], [-0.7, 0, -0.5], 0.44]]
-    locks.forEach(([p, r, w], i) => s.add('cloth', i % 2 ? mix(hair, '#ffb070', 0.14) : hair, turn([[0.2, 0], [0.19, 0.14], [0.08, 0.36], [0, 0.44]], 12, true), { p, r: [r[0] + (i < 4 ? 1.6 : 0), 0, r[2]], s: [w * 2, w * 1.7, w * 1.5] }))
-    brow(mix(hair, '#000000', 0.2))
-    smile()
+    swept.forEach(([path, r], i) => s.add('cloth', i % 2 ? light : hair, lock(path, r)))
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 5 - 0.5) * pi * 0.7
+      const at = (out: number, y: number): V3 => [Math.sin(a) * 0.53 * out, y, -Math.cos(a) * 0.46 * out - 0.08]
+      s.add('cloth', i % 2 ? light : hair, lock([at(0.5, 0.34), at(0.72, 0.16), at(0.82, -0.06), at(1.06, -0.27)], 0.2))
+    }
+    brow(mix(hair, '#000000', 0.2), 0.215, 0.08)
+    drawMouth(s, skin, 'grin')
   }
   if (kind === 'coordinator') {
     mop(hair)
@@ -98,33 +117,43 @@ const drawHead = (s: Sculpt, { kind, skin, hair, color }: Figure) => {
     smile()
     agentDesigns[kind].head(s, color)
   }
-  if (isHero(kind)) {
-    brow(hair)
-    smile()
-    mainCharacters[kind].head(s, color)
+  if (hero) {
+    brow(hair, 0.2, 0.1)
+    drawMouth(s, skin, hero.mouth)
+    hero.head(s, color)
   }
 }
 
-const drawEyes = (s: Sculpt) => {
-  for (const k of [-1, 1]) {
-    s.add('skin', '#ffffff', blob(0.22, 0.27, 0.12), { p: [k * 0.2, 0, 0], r: [0, k * 0.16, 0] })
-    s.add('skin', '#33201c', blob(0.12, 0.17, 0.07), { p: [k * 0.18, -0.005, 0.045], r: [0, k * 0.16, 0] })
-    s.add('skin', '#ffffff', blob(0.045, 0.055, 0.03, 2, 8), { p: [k * 0.18 + 0.03, 0.045, 0.08] })
-  }
-}
+const sight: V3 = [0, 0.04, 0.43]
+const irisOf = ({ kind }: Figure) => (kind === 'player' ? '#3f8f4f' : isHero(kind) ? mainCharacters[kind].eyes ?? '#8a5230' : undefined)
 
 const drawBody = (s: Sculpt, { kind, color, wide }: Figure) => {
   const dark = mix(color, '#3a1630', 0.34)
   const w: V3 = [wide, 1, 0.5 + wide * 0.42]
   s.add('cloth', color, turn([[0, 0.02], [0.35, 0], [0.4, 0.04], [0.35, 0.22], [0.36, 0.42], [0.28, 0.62], [0.12, 0.72], [0, 0.73]], 24, true), { s: w })
-  s.add('cloth', dark, turn([[0.36, -0.02], [0.41, -0.02], [0.42, 0.05], [0.37, 0.07]], 24), { s: w })
+  s.add('cloth', kind === 'player' ? sky : dark, turn([[0.36, -0.02], [0.41, -0.02], [0.42, 0.05], [0.37, 0.07]], 24), { s: w })
   s.add('wood', c.woodDark, turn([[0.34, 0], [0.385, 0.01], [0.385, 0.12], [0.34, 0.13]], 24), { p: [0, 0.2, 0], s: w })
   const front = 0.385 * w[2]
   s.add('metal', c.gold, box(0.2, 0.18, 0.07, 0.04), { p: [0, 0.17, front] })
   if (kind === 'player') {
-    s.add('cloth', '#f0503f', hoop(0.24, 0.095), { p: [0, 0.68, 0.02], r: [pi / 2 - 0.1, 0, 0] })
-    s.add('cloth', '#f0503f', box(0.16, 0.42, 0.07, 0.03, 1.2), { p: [0.16, 0.26, 0.31], r: [-0.12, 0, 0.1] })
-    s.add('cloth', '#2f9df4', cut('cape', capeShape(), 0.04, 0.03), { p: [0, 0.66, -0.29], r: [0.22, 0, 0] })
+    s.add('cloth', scarlet, hoop(0.25, 0.1), { p: [0, 0.66, 0.02], r: [pi / 2 - 0.16, 0, 0] })
+    s.add('cloth', mix(scarlet, '#ffffff', 0.1), hoop(0.215, 0.08), { p: [0, 0.74, 0.01], r: [pi / 2 - 0.02, 0.1, 0] })
+    s.add('cloth', scarlet, blob(0.19, 0.18, 0.15, 2.4), { p: [0.15, 0.64, 0.3] })
+    s.add('cloth', scarlet, cut('scarf long', curvy([-0.05, 0], [[0, 0.03], [0.05, 0]], [[0.08, -0.16], [0.13, -0.31]], [[0.03, -0.27], [-0.07, -0.33]], [[-0.08, -0.14], [-0.05, 0]]), 0.035, 0.025), { p: [0.15, 0.61, 0.34], r: [0.02, 0.1, -0.02], s: [0.85, 0.85, 1] })
+    s.add('cloth', mix(scarlet, '#7a1030', 0.2), cut('scarf short', curvy([-0.05, 0], [[0, 0.03], [0.05, 0]], [[0.08, -0.1], [0.1, -0.21]], [[0.01, -0.17], [-0.07, -0.22]], [[-0.07, -0.1], [-0.05, 0]]), 0.03, 0.022), { p: [0.13, 0.61, 0.325], r: [0, -0.1, -0.32] })
+    s.add('wood', leather, tube([[-0.25, 0.62, 0.14], [-0.14, 0.48, 0.3], [0.08, 0.3, 0.35], [0.31, 0.14, 0.26]], 0.042, 0.042, 8, 16))
+    s.within({ p: [0.27, 0.03, 0.31], r: [-0.04, 0.6, 0] }, () => {
+      s.add('cloth', '#f2d494', drum(0.055, 0.055, 0.36, 12, 0.02), { p: [0.01, 0.12, -0.03], r: [0, 0, -0.5] })
+      s.add('cloth', scarlet, hoop(0.055, 0.018), { p: [0.13, 0.34, -0.03], r: [pi / 2, 0.5, 0] })
+      s.add('wood', leather, box(0.25, 0.22, 0.14, 0.06))
+      s.add('wood', mix(leather, '#ffb870', 0.25), box(0.27, 0.11, 0.17, 0.05), { p: [0, 0.13, 0] })
+      s.add('metal', c.gold, blob(0.065, 0.065, 0.04), { p: [0, 0.15, 0.09] })
+    })
+    s.add('cloth', sky, drape(0, 0.9, 0.018))
+    s.add('cloth', c.gold, drape(0.88, 1, 0.024))
+    const [x, y, z] = fall(0, 0.5)
+    s.add('cloth', c.gold, cut('compass', starShape(0.17, 0.06, 4), 0.02, 0.018), { p: [x, y, z - 0.03], r: [0.33, 0, 0] })
+    for (const k of [-1, 1]) s.add('metal', c.gold, blob(0.12, 0.12, 0.07), { p: [k * 0.26, 0.62, 0.12], r: [-0.4, k * 0.7, 0] })
   }
   if (kind === 'coordinator') {
     for (let i = 0; i < 11; i++) {
@@ -160,10 +189,22 @@ const drawArm = (s: Sculpt, { kind, color, skin }: Figure, side: number) => {
   const big = kind === 'build' ? 1.35 : 1
   s.add('cloth', color, tube([[0, 0.02, 0], [side * 0.11, -0.12, 0.01], [side * 0.15, -0.27, 0.04]], 0.135 * big, 0.12 * big, 14))
   s.add('cloth', color, blob(0.29 * big, 0.28 * big, 0.28 * big), { p: [0, 0, 0] })
-  s.add(kind === 'build' ? 'metal' : 'cloth', kind === 'build' ? c.gold : mix(color, '#3a1630', 0.34), hoop(0.105 * big, 0.045), { p: [side * 0.155, -0.28, 0.045], r: [pi / 2 - 0.1, side * 0.2, 0] })
+  if (kind === 'player') {
+    s.within({ p: [side * 0.165, -0.34, 0.05], r: [-0.1, 0, side * 0.12] }, () => {
+      s.add('wood', leather, turn([[0.1, -0.03], [0.125, -0.02], [0.155, 0.11], [0.13, 0.13]], 18, true))
+      s.add('metal', c.gold, hoop(0.142, 0.02), { p: [0, 0.1, 0], r: [pi / 2, 0, 0] })
+    })
+  } else s.add(kind === 'build' ? 'metal' : 'cloth', kind === 'build' ? c.gold : mix(color, '#3a1630', 0.34), hoop(0.105 * big, 0.045), { p: [side * 0.155, -0.28, 0.045], r: [pi / 2 - 0.1, side * 0.2, 0] })
   const glove = kind === 'build' ? c.wood : isHero(kind) ? mainCharacters[kind].glove ?? skin : skin
-  s.add('skin', glove, blob(0.26 * big, 0.25 * big, 0.26 * big, 2.4), { p: [side * 0.17, -0.4, 0.06] })
-  s.add('skin', glove, blob(0.1, 0.16, 0.1), { p: [side * 0.08, -0.36, 0.15], r: [0.4, 0, side * 0.4] })
+  const fist: V3 = side < 0 ? [0.5, 0, 0.12] : [0, 0, 0]
+  s.within({ p: [side * 0.17, -0.4, 0.06], r: fist }, () => s.within({ p: [-side * 0.17, 0.4, -0.06] }, () => {
+    s.add('skin', glove, blob(0.26 * big, 0.25 * big, 0.26 * big, 2.4), { p: [side * 0.17, -0.4, 0.06] })
+    s.add('skin', glove, blob(0.1, 0.16, 0.1), { p: [side * 0.08, -0.36, 0.15], r: [0.4, 0, side * 0.4] })
+    if (kind === 'player' || isHero(kind)) for (let i = 0; i < 3; i++) {
+      if (side > 0) s.add('skin', glove, blob(0.13, 0.13, 0.098), { p: [0.16, -0.475 + Math.abs(i - 1) * 0.012, 0.138 - i * 0.078], r: [0.12 - i * 0.12, 0, -0.18] })
+      else s.add('skin', glove, blob(0.18, 0.078, 0.1), { p: [-0.185 + i * 0.006, -0.345 - i * 0.068, 0.168 - i * 0.008], r: [0, 0.15, 0.36] })
+    }
+  }))
   if (side > 0 && isHero(kind)) mainCharacters[kind].left?.(s)
 }
 
@@ -171,10 +212,17 @@ const drawLeg = (s: Sculpt, { kind }: Figure) => {
   const { legs, boot } = isHero(kind) ? mainCharacters[kind] : { legs: kind === 'player' ? '#5b7fb8' : '#6a5670', boot: kind === 'coordinator' ? '#a5402f' : c.woodDark }
   s.add('cloth', legs, blob(0.29, 0.38, 0.3, 2.4), { p: [0, -0.12, 0] })
   s.add('wood', boot, blob(0.31, 0.25, 0.46, 2.8), { p: [0, -0.32, 0.06] })
-  s.add('wood', mix(boot, '#ffd9a0', 0.35), hoop(0.135, 0.05), { p: [0, -0.21, 0], r: [pi / 2, 0, 0] })
+  if (kind === 'player') {
+    s.add('wood', leather, turn([[0.12, 0], [0.155, 0.01], [0.175, 0.1], [0.15, 0.12], [0.12, 0.1]], 18, true), { p: [0, -0.26, 0] })
+    s.add('wood', '#4a2a1a', blob(0.33, 0.07, 0.48, 3), { p: [0, -0.415, 0.06] })
+    s.add('metal', c.gold, blob(0.07, 0.07, 0.04), { p: [0, -0.2, 0.17] })
+    s.add('wood', mix(leather, '#3a1a10', 0.25), blob(0.27, 0.15, 0.2, 2.6), { p: [0, -0.35, 0.215] })
+    for (const [y, z] of [[-0.202, 0.215], [-0.226, 0.255]]) s.add('cloth', '#f2d494', tube([[-0.09, y - 0.03, z - 0.035], [0, y + 0.012, z - 0.004], [0.09, y - 0.03, z - 0.035]], 0.014, 0.014, 8, 8))
+  } else s.add('wood', mix(boot, '#ffd9a0', 0.35), hoop(0.135, 0.05), { p: [0, -0.21, 0], r: [pi / 2, 0, 0] })
 }
 
 type Limb = 'head' | 'eyes' | 'body' | 'left' | 'right' | 'leg' | 'tool'
+const rest: Record<'left' | 'right', V3> = { left: [0.1, 0, 0.12], right: [-0.66, 0, -0.26] }
 const parts = new Map<string, Record<Limb, Part[]>>()
 const carve = (look: Look) => {
   const key = `${look.kind}${detail.low}`
@@ -183,7 +231,7 @@ const carve = (look: Look) => {
   const make = (draw: (s: Sculpt, look: Figure) => void) => dye((s, color) => draw(s, { ...dress(look), color }))
   const all: Record<Limb, Part[]> = {
     head: make(drawHead),
-    eyes: make((s) => drawEyes(s)),
+    eyes: make((s, l) => drawEyes(s, sight, irisOf(l))),
     body: make(drawBody),
     left: make((s, l) => drawArm(s, l, 1)),
     right: make((s, l) => drawArm(s, l, -1)),
@@ -214,6 +262,7 @@ export class Person {
   private legs: THREE.Group[]
   private tool: THREE.Group
   private clock: number
+  private hold: Hold
 
   constructor(public look: Look, blobbed = true) {
     const p = carve(look)
@@ -241,11 +290,14 @@ export class Person {
     })
     this.body.position.y = 0.42
     this.head.position.set(0, 1.08, 0.02)
-    this.eyes.position.set(0, 0.04, 0.43)
+    this.eyes.position.set(...sight)
     this.left.position.set(0.33 * w, 0.52, 0)
     this.right.position.set(-0.33 * w, 0.52, 0)
     this.tool.position.set(-0.17, -0.42, 0.1)
-    this.tool.rotation.z = 0.36
+    this.left.rotation.set(...rest.left)
+    this.right.rotation.set(...rest.right)
+    this.hold = holdOf(look.kind)
+    this.tool.rotation.set(this.hold[0], this.hold[2], this.hold[1], 'XZY')
     this.head.add(this.eyes)
     this.right.add(this.tool)
     this.body.add(limb(p.body), this.head, this.left, this.right)
@@ -268,10 +320,10 @@ export class Person {
     let gap = this.facing - this.root.rotation.y
     gap = Math.atan2(Math.sin(gap), Math.cos(gap))
     this.root.rotation.y += gap * (turnFast ? Math.min(1, dt * 11) : 1)
-    const aim = { y: Math.sin(t * 2.4) * 0.012, lean: 0, head: [0, Math.sin(t * 0.7) * 0.14, Math.sin(t * 1.1) * 0.03], left: [0.1, 0, 0.12 + Math.sin(t * 2.4) * 0.03], right: [-0.5, 0, -0.26], leg: 0, squash: Math.sin(t * 2.4) * 0.012, hold: 0.55 }
+    const aim = { y: Math.sin(t * 2.4) * 0.012, lean: 0, head: [0, Math.sin(t * 0.7) * 0.14, Math.sin(t * 1.1) * 0.03], left: [0.1, 0, 0.12 + Math.sin(t * 2.4) * 0.03], right: rest.right, leg: 0, squash: Math.sin(t * 2.4) * 0.012, hold: this.hold[0] }
     if (this.mood === 'walk') {
       const step = Math.sin(t * 11)
-      Object.assign(aim, { y: Math.abs(step) * 0.09, lean: 0.13, leg: step * 0.85, left: [step * -0.9, 0, 0.2], right: [-0.7 + step * 0.35, 0, -0.1], head: [-0.06, 0, Math.sin(t * 5.5) * 0.06], hold: 0.55 })
+      Object.assign(aim, { y: Math.abs(step) * 0.09, lean: 0.13, leg: step * 0.85, left: [step * -0.9, 0, 0.2], right: [-0.7 + step * 0.35, 0, -0.1], head: [-0.06, 0, Math.sin(t * 5.5) * 0.06], hold: this.hold[0] - 0.2 })
     } else if (this.mood === 'work') {
       const k = (t * 1.25) % 1
       const hit = k < 0.6 ? -0.5 - Math.sin((k / 0.6) * pi / 2) * 1.6 : -2.1 + Math.sin(((k - 0.6) / 0.4) * pi / 2) * 1.6

@@ -151,6 +151,86 @@ export const capeShape = (wide = 1) => () => {
   return s
 }
 
+/** A closed lock of hair along a path: thick near its root and pointed at its tip. */
+export const lock = (path: V3[], r: number) => keep(`lock${path.join()},${r}`, () => {
+  const [seg, steps] = detail.low ? [5, 5] : [10, 12]
+  const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)))
+  const geo = new THREE.TubeGeometry(curve, steps, 1, seg)
+  const pos = geo.getAttribute('position')
+  const v = new THREE.Vector3()
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const c = curve.getPointAt(t)
+    const wide = r * (t < 0.4 ? Math.sqrt(1 - (1 - t / 0.4) ** 2) : Math.cos(((t - 0.4) / 0.6) * (Math.PI / 2)) ** 0.8)
+    for (let j = 0; j <= seg; j++) {
+      const n = i * (seg + 1) + j
+      v.fromBufferAttribute(pos, n).sub(c).multiplyScalar(Math.max(wide, 0.0001)).add(c)
+      pos.setXYZ(n, v.x, v.y, v.z)
+    }
+  }
+  return geo
+})
+
+export const fall = (u: number, v: number): V3 => {
+  const wide = 0.25 + 0.27 * v ** 0.8
+  return [u * wide, 0.7 - 0.8 * v + 0.05 * u * u * v, -0.29 - 0.2 * v - 0.08 * v * v + u * u * 0.15 - Math.cos(u * Math.PI * 3) * 0.035 * v]
+}
+/** A cloth that hangs from the shoulders in soft folds, from `top` to `low` of its length (0 to 1). */
+export const drape = (top: number, low: number, thick: number) => keep(`drape${[top, low, thick].join()}`, () => {
+  const [across, down] = detail.low ? [8, 3] : [24, top > 0.5 ? 2 : 8]
+  const spots: number[] = []
+  const faces: number[] = []
+  const row = across + 1
+  const side = row * (down + 1)
+  for (const k of [-1, 1]) for (let j = 0; j <= down; j++) for (let i = 0; i <= across; i++) {
+    const [x, y, z] = fall((i / across) * 2 - 1, top + ((low - top) * j) / down)
+    spots.push(x, y, z + k * thick)
+  }
+  const quad = (a: number, b: number, c: number, d: number) => faces.push(a, b, c, a, c, d)
+  for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
+    const a = j * row + i
+    quad(a, a + 1, a + row + 1, a + row)
+    quad(side + a, side + a + row, side + a + row + 1, side + a + 1)
+  }
+  for (let j = 0; j < down; j++) {
+    const [a, b] = [j * row, j * row + across]
+    quad(a, a + row, side + a + row, side + a)
+    quad(b, side + b, side + b + row, b + row)
+  }
+  for (let i = 0; i < across; i++) {
+    const b = down * row + i
+    quad(i, side + i, side + i + 1, i + 1)
+    quad(b, b + 1, side + b + 1, side + b)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3))
+  geo.setIndex(faces)
+  geo.computeVertexNormals()
+  return geo
+})
+
+/** A thin sheet between two lines that lies on a curved ground, such as a mouth on a face. Its edge goes into the ground. */
+export const patch = (key: string, half: number, top: (u: number) => number, low: (u: number) => number, ground: (x: number, y: number) => number, facing: (x: number, y: number) => V3) => keep(`patch${key}`, () => {
+  const [across, down] = detail.low ? [8, 3] : [24, 8]
+  const [spots, normals, faces]: number[][] = [[], [], []]
+  for (let j = 0; j <= down; j++) for (let i = 0; i <= across; i++) {
+    const u = -Math.cos((i / across) * Math.PI)
+    const x = u * half
+    const y = top(u) + (low(u) - top(u)) * (j / down)
+    spots.push(x, y, ground(x, y) - (i % across && j % down ? 0 : 0.012))
+    normals.push(...facing(x, y))
+    if (i === across || j === down) continue
+    const a = j * (across + 1) + i
+    const b = a + across + 1
+    faces.push(a, b, b + 1, a, b + 1, a + 1)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3))
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  geo.setIndex(faces)
+  return geo
+})
+
 export const curvy = (start: V2, ...bends: [V2, V2][]) => () => {
   const s = new THREE.Shape()
   s.moveTo(...start)
