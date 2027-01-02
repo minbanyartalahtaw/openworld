@@ -20,7 +20,7 @@ test('every price is fair, and each list goes from cheap to expensive', () => {
   expect(goodNames.filter(isFree), 'only the first channel style is free').toEqual([firstStyle])
   for (const item of goodNames.filter((one) => !isFree(one))) {
     const { price } = offers[item]
-    const [least, most] = designNames.some((one) => one === item) ? [900, 1500] : heroNames.some((one) => one === item) ? [1000, 1500] : pavingNames.some((one) => one === item) ? [150, 750] : [50, 1000]
+    const [least, most] = designNames.some((one) => one === item) ? [1800, 3000] : heroNames.some((one) => one === item) ? [3000, 4500] : pavingNames.some((one) => one === item) ? [150, 750] : [100, 1000]
     expect(price >= least && price <= most && price % 25 === 0, `${item}: a price is ${least} to ${most}, in steps of 25`).toBe(true)
   }
 })

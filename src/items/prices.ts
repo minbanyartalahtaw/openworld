@@ -1,40 +1,40 @@
 interface Offer { name: string; price: number }
 
 export const agentDesigns = {
-  gardener: { name: 'Gardener', price: 900, carries: 'Watering can' },
-  baker: { name: 'Baker', price: 1200, carries: 'Rolling pin' },
-  astronaut: { name: 'Astronaut', price: 1500, carries: 'Star flag' }
+  gardener: { name: 'Gardener', price: 1800, carries: 'Watering can' },
+  baker: { name: 'Baker', price: 2400, carries: 'Rolling pin' },
+  astronaut: { name: 'Astronaut', price: 3000, carries: 'Star flag' }
 } as const satisfies Record<string, Offer & { carries: string }>
 
 export const mainCharacters = {
-  ranger: { name: 'Forest ranger', price: 1000, carries: 'Bow' },
-  ninja: { name: 'Ninja', price: 1100, carries: 'Two swords' },
-  inventor: { name: 'Inventor', price: 1150, carries: 'Big wrench' },
-  pirate: { name: 'Pirate captain', price: 1250, carries: 'Curved sword' },
-  knight: { name: 'Knight', price: 1300, carries: 'Sword and shield' },
-  fox: { name: 'Fox kid', price: 1400, carries: 'Glowing staff' }
+  ranger: { name: 'Forest ranger', price: 3000, carries: 'Bow' },
+  inventor: { name: 'Inventor', price: 3200, carries: 'Big wrench' },
+  knight: { name: 'Knight', price: 3500, carries: 'Sword and shield' },
+  fox: { name: 'Fox kid', price: 3700, carries: 'Glowing staff' },
+  pirate: { name: 'Pirate captain', price: 4000, carries: 'Curved sword' },
+  ninja: { name: 'Ninja', price: 4200, carries: 'Two swords' }
 } as const satisfies Record<string, Offer & { carries: string }>
 
 export const decorations = {
-  sunflowers: { name: 'Sunflowers', price: 50 },
-  flowers: { name: 'Flower cart', price: 50 },
-  gnome: { name: 'Garden gnome', price: 75 },
-  mailbox: { name: 'Mailbox', price: 75 },
-  pumpkins: { name: 'Pumpkin patch', price: 100 },
-  crates: { name: 'Fruit crates', price: 100 },
-  mushroom: { name: 'Mushroom house', price: 150 },
-  picnic: { name: 'Picnic table', price: 150 },
-  pine: { name: 'Star pine', price: 150 },
-  cherry: { name: 'Cherry tree', price: 200 },
-  bench: { name: 'Cat bench', price: 200 },
-  campfire: { name: 'Campfire', price: 200 },
-  pond: { name: 'Duck pond', price: 250 },
-  snowman: { name: 'Snowman', price: 250 },
-  arch: { name: 'Flower arch', price: 300 },
-  well: { name: 'Wishing well', price: 300 },
-  windmill: { name: 'Windmill', price: 400 },
-  statue: { name: 'Lucky cat', price: 500 },
-  fountain: { name: 'Fountain', price: 500 }
+  sunflowers: { name: 'Sunflowers', price: 100 },
+  flowers: { name: 'Flower cart', price: 100 },
+  gnome: { name: 'Garden gnome', price: 150 },
+  mailbox: { name: 'Mailbox', price: 150 },
+  pumpkins: { name: 'Pumpkin patch', price: 200 },
+  crates: { name: 'Fruit crates', price: 200 },
+  mushroom: { name: 'Mushroom house', price: 300 },
+  picnic: { name: 'Picnic table', price: 300 },
+  pine: { name: 'Star pine', price: 300 },
+  cherry: { name: 'Cherry tree', price: 400 },
+  bench: { name: 'Cat bench', price: 400 },
+  campfire: { name: 'Campfire', price: 400 },
+  pond: { name: 'Duck pond', price: 500 },
+  snowman: { name: 'Snowman', price: 500 },
+  arch: { name: 'Flower arch', price: 600 },
+  well: { name: 'Wishing well', price: 600 },
+  windmill: { name: 'Windmill', price: 800 },
+  statue: { name: 'Lucky cat', price: 1000 },
+  fountain: { name: 'Fountain', price: 1000 }
 } as const satisfies Record<string, Offer>
 
 export const streetStyles = {

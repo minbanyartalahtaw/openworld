@@ -51,7 +51,7 @@ export const goodNames = Object.keys(offers) as Good[]
 export const isFree = (item: Good) => offers[item].price === 0
 export const isForSale = (item: string | null | undefined): item is Good => goodNames.some((one) => one === item && !isFree(one))
 
-export const burnRules = { gift: 50, answer: 5 }
+export const burnRules = { gift: 100, answer: 5 }
 export const decorLimits = { free: 1500, shop: 300 }
 
 export type More = Partial<Record<Supplied, number>>

@@ -44,7 +44,7 @@ This adds a beehive to Decorations.
 and a more expensive item.
 
 ```ts
-beehive: { name: 'Beehive', price: 125 },
+beehive: { name: 'Beehive', price: 250 },
 ```
 
 The key (`beehive`) is 2 to 20 small letters. It is kept in the saves of users, so **never change a key later**. A name can change.
@@ -133,6 +133,7 @@ and legs are drawn for you. You add the clothes and the house:
 | `head` | a hat, hair or helmet. `0, 0, 0` is the middle of the head, its top is at about 0.45, and the face looks to the front: keep it free |
 | `body` | clothes. The ground is at 0, the neck at 0.7, the chest is 0.35 to the front |
 | `tool` | the thing in its hand. `0, 0, 0` is the hand, up to 1.2 above it and 0.5 below |
+| `hold` | how it sits in the hand: `[forward, outward, turn]`. Without it, `[1, 0.42, 0.9]`, good for a sword. Use about 0.7 forward for a long pole. `turn` shows the thin side |
 | `house` | 3.5 to 5 high and within 1.8 of its middle, the door in front. |
 
 **Main character** works like Agents, but without a house. It has its own colors, because the user does not choose one:
@@ -141,6 +142,10 @@ and legs are drawn for you. You add the clothes and the house:
 |---|---|
 | `color` | the shirt and the sleeves. The models also get it as `color` |
 | `legs`, `boot`, `glove` | more colors. Without `glove` the hands are bare |
+| `eyes` | the color of the eyes. Without it they are brown |
+| `mouth` | `smile`, `grin` (open, with teeth) or `smirk`. Without it, `smile` |
+| `hooded: true` | leaves out the ears, for a hood or helmet |
+| `onFace(x, y, out)` | the place for a small thing on the face, such as a freckle, so it does not float |
 | `left` | something on the left arm, such as a shield. Leave it out if there is none |
 | `hood(s, material, color)`, `hoodEdge(s, material, color)` | a hood or helmet that keeps the face free, and its edge |
 | `cape(s, color)` | a cape on the back. The user sees a main character mostly from behind |
@@ -174,7 +179,7 @@ Look at a new street in the Shop and on a long street in Layout, where a wrong e
 
 ## What should it cost?
 
-Burn is the coin of the town. It is not real money. A user starts with 50 and gets 5 for each finished answer of an agent, so:
+Burn is the coin of the town. It is not real money. A user starts with 100 and gets 5 for each finished answer of an agent, so:
 
 > **price ÷ 5 = the answers a user needs for it**
 
@@ -182,25 +187,25 @@ Burn is the coin of the town. It is not real money. A user starts with 50 and ge
 
 | Level | Price | Answers | Items we have |
 |---|---|---|---|
-| Small: one simple thing | 50 to 75 | 10 to 15 | Sunflowers, Garden gnome, Mailbox |
-| Nice: larger, or a few things together | 100 to 150 | 20 to 30 | Fruit crates, Picnic table, Star pine |
-| Special: a character, a tree in bloom, a little scene | 200 to 250 | 40 to 50 | Campfire, Snowman, Duck pond |
-| Big: a building, or something large | 300 to 400 | 60 to 80 | Wishing well, Windmill |
-| Star: the best thing in the Shop | 500 | 100 | Fountain, Lucky cat |
+| Small: one simple thing | 100 to 150 | 20 to 30 | Sunflowers, Garden gnome, Mailbox |
+| Nice: larger, or a few things together | 200 to 300 | 40 to 60 | Fruit crates, Picnic table, Star pine |
+| Special: a character, a tree in bloom, a little scene | 400 to 500 | 80 to 100 | Campfire, Snowman, Duck pond |
+| Big: a building, or something large | 600 to 800 | 120 to 160 | Wishing well, Windmill |
+| Star: the best thing in the Shop | 1000 | 200 | Fountain, Lucky cat |
 
-A decoration is paid for each time: one purchase is one piece in the town. Agent designs, main characters and streets are bought once and
-used as often as wanted, so they cost more. An agent design is a character and a house: 900 to 1500 (180 to 300 answers). A main character starts at 1000: 1000 to 1500 (200 to 300 answers).
+A decoration is paid for each time: one purchase is one piece in the town. A street is paid for each 200 squares (`streetPack` in `src/shared/supplies.ts`). Agent designs and main characters are bought once and
+used as often as wanted, so they cost more. An agent design is a character and a house: 1800 to 3000 (360 to 600 answers). A main character starts at 3000: 3000 to 4500 (600 to 900 answers).
 
-2. **Start at the lowest price of the level and add 25** for each of these, up to the highest price of the level:
+2. **Start at the lowest price of the level and add 50** for each of these, up to the highest price of the level:
    it has a face or an animal · it glows · it is taller than 2 · an agent design or Group style uses the color of the user.
 3. **Compare** it with the items next to it in the list. Would you pay that much more for it?
 
-*Beehive: Nice (100) + a face (25) = **125 Burn**, or 25 answers.*
+*Beehive: Nice (200) + a face (50) = **250 Burn**, or 50 answers.*
 
 A street costs 150 to 225 when it is simple, 300 to 450 with a pattern, and 600 to 750 when it shines or has many colors.
 
-A Group style is a whole place, so it starts at Special (200). Prices go in steps of 25, from 50 to 1000 for decorations. Ask the owner before
-you go above 500 for a decoration. The owner has the last word on prices.
+A Group style is a whole place, so it starts at Special (400). Prices go in steps of 25, from 100 to 1000 for decorations. Ask the owner before
+you go above 800 for a decoration. The owner has the last word on prices.
 
 ## Check it
 
