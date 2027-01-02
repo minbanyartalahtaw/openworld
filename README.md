@@ -25,7 +25,7 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 
 | Create an agent, and it moves in | Step inside its house |
 |---|---|
-| ![The Create New Agent page with a name, instructions and five looks](docs/images/create.jpg) | ![Inside the house of Garden Helper, with a bookshelf for its memory](docs/images/house.jpg) |
+| ![The Create New Agent page with a name, instructions and an AI model](docs/images/create.jpg) | ![Inside the house of Garden Helper, with a bookshelf for its memory](docs/images/house.jpg) |
 | **Talk with it** | **You have the last word** |
 | ![A chat with Garden Helper about what to plant next to a fence](docs/images/chat.jpg) | ![Garden Helper asks before it replaces a shopping list, with the buttons Deny and Allow once](docs/images/allow.jpg) |
 | **Let agents work as a team** | **They really walk over to each other** |
@@ -37,11 +37,11 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 
 | Your own house | A team in its meeting circle |
 |---|---|
-| ![Inside your own house, with places for agents, groups, skills and settings](docs/images/my-house.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
+| ![Inside your own house, with places for notes, agents, groups and settings](docs/images/my-house.jpg) | ![The same three agents stand in their meeting circle](docs/images/meeting.jpg) |
 | **Chats, in the dark look** | **Settings beside the chat** |
 | ![The Chats view in its dark look, with chats sorted into sections](docs/images/dark.jpg) | ![The settings of Garden Helper next to the open chat](docs/images/settings.jpg) |
 | **The commands it runs, in the open** | **Ready layouts, to start with a finished town** |
-| ![Garden Helper shows two finished commands in a box called Terminal](docs/images/terminal.jpg) | ![The page Ready layouts, with a small map of each of the six towns](docs/images/gallery.jpg) |
+| ![Website Builder shows two finished commands in a box called Terminal](docs/images/terminal.jpg) | ![The page Ready layouts, with a small map of each of the six towns](docs/images/gallery.jpg) |
 | **The Library, with everything they made** | **Layout, to build the town you like** |
 | ![The Library with files from different agents](docs/images/library.jpg) | ![Layout mode in the Round town, with tools to move, draw streets, decorate and erase, and the button Ready layouts](docs/images/layout.jpg) |
 | **Morning** | **Afternoon** |
@@ -55,7 +55,7 @@ Most AI apps are a list of chats. This one is a place. Every agent has its own h
 
 ## Choose your layout
 
-Start with one of six ready towns. Each has room for 100 houses, one for every agent you can have.
+Start with one of six ready towns. Each has room for 100 houses, one for every agent you can have. Streets and decorations for the first 10 are there from the start.
 
 | Starter town | Round town |
 |---|---|
@@ -70,21 +70,26 @@ Start with one of six ready towns. Each has room for 100 houses, one for every a
 
 Open **Layout**, press **Ready layouts** and choose one. Your agents move along with it. After that you can change everything: move houses, draw streets and place decorations. Not what you wanted? **Undo** brings your old map back.
 
-<sub>The pictures show each town with 90 sample agents and 6 groups.</sub>
+<sub>The pictures show each town with 90 sample agents and 6 groups, and with more streets and trees than you start with.</sub>
 
 ## Make the town yours
+
+| The Shop | Your character |
+|---|---|
+| ![The Shop with trees, lamps and a campfire, and the number you have of each](docs/images/shop.jpg) | ![The page Your character, with a large knight and six more characters to choose from](docs/images/character.jpg) |
 
 You earn **Burn**, the coin of the town, each time an agent finishes an answer. Spend it in the **Shop**:
 
 - **Agents:** new characters, each with its own house, such as a gardener, a baker and an astronaut. Buy one once for all your agents
 - **Decorations:** a campfire, a fountain, a wishing well and more. Each purchase is one piece
-- **Streets:** ten styles, from stepping stones to a starry night. Buy one once and use it everywhere
+- **More trees, flowers and lamps:** you start with enough for 10 houses, and buy more in packs, such as 20 trees
+- **Streets:** ten styles, from stepping stones to a starry night. Each purchase is 200 squares, enough for one street across the map
 
 Open **Layout** to place decorations and draw streets, and choose a new character in the settings of an agent.
 
 You can change yourself too: press the three dots on **Find me**, then **Change character**. Play as a knight, a ninja, a pirate captain and more. Buy one once with Burn and change whenever you like.
 
-Burn is only for fun: you cannot buy it with real money.
+The start gift is 100 Burn, and every answer brings 5. Burn is only for fun: you cannot buy it with real money.
 
 ## How to install
 
