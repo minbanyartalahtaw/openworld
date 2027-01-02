@@ -1,6 +1,6 @@
-import { type Decor, type Street, freeDecor, freeStreets } from '../../../shared/town'
+import { type Decor, type Street } from '../../../shared/town'
 import { ownerAt, save as store } from '../state/town'
-import { leftOf, leftText, mayPave, mayPlace, onlyMine } from '../state/purse'
+import { leftOf, leftText, mayPave, mayPlace, myStreets, numberOf, onlyMine } from '../state/purse'
 import type { Brush, Tool } from '../world/design'
 import type { Game } from '../world/game'
 import { decors, isStreet, now, read, streets, write } from '../world/plan'
@@ -11,18 +11,13 @@ import type { Layouts } from './layouts'
 
 const tools: [Tool, string, string][] = [['move', 'house', 'Move'], ['street', 'road', 'Streets'], ['decor', 'tree', 'Decorate'], ['erase', 'broom', 'Erase']]
 const widths: [Brush, string][] = [['thin', 'Narrow'], ['wide', 'Wide'], ['area', 'Fill area']]
-type Shelf = 'free' | 'shop'
-const shelves: [Shelf, string][] = [['free', 'Free'], ['shop', 'From the Shop']]
-const shelfOf = (item: Decor): Shelf => (freeDecor.some((one) => one === item) ? 'free' : 'shop')
-const onShelf = (shelf: Shelf) => (Object.keys(decors) as Decor[]).filter((item) => shelfOf(item) === shelf && mayPlace(item))
 const help: Record<Tool, string> = {
-  move: 'Drag a building or a group to a new place. Click one to turn it. Drag the grass to move the map.',
-  street: 'Drag on the grass to draw a street. Hold right click to move the map.',
-  decor: 'Click the grass to place it. Hold right click to move the map.',
-  erase: 'Drag over streets or decorations to remove them. Buildings go to the tray. Hold right click to move the map.'
+  move: 'Drag a house to move it. Click it to turn it.',
+  street: 'Drag on the grass to draw a street.',
+  decor: 'Pick one below, then click the grass.',
+  erase: 'Drag over streets or decorations to remove them.'
 }
-const placing = 'Click a thing in the tray, then click the grass. Or drag it from the tray. Press R to turn it. Hold right click to move the map.'
-const part = (title: string, body: string, side = '') => `<section class="part"><header><h3>${title}</h3>${side}</header>${body}</section>`
+const placing = 'Pick one below, then click the grass.'
 const plain = (text: string, act: string, off = false, tone = 'plain') => `<button class="btn ${tone}" data-act="${act}" ${off ? 'disabled' : ''}><span>${text}</span></button>`
 
 export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChange: () => void, onBuild: (lot: number) => void, card: (ref: string) => { icon: string; name: string }) => {
@@ -34,24 +29,31 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
   let saved = true
   let word = ''
   let asking = false
-  let shelf: Shelf = 'free'
+  let more = false
 
   const lotOf = (ref: string | null) => (ref && /^h\d+$/.test(ref) ? Number(ref.slice(1)) : -1)
   const things = (n: number) => `${n} ${n === 1 ? 'thing is' : 'things are'} still in the tray`
-  const streetParts = () => {
-    const kinds = (Object.keys(streets) as Street[]).filter(mayPave).map((id) => `<button class="pickme" data-street="${id}" aria-pressed="${design.street === id}"><img src="${pavingOf(id)}" alt=""><span>${streets[id]}</span></button>`).join('')
-    const sizes = widths.map(([id, text]) => `<button class="pickme" data-brush="${id}" aria-pressed="${design.brush === id}"><i class="lawn ${id}"><i style="background-image:url(${pavingOf(design.street)})"></i></i><span>${text}</span></button>`).join('')
-    return part('Street', `<div class="chips decors">${kinds}</div>`, plain('Use on all streets', 'repave')) + part('Size', `<div class="chips" role="group" aria-label="Size">${sizes}</div>`)
+  const badgeOf = (item: Decor | Street, name: string) => {
+    const cells = isStreet(item) ? now.plan.roads : now.plan.decor
+    const left = leftOf(item, cells)
+    const text = leftText(item, cells)
+    return { says: `title="${text}" aria-label="${name}, ${text}"`, badge: `<i class="have ${left ? '' : 'zero'}">${numberOf(left)}</i>` }
   }
-  const eraseParts = () => part('Size', '', `<div class="seg" role="group" aria-label="Size">${widths.filter(([id]) => id !== 'area').map(([id, text]) => `<button data-brush="${id}" aria-pressed="${design.brush === id}">${text}</button>`).join('')}</div>`)
-  const decorParts = () => {
-    const items = onShelf(shelf).map((id) => {
-      const text = shelf === 'shop' ? leftText(id, now.plan.decor) : ''
-      const left = text && leftOf(id, now.plan.decor)
-      return `<button class="pickme model" data-decor="${id}" aria-pressed="${design.decor === id}" ${text ? `title="${text}" aria-label="${decors[id]}, ${text}"` : ''}>${pic(id)}<span>${decors[id]}</span>${text ? `<i class="have ${left ? '' : 'zero'}">${left}</i>` : ''}</button>`
+  const streetParts = () => {
+    const kinds = (Object.keys(streets) as Street[]).filter(mayPave).map((id) => {
+      const { says, badge } = badgeOf(id, streets[id])
+      return `<button class="pickme" data-street="${id}" aria-pressed="${design.street === id}" ${says}><img src="${pavingOf(id)}" alt=""><span>${streets[id]}</span>${badge}</button>`
     }).join('')
-    const tabs = `<div class="seg" role="group" aria-label="Show">${shelves.map(([id, text]) => `<button data-shelf="${id}" aria-pressed="${shelf === id}">${text} (${onShelf(id).length})</button>`).join('')}</div>`
-    return part('Decoration', items ? `<div class="chips decors">${items}</div>` : '<p>Nothing here yet. Decorations you buy in the Shop show up here.</p>', tabs)
+    const sizes = widths.map(([id, text]) => `<button class="pickme" data-brush="${id}" aria-pressed="${design.brush === id}"><i class="lawn ${id}"><i style="background-image:url(${pavingOf(design.street)})"></i></i><span>${text}</span></button>`).join('')
+    return `<div class="chips decors" role="group" aria-label="Streets">${kinds}</div><div class="sizes"><div class="chips" role="group" aria-label="Size">${sizes}</div>${plain('Use on all streets', 'repave')}</div>`
+  }
+  const eraseParts = () => `<div class="seg" role="group" aria-label="Size">${widths.filter(([id]) => id !== 'area').map(([id, text]) => `<button data-brush="${id}" aria-pressed="${design.brush === id}">${text}</button>`).join('')}</div>`
+  const decorParts = () => {
+    const items = (Object.keys(decors) as Decor[]).filter(mayPlace).map((id) => {
+      const { says, badge } = badgeOf(id, decors[id])
+      return `<button class="pickme model" data-decor="${id}" aria-pressed="${design.decor === id}" ${says}>${pic(id)}<span>${decors[id]}</span>${badge}</button>`
+    }).join('')
+    return `<div class="chips decors" role="group" aria-label="Decorations">${items}</div>`
   }
   const options = () => {
     const stock = design.tray
@@ -73,17 +75,18 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
     if (box.hidden) return
     const active = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? { ...document.activeElement.dataset } : null
     const stock = design.tray.length
-    const strip = box.querySelector('.stock, .decors')?.scrollLeft ?? 0
+    const { scrollLeft = 0, scrollTop = 0 } = box.querySelector('.stock, .decors') ?? {}
     const { roads, decor } = now.plan
     const cut = game.places.filter((p) => !p.joined).length
-    const state = word || design.note || (stock ? `${stock} left to place` : cut ? `${cut} ${cut === 1 ? 'place has' : 'places have'} no street at the door` : saved ? 'Every place has a street. Map saved.' : 'Saving does not work right now. Use Save to file.')
-    box.innerHTML = `<div class="plate"><h2>Layout mode</h2><p>${design.tool === 'move' && stock ? placing : help[design.tool]}${design.tool === 'move' && !stock && now.plan.homes.some((_, i) => !ownerAt(i) && !now.plan.away.has(`h${i}`)) ? ' Light squares are free places for new agents.' : ''}</p><p class="state ${design.note || (!word && !stock && (cut || !saved)) ? 'warn' : ''}" role="status">${state}</p></div>
-      <div class="files">${plain('Ready layouts', 'ready', false, 'main')}${plain('Save to file', 'save')}${plain('Open a file', 'load')}${plain('Clear all', 'wipe', !roads.size && !decor.size && !game.places.length, 'stop')}</div>
+    const state = word || design.note || (stock ? `${stock} left to place` : cut ? `${cut} ${cut === 1 ? 'place has' : 'places have'} no street at the door` : saved ? 'Saved' : 'Saving does not work right now. Press More, then Save to file.')
+    box.innerHTML = `<div class="plate"><h2>Layout</h2><p>${design.tool === 'move' && stock ? placing : help[design.tool]}</p><p class="state ${design.note || (!word && !stock && (cut || !saved)) ? 'warn' : ''}" role="status">${state}</p></div>
+      <div class="files">${plain('Ready layouts', 'ready', false, 'main')}<button class="btn plain" data-act="more" aria-expanded="${more}"><span>More</span></button>${more ? `<div class="spare">${plain('Save to file', 'save')}${plain('Open a file', 'load')}${plain('Clear all', 'wipe', !roads.size && !decor.size && !game.places.length, 'stop')}</div>` : ''}</div>
       <div class="tray"><div class="options">${options()}</div><div class="line"><div class="kit">${tools.map(([id, icon, text]) => `<button class="tile" data-tool="${id}" aria-pressed="${design.tool === id}">${pic(icon)}<span>${text}</span>${id === 'move' && stock ? `<i class="left">${stock}</i>` : ''}</button>`).join('')}</div><div class="ends">${plain('Undo', 'undo', !design.canUndo)}${plain('Redo', 'redo', !design.canRedo)}${plain('Done', 'done', false, 'go')}</div></div></div>`
     if (active) for (const [name, value] of Object.entries(active)) box.querySelector<HTMLElement>(`[data-${name}="${value}"]`)?.focus()
     const line = box.querySelector('.stock, .decors')
     if (!line) return
-    line.scrollLeft = strip
+    line.scrollLeft = scrollLeft
+    line.scrollTop = scrollTop
     line.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
@@ -98,9 +101,9 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
       const all = got?.decor.size ?? 0
       if (got) got.decor = onlyMine(got.decor)
       const left = all - (got?.decor.size ?? 0)
-      const bare = got ? [...got.roads].filter(([, name]) => !mayPave(name)) : []
-      for (const [at] of bare) got!.roads.set(at, freeStreets[0])
-      word = got ? `Map opened. Your agents and groups stay. ${left ? `${left === 1 ? 'One decoration was' : `${left} decorations were`} left out, because you have no more of them or the town is full. ` : ''}${bare.length ? `Streets you did not buy yet are ${streets[freeStreets[0]]} now. ` : ''}Undo brings the old map back.` : 'That file does not open here. Use a map saved from this town.'
+      const paved = got && myStreets(got.roads)
+      if (got && paved) got.roads = paved.roads
+      word = got ? `Map opened. Your agents and groups stay. ${left ? `${left === 1 ? 'One decoration was' : `${left} decorations were`} left out, because you have no more of them or the town is full. ` : ''}${paved?.swapped ? `Streets you do not have enough of have another look now. ` : ''}${paved?.lost ? `${paved.lost} street squares were left out. ` : ''}Undo brings the old map back.` : 'That file does not open here. Use a map saved from this town.'
       if (got) design.swap(got)
       else draw()
       word = ''
@@ -123,13 +126,13 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
       return false
     }
     box.hidden = !on
+    more = false
     game.setDesign(on)
     if (item && isStreet(item)) {
       design.street = item
       design.use('street')
     } else if (item) {
       design.decor = item
-      shelf = shelfOf(item)
       design.use('decor')
     }
     draw()
@@ -154,7 +157,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
     },
     store: () => design.store(),
     keep: draw,
-    done: () => { toggle(false) }, save, load,
+    done: () => { toggle(false) }, save, load, more: draw,
     build: () => { if (lotOf(design.picked) >= 0) onBuild(lotOf(design.picked)) }
   }
 
@@ -162,21 +165,26 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
     const hit = (e.target as HTMLElement).closest('button')
     if (!hit) return
     e.stopPropagation()
-    const { tool, brush, street, decor, act, stock, shelf: next } = hit.dataset
+    const { tool, brush, street, decor, act, stock } = hit.dataset
     asking = false
+    more = act === 'more' && !more
     if (stock) return stock === design.held ? design.use('move') : design.hold(stock)
-    if (tool === 'decor') shelf = shelfOf(design.decor)
     if (tool) design.use(tool as Tool)
-    if (next) {
-      shelf = next as Shelf
-      const items = onShelf(shelf)
-      if (items.length && !items.includes(design.decor)) design.decor = items[0]
-    }
     if (brush) design.brush = brush as Brush
     if (street) design.street = street as Street
     if (decor) design.decor = decor as Decor
     if (act) return acts[act]()
     draw()
+  })
+  const fold = () => {
+    more = false
+    draw()
+  }
+  addEventListener('pointerdown', (e) => { if (more && !(e.target as HTMLElement).closest?.('.files')) fold() }, true)
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !more) return
+    e.stopPropagation()
+    fold()
   })
   box.addEventListener('pointerdown', (e) => {
     design.grab = (e.button === 0 && (e.target as HTMLElement).closest<HTMLElement>('[data-stock]')?.dataset.stock) || null

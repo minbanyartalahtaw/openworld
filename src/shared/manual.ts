@@ -235,15 +235,16 @@ ${prices}`
     id: 'layout', title: 'Layout', about: 'Move houses, draw streets and decorate your town.',
     text: `Press **Layout** at the bottom right to change your town. The map saves itself, and **Done** goes back.
 
-- **Move:** drag a house or a group to another place. Click it, or press \`R\`, to turn it.
-- **Streets:** choose a kind of street and draw it. More kinds are in the **Shop**, under **Decorations**. **Use on all streets** changes every street at once.
-- **Decorate:** choose a tree, a flower or something you bought, and click where it goes.
-- **Limits:** the town holds ${decorLimits.shop} decorations from the Shop and ${decorLimits.free} free ones, so that it stays fast.
-- **Erase:** drag over streets or decorations to remove them. Houses and groups go to the tray, and you can place them again.
+- **Names:** hold the mouse over a house to see whose it is, or click it. Free places for new agents say **Empty place**.
+- **Move:** drag a house or a group to another place. Click it and press **Turn**, or press \`R\`, to turn it. A street or decoration under a house is removed when you put the house there. Those squares are orange first. **Undo** brings everything back, and pieces from the Shop can be placed again. Another building stays in the way.
+- **Streets:** choose a kind of street and draw it. More kinds are in the **Shop**, under **Decorations**. The number on each kind is how many squares you have left. In the **Starter town** a street comes to each new house by itself, as long as you have enough squares of it. In the other towns you draw it. **Use on all streets** changes every street at once, when you have enough squares.
+- **Decorate:** everything you have is in one list. Choose one and click where it goes. The number on it is how many you have left. Buy more in the **Shop**.
+- **Limits:** the town holds ${decorLimits.shop} decorations from the Shop and ${decorLimits.free} simple ones, so that it stays fast.
+- **Erase:** drag over streets or decorations to remove them. Houses and groups go to the tray, and you can place them again. To delete an agent or a group, use its **Settings**.
 
-**Ready layouts** shows six towns that are already made, each with room for 100 houses: **Starter town**, **Round town**, **Four villages**, **Big park**, **Main street** and **Forest**. Click one and your agents and groups move in. After that you can change everything, and **Undo** brings your old map back.
+**Ready layouts** shows six towns that are already made, each with room for 100 houses: **Starter town**, **Round town**, **Four villages**, **Big park**, **Main street** and **Forest**. The streets and decorations come for your first 10 houses. With more agents the town uses what you have bought. Click one and your agents and groups move in. After that you can change everything, and **Undo** brings your old map back.
 
-**Undo** and **Redo** go back and forward. **Place all for me** finds a place for everything in the tray. **Clear all** makes the map empty. With **Save to file** and **Open a file** you can keep a map and use it again. The saved file is only for this app: it is not a picture and cannot be printed.
+**Undo** and **Redo** go back and forward. **Place all for me** finds a place for everything in the tray. The button **More** has the rest: **Clear all** makes the map empty, and with **Save to file** and **Open a file** you can keep a map and use it again. The saved file is only for this app: it is not a picture and cannot be printed.
 
 Hold right click to move the view while you work.`
   },
