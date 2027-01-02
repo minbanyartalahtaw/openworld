@@ -8,8 +8,8 @@
 
 <a href="https://github.com/minbanyartalahtaw/openworld/releases"><img src="docs/images/download.png" alt="Download the app" width="300"></a>
 
-**Linux:** [Ubuntu, Debian, Mint](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-amd64.deb) · [Fedora, openSUSE](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-x86_64.rpm) · [Other Linux](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-x86_64.AppImage)<br>
-**Mac:** [Apple chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-mac-arm64.zip) · [Intel chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-mac-x64.zip)
+**Linux:** [Ubuntu, Debian, Mint](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-amd64.deb) · [Fedora, openSUSE](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-x86_64.rpm) · [Other Linux](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-x86_64.AppImage)<br>
+**Mac:** [Apple chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-mac-arm64.zip) · [Intel chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-mac-x64.zip)
 
 <sub>Beta: things can still change or break. Nobody has tried the Mac version on a real Mac yet. Windows is planned.</sub>
 
@@ -99,10 +99,10 @@ You need a 64-bit computer with 3D graphics and about 1 GB of free space. Linux 
 <summary><b>Ubuntu, Debian or Mint</b></summary>
 <br>
 
-Download the [.deb file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-amd64.deb). Open a terminal in the folder with the file and run:
+Download the [.deb file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-amd64.deb). Open a terminal in the folder with the file and run:
 
 ```sh
-sudo apt install ./open-world-0.1.0-beta.6-amd64.deb
+sudo apt install ./open-world-0.1.0-beta.7-amd64.deb
 ```
 
 Then open **Open World** from your app menu.
@@ -113,18 +113,18 @@ Then open **Open World** from your app menu.
 <summary><b>Fedora or openSUSE</b></summary>
 <br>
 
-Download the [.rpm file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-x86_64.rpm). Open a terminal in the folder with the file.
+Download the [.rpm file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-x86_64.rpm). Open a terminal in the folder with the file.
 
 On Fedora, run:
 
 ```sh
-sudo dnf install ./open-world-0.1.0-beta.6-x86_64.rpm
+sudo dnf install ./open-world-0.1.0-beta.7-x86_64.rpm
 ```
 
 On openSUSE, run:
 
 ```sh
-sudo zypper install --allow-unsigned-rpm ./open-world-0.1.0-beta.6-x86_64.rpm
+sudo zypper install --allow-unsigned-rpm ./open-world-0.1.0-beta.7-x86_64.rpm
 ```
 
 Then open **Open World** from your app menu.
@@ -135,11 +135,11 @@ Then open **Open World** from your app menu.
 <summary><b>Other Linux</b></summary>
 <br>
 
-Download the [.AppImage file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-x86_64.AppImage) and keep it in a folder of yours, such as your home folder. Open a terminal in that folder and run:
+Download the [.AppImage file](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-x86_64.AppImage) and keep it in a folder of yours, such as your home folder. Open a terminal in that folder and run:
 
 ```sh
-chmod +x open-world-0.1.0-beta.6-x86_64.AppImage
-./open-world-0.1.0-beta.6-x86_64.AppImage
+chmod +x open-world-0.1.0-beta.7-x86_64.AppImage
+./open-world-0.1.0-beta.7-x86_64.AppImage
 ```
 
 </details>
@@ -148,7 +148,7 @@ chmod +x open-world-0.1.0-beta.6-x86_64.AppImage
 <summary><b>Mac</b> (macOS 13 or newer, not tried on a Mac yet)</summary>
 <br>
 
-1. Download the `.zip` for a Mac with an [Apple chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-mac-arm64.zip) or an [Intel chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.6/open-world-0.1.0-beta.6-mac-x64.zip).
+1. Download the `.zip` for a Mac with an [Apple chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-mac-arm64.zip) or an [Intel chip](https://github.com/minbanyartalahtaw/openworld/releases/download/v0.1.0-beta.7/open-world-0.1.0-beta.7-mac-x64.zip).
 2. Open it and move **Open World** to your Applications folder.
 3. Open the app. Apple does not know it, so your Mac stops it the first time.
 4. Open **System Settings > Privacy & Security** and click **Open Anyway**. Only do this if you got the file from this page.
