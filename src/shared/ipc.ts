@@ -1,6 +1,7 @@
 import type { Browsing, Move, Place } from './browser'
 import type { Activity, AgentEvent, ChainView, Fill, Joined, Live, PlanLimit, ProviderInfo, Settings, TerminalReady, UsageReport, Walk, Way } from './agent-events'
 import type { Good, Wallet } from './shop'
+import type { FreeSupply } from './supplies'
 import type { Heard, Opened, SpeechPack } from './speech'
 import type { Update } from './update'
 import type { Agent, AgentChanges, Channel, LibraryFile, Memory, Message, Mine, NewAgent, NewChannel, Note, Owner, Peek, Sending, Skill, SkillInside, SkillText, Thread, Town } from './town'
@@ -149,6 +150,7 @@ export interface IpcContract {
 
   'shop:load': { req: void; res: Wallet }
   'shop:buy': { req: { item: Good }; res: Wallet }
+  'shop:more': { req: { item: FreeSupply }; res: Wallet }
 
   'settings:load': { req: void; res: Settings }
   'settings:save': { req: Settings; res: void }
@@ -268,7 +270,7 @@ export interface OpenWorldApi {
   }
   activity: { list: Call<'activity:list'> }
   usage: { load: Call<'usage:load'>; left: Call<'usage:left'> }
-  shop: { load: Call<'shop:load'>; buy: Call<'shop:buy'> }
+  shop: { load: Call<'shop:load'>; buy: Call<'shop:buy'>; more: Call<'shop:more'> }
   settings: { load: Call<'settings:load'>; save: Call<'settings:save'> }
   providers: { list: Call<'providers:list'>; connect: Call<'providers:connect'>; disconnect: Call<'providers:disconnect'>; removeKey: Call<'providers:removeKey'> }
   /** Listens to main. Returns a function that stops listening. */

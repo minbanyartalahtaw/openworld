@@ -266,6 +266,7 @@ export function openStore(root: string, now = Date.now(), lock: Lock = noLock) {
       town.save({ map: old.map, time: old.time, color: old.mine.color }, new Date(now).toISOString())
       town = new TownStore(paths, report)
       if (!town.imported) throw new Error('The old map did not arrive')
+      burn.count(town.load())
       console.log(`Imported the town from browser storage: ${old.residents.length} agents, ${old.channels.length} channels`)
       return 'done'
     },

@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Settings } from '../../shared/agent-events'
 import { type Good, burnRules, decorLimits, designNames, firstStyle, heroNames, offers, pavingNames, placeOf, sceneryNames } from '../../shared/shop'
+import { freeSupplies, packOf, streetPack, supplies } from '../../shared/supplies'
 import { type Decor, type MapSnapshot, type NewAgent, type Street, type Town, freeKinds, freeStreets, limits, saveMemories } from '../../shared/town'
 import { agentIdFrom } from './ids'
 import { type Store, keepFor, openStore } from './index'
@@ -330,18 +331,18 @@ test('the chat list gets the last thing said in every chat, without notes and lo
 })
 
 test('Burn starts with a gift, and every answer brings more without a limit', () => {
-  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [], pieces: {} })
-  expect(store.burn.earn()).toEqual({ burn: 55, owned: [], pieces: {} })
+  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [], pieces: {}, more: {} })
+  expect(store.burn.earn()).toEqual({ burn: burnRules.gift + burnRules.answer, owned: [], pieces: {}, more: {} })
   for (let i = 0; i < 99; i++) store.burn.earn()
-  expect(store.burn.load().burn).toBe(550)
+  expect(store.burn.load().burn).toBe(burnRules.gift + 100 * burnRules.answer)
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 550, owned: [], pieces: {} })
+  expect(store.burn.load()).toEqual({ burn: burnRules.gift + 100 * burnRules.answer, owned: [], pieces: {}, more: {} })
 })
 
 test('Burn saved while there was a daily limit is kept', () => {
   writeFileSync(join(root, 'burn.json'), '{"version":1,"burn":150,"day":"2026-12-29","today":100,"owned":[]}')
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 150, owned: [], pieces: {} })
+  expect(store.burn.load()).toEqual({ burn: 150, owned: [], pieces: {}, more: {} })
   expect(store.burn.earn().burn).toBe(155)
   expect(store.problems()).toEqual([])
 })
@@ -352,10 +353,10 @@ test('a thing is bought only with enough Burn, and stays bought', () => {
   expect(() => store.burn.buy(thing)).toThrow('Not enough Burn')
   expect(() => store.burn.check(thing)).toThrow('not bought')
   saveBurn(price + 3)
-  expect(store.burn.buy(thing)).toEqual({ burn: 3, owned: [thing], pieces: { [thing]: 1 } })
+  expect(store.burn.buy(thing)).toEqual({ burn: 3, owned: [thing], pieces: { [thing]: 1 }, more: {} })
   expect(() => store.burn.buy(thing)).toThrow('Not enough Burn')
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 3, owned: [thing], pieces: { [thing]: 1 } })
+  expect(store.burn.load()).toEqual({ burn: 3, owned: [thing], pieces: { [thing]: 1 }, more: {} })
   for (const free of [thing, 'banner', firstStyle, null, undefined]) store.burn.check(free)
   expect(() => store.burn.check(other)).toThrow('not bought')
   expect(() => store.burn.buy(firstStyle)).toThrow('yours already')
@@ -367,7 +368,7 @@ test('a decoration is placed only after it was bought, and what is in the saved 
   saveBurn(offers[plant].price)
   store.burn.checkTown(townOf('oak', 'pine', 'lamp', 'barrel'))
   expect(() => store.burn.checkTown(townOf('oak', plant))).toThrow('not bought')
-  expect(store.burn.buy(plant)).toEqual({ burn: 0, owned: [plant], pieces: { [plant]: 1 } })
+  expect(store.burn.buy(plant)).toEqual({ burn: 0, owned: [plant], pieces: { [plant]: 1 }, more: {} })
   expect(() => store.burn.buy(bigger)).toThrow('Not enough Burn')
   store.burn.checkTown(townOf(plant, 'oak', 'oak'))
   expect(() => store.burn.checkTown(townOf(plant, 'oak', plant))).toThrow('Not enough of this')
@@ -375,7 +376,7 @@ test('a decoration is placed only after it was bought, and what is in the saved 
   store.town.save(townOf(plant, 'pine', bigger, bigger, third))
   rmSync(join(root, 'burn.json'))
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 50, owned: [plant, bigger, third], pieces: { [plant]: 1, [bigger]: 2, [third]: 1 } })
+  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [plant, bigger, third], pieces: { [plant]: 1, [bigger]: 2, [third]: 1 }, more: {} })
   store.burn.checkTown(townOf(plant, 'pine', bigger, bigger, third))
 })
 
@@ -385,7 +386,7 @@ test('a street style is drawn only after it was bought, and a deleted one become
   saveBurn(offers[style].price)
   store.burn.checkTown(paved(...freeStreets))
   expect(() => store.burn.checkTown(paved('sand', style))).toThrow('not bought')
-  expect(store.burn.buy(style)).toEqual({ burn: 0, owned: [style], pieces: {} })
+  expect(store.burn.buy(style)).toEqual({ burn: 0, owned: [style], pieces: {}, more: { [style]: streetPack } })
   store.burn.checkTown(paved(style, 'sand', style))
   expect(() => store.burn.checkTown(paved(other))).toThrow('not bought')
   store.town.save(paved(style, 'brick', other))
@@ -395,14 +396,14 @@ test('a street style is drawn only after it was bought, and a deleted one become
   reopen()
   expect(store.problems()).toEqual([])
   expect(store.town.load()?.map.roads).toEqual([[0, freeStreets[0]], [1, 'brick'], [2, other]])
-  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [other], pieces: {} })
+  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [other], pieces: {}, more: { [other]: streetPack } })
 })
 
 test('what was bought for beside a house is still yours, as a decoration', () => {
   const old = sceneryNames.filter((item) => placeOf(item) !== item)
   saveBurn(20, ['lamp', ...old, 'barrel'])
   expect(store.problems()).toEqual([])
-  expect(store.burn.load()).toEqual({ burn: 20, owned: old, pieces: Object.fromEntries(old.map((item) => [item, 1])) })
+  expect(store.burn.load()).toEqual({ burn: 20, owned: old, pieces: Object.fromEntries(old.map((item) => [item, 1])), more: {} })
   store.burn.checkTown(townOf(...old.map(placeOf), 'lamp', 'barrel'))
   saveBurn(20)
   for (const item of old) expect(() => store.burn.checkTown(townOf(placeOf(item))), item).toThrow('not bought')
@@ -413,14 +414,14 @@ test('an agent design is worn only after it was bought, and what an agent wears 
   saveBurn(offers[design].price)
   expect(() => store.burn.check(design)).toThrow('not bought')
   for (const kind of freeKinds) store.burn.check(kind)
-  expect(store.burn.buy(design)).toEqual({ burn: 0, owned: [design], pieces: {} })
+  expect(store.burn.buy(design)).toEqual({ burn: 0, owned: [design], pieces: {}, more: {} })
   saveBurn(5000, [design])
   expect(() => store.burn.buy(design)).toThrow('yours already')
   store.burn.check(design)
   store.agents.create({ ...draft('Ann', 0), kind: design })
   rmSync(join(root, 'burn.json'))
   reopen()
-  expect(store.burn.load()).toEqual({ burn: 50, owned: [design], pieces: {} })
+  expect(store.burn.load()).toEqual({ burn: burnRules.gift, owned: [design], pieces: {}, more: {} })
 })
 
 test('the main character is kept, and the one you play as is yours', () => {
@@ -428,7 +429,7 @@ test('the main character is kept, and the one you play as is yours', () => {
   saveBurn(offers[hero].price)
   expect(() => store.burn.check(hero)).toThrow('not bought')
   store.burn.check('player')
-  expect(store.burn.buy(hero)).toEqual({ burn: 0, owned: [hero], pieces: {} })
+  expect(store.burn.buy(hero)).toEqual({ burn: 0, owned: [hero], pieces: {}, more: {} })
   store.me.save([['Rest', true]], hero)
   rmSync(join(root, 'burn.json'))
   reopen()
@@ -465,7 +466,7 @@ test('an item that is gone from the app takes nothing else with it', () => {
   db.close()
   store = openStore(root)
   expect(store.problems()).toEqual([])
-  expect(store.burn.load()).toEqual({ burn: 700, owned: [plant], pieces: { [plant]: 1 } })
+  expect(store.burn.load()).toEqual({ burn: 700, owned: [plant], pieces: { [plant]: 1 }, more: {} })
   expect(store.town.load()?.map.decor).toEqual([[0, 'oak']])
   expect(store.agents.list()[0]).toMatchObject({ name: 'Ann' })
   expect(store.channels.list()[0]).toEqual(channel)
@@ -478,10 +479,10 @@ test('a decoration can be bought again, and each one stands in the town once', (
   store.burn.checkTown(townOf(plant, 'oak', plant))
   expect(() => store.burn.checkTown(townOf(plant, plant, plant))).toThrow('Not enough of this')
   reopen()
-  expect(store.burn.load()).toEqual({ burn: offers[plant].price, owned: [plant], pieces: { [plant]: 2 } })
+  expect(store.burn.load()).toEqual({ burn: offers[plant].price, owned: [plant], pieces: { [plant]: 2 }, more: {} })
 })
 
-test('a town from before the change keeps every decoration, and the free ones are never refused', () => {
+test('a town from before the change keeps every decoration', () => {
   const many = (n: number, item: Decor) => townOf(...Array<Decor>(n).fill(item))
   store.town.save(many(340, plant))
   saveBurn(20, [plant, bigger])
@@ -492,14 +493,56 @@ test('a town from before the change keeps every decoration, and the free ones ar
   expect(store.burn.load().pieces).toEqual({ [plant]: 340, [bigger]: 1 })
   store.burn.checkTown(many(decorLimits.shop, plant))
   expect(() => store.burn.checkTown(many(decorLimits.shop + 1, plant))).toThrow('Too many things')
-  store.burn.checkTown(many(decorLimits.free + 200, 'oak'))
+})
+
+test('simple decorations and streets have a number too, and more are bought in packs', () => {
+  const paved = (n: number, street: Street): Town => ({ ...townOf(), map: { ...map, decor: [], roads: Array.from({ length: n }, (_, i) => [i, street] as [number, Street]) } })
+  const many = (n: number, item: Decor) => townOf(...Array<Decor>(n).fill(item))
+  const { base, pack, price } = supplies.pine
+  saveBurn(price)
+  store.burn.checkTown(many(base, 'pine'))
+  expect(() => store.burn.checkTown(many(base + 1, 'pine'))).toThrow('Not enough of this')
+  expect(store.burn.more('pine')).toEqual({ burn: 0, owned: [], pieces: {}, more: { pine: pack } })
+  store.burn.checkTown(many(base + pack, 'pine'))
+  expect(() => store.burn.checkTown(many(base + pack + 1, 'pine'))).toThrow('Not enough of this')
+  for (const item of freeSupplies) expect(() => store.burn.more(item), item).toThrow('Not enough Burn')
+  store.burn.checkTown(paved(supplies.sand.base, 'sand'))
+  expect(() => store.burn.checkTown(paved(supplies.sand.base + 1, 'sand'))).toThrow('Not enough of this')
+  reopen()
+  expect(store.burn.load().more).toEqual({ pine: pack })
+})
+
+test('a street style is bought again for more squares', () => {
+  const [style] = pavingNames
+  const paved = (n: number): Town => ({ ...townOf(), map: { ...map, decor: [], roads: Array.from({ length: n }, (_, i) => [i, style] as [number, Street]) } })
+  saveBurn(packOf(style).price * 2)
+  store.burn.buy(style)
+  store.burn.checkTown(paved(streetPack))
+  expect(() => store.burn.checkTown(paved(streetPack + 1))).toThrow('Not enough of this')
+  expect(store.burn.buy(style)).toEqual({ burn: 0, owned: [style], pieces: {}, more: { [style]: streetPack * 2 } })
+  store.burn.checkTown(paved(streetPack * 2))
+})
+
+test('a town from before the numbers keeps all its trees and streets', () => {
+  const [style, unused] = pavingNames
+  const trees = supplies.oak.base + 70
+  const old: Town = { ...townOf(), map: { ...map, decor: Array.from({ length: trees }, (_, i) => [i, 'oak'] as [number, Decor]), roads: Array.from({ length: 900 }, (_, i) => [1000 + i, style] as [number, Street]) } }
+  store.town.save(old)
+  saveBurn(20, [style, unused])
+  const more = { oak: 70, [style]: 900, [unused]: streetPack }
+  expect(store.burn.load().more).toEqual(more)
+  store.burn.checkTown(old)
+  store.town.save(townOf('oak'))
+  reopen()
+  expect(store.burn.load().more).toEqual(more)
+  store.burn.checkTown(old)
 })
 
 test('damaged Burn is set aside and told', () => {
   quiet()
   writeFileSync(join(root, 'burn.json'), '{"version":1,"burn":-5,"owned":[]}')
   reopen()
-  expect(store.burn.load().burn).toBe(50)
+  expect(store.burn.load().burn).toBe(burnRules.gift)
   expect(store.problems()[0]).toMatch(/^Your Burn could not be read/)
   expect(files().some((name) => name.startsWith('burn.json.broken-'))).toBe(true)
 })

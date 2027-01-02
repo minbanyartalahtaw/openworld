@@ -11,6 +11,7 @@ export type FreeStreet = (typeof freeStreets)[number]
 export const streetNames = [...freeStreets, ...pavingNames] as const
 export type Street = (typeof streetNames)[number]
 export const freeDecor = ['oak', 'lime', 'pine', 'bush', 'flower', 'rock', 'stump', 'lamp', 'barrel', 'crate'] as const
+export type FreeDecor = (typeof freeDecor)[number]
 export const decorNames = [...freeDecor, ...placedNames] as const
 export type Decor = (typeof decorNames)[number]
 export type Site = 'mine' | 'library'

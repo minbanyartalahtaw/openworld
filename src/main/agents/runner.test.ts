@@ -1,4 +1,4 @@
-import { firstStyle } from '../../shared/shop'
+import { burnRules, firstStyle } from '../../shared/shop'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
@@ -445,7 +445,7 @@ test('only a finished answer brings Burn', async () => {
   const id = agent('Ann')
   runner.send(id, 'One')
   await idle()
-  expect(store.burn.load().burn).toBe(55)
+  expect(store.burn.load().burn).toBe(burnRules.gift + burnRules.answer)
   runner.send(id, 'Two')
   await vi.waitFor(() => expect(fake.turns).toHaveLength(2))
   runner.stop(id)
@@ -453,7 +453,7 @@ test('only a finished answer brings Burn', async () => {
   runner.send(id, 'Three')
   await idle()
   expect(fake.turns).toHaveLength(3)
-  expect(store.burn.load().burn).toBe(55)
+  expect(store.burn.load().burn).toBe(burnRules.gift + burnRules.answer)
 })
 
 test('a photo without text reaches the agent once, and its lead in a channel', async () => {

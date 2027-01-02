@@ -15,7 +15,7 @@ import type { Store } from './store'
 import type { Updates } from './update'
 import { appImage } from './update/github'
 import { openAfter } from './update/install'
-import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, newPhoto, oneFile, oneGood, oneLink, oneMemory, oneNote, oneSkill, ownThings, providerId, settings, shape, skillSwitch, slot, sound, thread, town, whole, way } from './store/checks'
+import { aChatId, agentChanges, agentIds, anAgentId, anOwner, aChannelId, apiKey, changedChannel, changedMemory, changedNote, changedSkill, filled, flag, listOf, match, maybe, oneOf, text, newAgent, newChannel, newMemory, newMessage, newNote, newPhoto, oneFile, oneGood, oneSupply, oneLink, oneMemory, oneNote, oneSkill, ownThings, providerId, settings, shape, skillSwitch, slot, sound, thread, town, whole, way } from './store/checks'
 import { appUrl, finishClosing, scaleText } from './window'
 import { textSizes } from '../shared/agent-events'
 import { mostSound } from '../shared/speech'
@@ -269,6 +269,7 @@ export function registerIpc(store: Store, runner: Runner, providers: Providers, 
 
   handle('shop:load', noPayload, () => store.burn.load())
   handle('shop:buy', oneGood, ({ item }) => store.burn.buy(item))
+  handle('shop:more', oneSupply, ({ item }) => store.burn.more(item))
 
   handle('settings:load', noPayload, () => store.settings.load())
   handle('settings:save', settings, (next) => {

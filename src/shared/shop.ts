@@ -1,3 +1,4 @@
+import type { Supplied } from './supplies'
 import { agentDesigns as designs, channelStyles, decorations as scenery, mainCharacters as heroes, streetStyles } from '../items/prices'
 
 interface Offer { name: string; price: number }
@@ -53,4 +54,5 @@ export const isForSale = (item: string | null | undefined): item is Good => good
 export const burnRules = { gift: 50, answer: 5 }
 export const decorLimits = { free: 1500, shop: 300 }
 
-export interface Wallet { burn: number; owned: Good[]; pieces: Pieces }
+export type More = Partial<Record<Supplied, number>>
+export interface Wallet { burn: number; owned: Good[]; pieces: Pieces; more: More }
