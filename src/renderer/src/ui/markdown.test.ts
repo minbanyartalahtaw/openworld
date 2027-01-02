@@ -30,7 +30,7 @@ test('lists, also inside lists', () => {
 })
 
 test('tables', () => {
-  expect(html('| A | B |\n|:-:|--:|\n| `x|y` | a \\| b |\n| 1 |\nend')).toBe('<div class="sheet" tabindex="0"><table><thead><tr><th class="mid">A</th><th class="end">B</th></tr></thead><tbody><tr><td class="mid"><code>x|y</code></td><td class="end">a | b</td></tr><tr><td class="mid">1</td></tr></tbody></table></div><p>end</p>')
+  expect(html('| A | B |\n|:-:|--:|\n| `x|y` | a \\| b |\n| 1 |\nend')).toBe('<div class="sheet"><table><thead><tr><th class="mid">A</th><th class="end">B</th></tr></thead><tbody><tr><td class="mid"><code>x|y</code></td><td class="end">a | b</td></tr><tr><td class="mid">1</td></tr></tbody></table></div><p>end</p>')
   expect(html('a | b\n- | -\n1 | 2')).toContain('<td>2</td>')
 })
 
@@ -61,7 +61,7 @@ test('only pages on the internet become links', () => {
 
 test('nothing in a message can become HTML of the app', () => {
   const nasty = ['<script>x</script>', '<img src=x onerror=alert(1)>', '[a](https://x.y/"onclick="x)', '[<b onclick=x>](https://x.y)', '```"><img src=x>\n<img src=x>\n```', '|<i onclick=x>|b|\n|-|-|\n|"><svg onload=x>|c|', '- <iframe>', '# <style>', '> <a href="javascript:x">y</a>', '`<b onclick=x>`', 'https://x.y/"><img src=x>', '![<img src=x>](x"><b>)', '- [x] <img src=x>', '~~<u>~~ **<u>** _<u>_']
-  const tag = /<(?:\/?(?:p|strong|i|s|code|h[456]|blockquote|ul|li|table|thead|tbody|tr|th|td|div)|hr|ol(?: start="\d+")?|\/ol|\/a|\/span|\/button|\/pre|li class="todo"|t[hd] class="(?:mid|end)"|div class="(?:code|lang|sheet)"(?: tabindex="0")?|span(?: class="box" role="img" aria-label="(?:To do|Done)"| data-hue="\w+")?|button type="button" data-copy|pre tabindex="0"|a href="https?:[^"<>]*" data-link)>/g
+  const tag = /<(?:\/?(?:p|strong|i|s|code|h[456]|blockquote|ul|li|table|thead|tbody|tr|th|td|div)|hr|ol(?: start="\d+")?|\/ol|\/a|\/span|\/button|\/pre|li class="todo"|t[hd] class="(?:mid|end)"|div class="(?:code|lang|sheet)"|span(?: class="box" role="img" aria-label="(?:To do|Done)"| data-hue="\w+")?|button type="button" data-copy|pre|a href="https?:[^"<>]*" data-link)>/g
   for (const one of [...nasty, nasty.join('\n'), nasty.join(' ')]) for (let end = 1; end <= one.length; end++) for (const open of [true, false]) expect(html(one.slice(0, end), open).replace(tag, ''), one.slice(0, end)).not.toMatch(/[<>]/)
 })
 

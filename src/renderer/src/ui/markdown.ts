@@ -230,7 +230,7 @@ function read(lines: string[], open: boolean, deep = 0): string[] {
       }
       i++
       const language = about.trim().split(/[\s{,:]/)[0]
-      blocks.push(`<div class="code"><div class="lang"><span>${safe(labelOf(language))}</span><button type="button" data-copy>Copy</button></div><pre tabindex="0"><code>${paint(code.join('\n'), language)}</code></pre></div>`)
+      blocks.push(`<div class="code"><div class="lang"><span>${safe(labelOf(language))}</span><button type="button" data-copy>Copy</button></div><pre><code>${paint(code.join('\n'), language)}</code></pre></div>`)
       continue
     }
     const head = headLine.exec(line)
@@ -260,7 +260,7 @@ function read(lines: string[], open: boolean, deep = 0): string[] {
       const top = row(line, 'th', false)
       const rows: string[] = []
       for (i += 2; i < lines.length && lines[i].includes('|') && !blank(lines[i]); i++) rows.push(row(lines[i], 'td', open && i === lines.length - 1))
-      blocks.push(`<div class="sheet" tabindex="0"><table><thead>${top}</thead><tbody>${rows.join('')}</tbody></table></div>`)
+      blocks.push(`<div class="sheet"><table><thead>${top}</thead><tbody>${rows.join('')}</tbody></table></div>`)
       continue
     }
     const item = deep < deepest && itemLine.exec(line)
