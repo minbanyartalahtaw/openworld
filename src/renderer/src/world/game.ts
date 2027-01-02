@@ -52,28 +52,31 @@ export const makeShooter = () => {
   const scene = new THREE.Scene()
   light(scene, renderer).sun.position.set(-3, 5, 5)
   const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 60)
-  const shoot = (thing: THREE.Object3D, middle: THREE.Vector3, reach: number, high = 1.3) => {
+  const draw = (thing: THREE.Object3D, middle: THREE.Vector3, reach: number, high = 1.3) => {
     scene.add(thing)
     camera.position.set(middle.x + reach * 1.4, middle.y + reach * high, middle.z + reach * 5.4)
     camera.lookAt(middle)
     daylight(style.stuff.glow, () => renderer.render(scene, camera))
     scene.remove(thing)
+  }
+  const shoot = (...shot: Parameters<typeof draw>) => {
+    draw(...shot)
     return renderer.domElement.toDataURL()
   }
+  const frame = (w: number, h: number) => {
+    renderer.setSize(w, h)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
   return {
-    icon: (draw: (s: Sculpt) => void) => {
+    icon: (carve: (s: Sculpt) => void) => {
       const s = new Sculpt()
-      draw(s)
+      carve(s)
       const thing = s.done(style.stuff, 0, false)
       const ball = new THREE.Box3().setFromObject(thing).getBoundingSphere(new THREE.Sphere())
       return shoot(thing, ball.center, ball.radius * 1.03)
     },
     view: (thing: THREE.Object3D, reach: number) => {
-      const frame = (w: number, h: number) => {
-        renderer.setSize(w, h)
-        camera.aspect = w / h
-        camera.updateProjectionMatrix()
-      }
       frame(480, 330)
       const picture = shoot(thing, new THREE.Vector3(), reach, 4.2)
       frame(176, 176)
@@ -81,6 +84,21 @@ export const makeShooter = () => {
     },
     face: (person: Person) => shoot(person.root, new THREE.Vector3(0, 1.72, 0), 1),
     figure: (person: Person) => shoot(person.root, new THREE.Vector3(0, 1.35, 0), 1.75),
+    portrait: (person: Person) => shoot(person.root, new THREE.Vector3(0, 1.36, 0), 1.48),
+    /** Draws a character as large as the canvas, turned by `angle`. */
+    stage: (person: Person, angle: number, to: HTMLCanvasElement) => {
+      const [w, h] = [to.clientWidth, to.clientHeight]
+      const pen = to.getContext('2d')
+      if (!w || !h || !pen) return
+      frame(w, h)
+      person.root.rotation.y = angle
+      draw(person.root, new THREE.Vector3(0, 1.36, 0), Math.max(1.5, (1.25 * h) / w), 1.1)
+      const sheet = renderer.domElement
+      to.width = sheet.width
+      to.height = sheet.height
+      pen.drawImage(sheet, 0, 0)
+      frame(176, 176)
+    },
     sharpen: () => renderer.setPixelRatio(2),
     end: () => renderer.dispose()
   }

@@ -13,7 +13,17 @@ export const faceOf = (look: Look) => (icons[look.kind + look.color] ??= shooter
 export const showPlayer = (hero: Hero) => { icons.player = faceOf(style.player(hero)) }
 /** The whole agent with its tool, and the house it lives in. */
 export const figureOf = (look: Look) => (icons[`figure ${look.kind}${look.color}`] ??= shooter.figure(style.makePerson(look)))
-export const heroOf = (hero: Hero) => figureOf(style.player(hero))
+const posed = new Map<Hero, ReturnType<typeof style.makePerson>>()
+const poseOf = (hero: Hero) => {
+  const ready = posed.get(hero)
+  if (ready) return ready
+  const person = style.makePerson(style.player(hero))
+  for (let i = 0; i < 40; i++) person.tick(0.03)
+  posed.set(hero, person)
+  return person
+}
+export const heroOf = (hero: Hero) => (icons[`hero ${hero}`] ??= shooter.portrait(style.makePerson(style.player(hero))))
+export const stageHero = (hero: Hero, angle: number, to: HTMLCanvasElement) => shooter.stage(poseOf(hero), angle, to)
 export const houseOf = (look: Look) => (icons[`house ${look.kind}${look.color}`] ??= shooter.icon((s) => style.house(s, look)))
 export const mansionOf = (color: string) => (icons[`mansion ${color}`] ??= shooter.icon((s) => style.mansion(s, color)))
 export const portraitOf = (item: Decor) => (icons[`portrait ${item}`] ??= shooter.icon(style.icons[item]))
