@@ -1,6 +1,7 @@
 import { atOnceLimits } from './agent-events'
 import { type Good, burnRules, decorLimits, goodNames, isFree, offers, styleNames } from './shop'
 import { packSize, talkKeys } from './speech'
+import { freeSupplies, streetPack, supplies } from './supplies'
 import { limits } from './town'
 
 export interface Chapter { id: string; title: string; about: string; text: string }
@@ -8,6 +9,7 @@ export interface Chapter { id: string; title: string; about: string; text: strin
 const megabytes = (bytes: number): number => bytes / 1_000_000
 const forChannels = styleNames.some((style) => !isFree(style))
 const prices = goodNames.filter((good) => !isFree(good)).sort((a, b) => offers[a].price - offers[b].price).map((good: Good) => `| ${offers[good].name} | ${offers[good].price} |`).join('\n')
+const packs = freeSupplies.map((item) => supplies[item]).map(({ name, base, pack, price }) => `| ${name} | ${base} | ${pack} | ${price} |`).join('\n')
 
 export const manual: Chapter[] = [
   {
@@ -219,17 +221,26 @@ The app asks you before the agent sends, posts, buys or deletes something on a w
 
 Open the **Shop** with its button at the bottom right, or click your Burn at the top right. It has three parts: **Agents** for new agent designs, **Decorations** for the town, with **Things** and **Streets**, and **Group style** for the meeting places of groups${forChannels ? '' : ', which is still empty'}.
 
-Each part shows what is **Purchased** and what is **Unpurchased**. Click one of these two headings to open or fold it. What is free is under **Purchased** from the start.
+Each part is one list. What you have comes first, also what you have from the start. What you can still buy comes after it, with its price in Burn. For the map, the number in the corner of a picture is how many you have left. A ✓ there means that you have it and can use it as often as you like.
 
-A decoration is one piece for each purchase. The Shop and Layout show how many you have left, and **Buy another** brings one more. Erase one in Layout and you can place it again. Agent designs, main characters${forChannels ? ', group styles' : ''} and streets are bought once and then used as often as you like.
+Everything for the map has a number: trees, flowers, lamps, streets and what you buy. The Shop and Layout show how many you have left. Erase one in Layout and you can place it again.
+
+- Simple things and the first six streets: you start with enough for a town with 10 agent houses. For a bigger town you buy more. Click one in the Shop, and the button under its picture buys a pack of more. The second table below shows all of them.
+- Decorations from the Shop: one purchase is one piece, and **Buy another** brings one more.
+- Streets from the Shop: one purchase is ${streetPack} squares, enough for one street across the whole map. Buy the same one again for ${streetPack} more.
+- Agent designs${forChannels ? ', group styles' : ''} and main characters: bought once and then used as often as you like.
 
 **Place in town** takes you to **Layout** to put it somewhere, or to draw with a street you bought. An agent design is a new look together with its house. Choose it under **Appearance** in the Settings of an agent, or when you create one.${forChannels ? ' A meeting place is chosen in the Settings of a group.' : ''}
 
-Your own character is not in the Shop. Press the three dots on **Find me** in the town, then **Change character**. The page **Your character** shows all of them. Buy one with Burn once, then press **Use** to change into it, right away. The one you are now says **In use**. The **Explorer** is free, and you can change back at any time.
+Your own character is not in the Shop. Press the three dots on **Find me** in the town, then **Change character**. The page **Your character** shows all of them. Click one to see it large, and drag it to turn it around. **Buy** it with Burn once, then press **Use** to change into it, right away. The one you are now says **In use**. The **Explorer** is free, and you can change back at any time.
 
 | Thing | Burn |
 |---|---|
-${prices}`
+${prices}
+
+| On the map | You start with | One pack | Burn for a pack |
+|---|---|---|---|
+${packs}`
   },
   {
     id: 'layout', title: 'Layout', about: 'Move houses, draw streets and decorate your town.',
