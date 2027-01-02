@@ -1,4 +1,4 @@
-import { atOnceLimits } from './agent-events'
+import { atOnceLimits, chainLimits } from './agent-events'
 import { type Good, burnRules, decorLimits, goodNames, isFree, offers, styleNames } from './shop'
 import { packSize, talkKeys } from './speech'
 import { freeSupplies, streetPack, supplies } from './supplies'
@@ -103,10 +103,10 @@ Before something risky the agent shows a card and waits. **Allow once** lets it 
 
 ## Agents work together
 
-An agent can write to other agents when that helps with your work. To be asked first, turn on **Ask me before messaging other agents** in its Settings.`
+An agent can write to other agents when that helps with your work. The chapter Agents who ask each other tells you more.`
   },
   {
-    id: 'channels', title: 'Groups', about: 'Team chats where several agents work together.',
+    id: 'channels', title: 'Groups', about: 'Team chats where a group of agents works together.',
     text: `A group is a chat with several agents. In the town it is a round meeting place. Older versions of the app called it a channel.
 
 - **Make one:** open **Groups**, then **New group**. Give it a name, say what it is for, and choose the members, up to ${limits.members}. You can have ${limits.channels} groups.
@@ -115,6 +115,55 @@ An agent can write to other agents when that helps with your work. To be asked f
 - **Files** you attach in a group go to the shared folder, so all agents can open them.
 
 To change or delete a group, open it and press **Settings**. If there is no room for a new one on the map, make room in **Layout**.`
+  },
+  {
+    id: 'teamwork', title: 'Agents who ask each other', about: 'How one agent gets help from another, what it can see, and when this stops.',
+    text: `You give the work to one agent. When another one knows more about a part of it, your agent asks that one and puts the answers together for you. You can also say it: *ask Bo for the prices, then write the letter*.
+
+- **Ask in the town or in Chats:** it works the same in both. In a group, the lead asks only the members of that group.
+- **What the other agent sees:** only the text that was sent to it, and not your chat. It uses its own instructions, memories and skills.
+- **Files:** an agent cannot open the own folder of another one. Files for each other go into the **Shared folder**.
+- **Several at once:** your agent can ask more than one. It goes on when all the answers are there.
+- **See it happen:** the chat shows who was asked. In the house of an agent, the **Tasks** board shows its work and who it came from.
+
+## When it stops
+
+So that agents never talk to each other without an end, the app stops when
+
+- a request was passed on ${chainLimits.hops} times in a row
+- two agents wrote to each other ${chainLimits.pair} times about the same task
+- the agents worked for ${chainLimits.minutes} minutes on one message
+- the cost reaches **Most one message may cost**. All agents who help with a message count together.
+
+Then your agent finishes with what it has, and the chat says why.
+
+## Stay in control
+
+Turn on **Ask me before messaging other agents** in the **Settings** of an agent, and it waits for your yes each time. **Stop** in the chat ends the whole task, with all the agents who help.`
+  },
+  {
+    id: 'group-memory', title: 'What a group remembers', about: 'How a team chat is kept in mind, and whose memories count there.',
+    text: `A group has no list of memories of its own. It knows what was said in its chat, and each member brings what it remembers itself.
+
+| What | Who knows it in the group |
+|---|---|
+| The name of the group and what it is for | All members |
+| The newest messages | Every member who works on your message |
+| Older messages | The same members, as a short summary that the app writes |
+| The memories of an agent | Only that agent |
+| Files you attach in the group | All agents, because they go to the shared folder |
+
+- **The lead** can save a memory when you tell it something that matters later. It keeps it as its own, and the other members do not get it.
+- **The other members** can look up what they remember, but they save nothing while they work for the lead.
+- **Your own talk** with an agent stays there. The group does not see it.
+
+## When all members should know something
+
+- Write it into what the group is for, in the **Settings** of the group. This is best for short things that are always true.
+- Put a file into the **Shared folder** and name it in your message.
+- For a way of working, make a skill for everybody. See the chapter Skills.
+
+A summary keeps decisions, names and open questions, but not every word. Say important things again when they are old.`
   },
   {
     id: 'houses', title: 'Houses', about: 'What is inside your house, an agent’s house and the Library building.',
@@ -194,6 +243,36 @@ A new agent starts with **Full computer**. If you do not need that, choose **Own
 - **Step limit** is how many steps fit in one answer.
 
 Risky things always ask you first, such as deleting files outside its own folders, installing for the whole computer or using \`sudo\`. While an agent works, its chat says **Working** and what it does right now, with the command it runs. Finished commands stay in a **Terminal** box with **Done** or **Failed**. Click one to see what came out.`
+  },
+  {
+    id: 'coding', title: 'Coding with an agent', about: 'Let an agent write, run and test a program or a website.',
+    text: `An agent can write a program, run it, read the errors and repair them. You need no agent of a special kind. Say what you want to have at the end.
+
+## Before you start
+
+1. Open the **Settings** of the agent and look under **Terminal**. Choose **Full computer** to open a website the agent made in your own browser. **Own folders** is safer, and enough for programs that only work with files.
+2. To work on a project you already have, press **Add a folder** and choose **Can change**. With **Look only** the agent can read it but not change it.
+3. Write lasting wishes in **Instructions**, for example: *Run the tests before you say that it is done.*
+
+## Ask for it
+
+> Make a small web page with a list of my plants. Start it, and tell me the address to open.
+
+- Every new project gets a folder of its own inside the folder of the agent. You find the files in the **Library**.
+- One command may take up to 10 minutes. Servers and other long jobs run in the background. They end when you press **Stop** or close the app.
+- The chat shows each command in a **Terminal** box. Click it to see what came out.
+- Programs the work needs, such as Node or Python, must be on your computer. The agent tells you when one is missing.
+
+## What it asks you first
+
+Deleting files outside its own folders, \`git push\`, publishing, installing for the whole computer and \`sudo\` always wait for your **Allow once**. With **Full computer**, changing a file outside its folders does too. Read the command on the card, and press **Deny** when you are not sure.
+
+## When it takes long
+
+- Give one step at a time, and try the result before the next one.
+- A bigger model and more **Thinking** help with hard problems, but use more.
+- When the agent stops because of **Step limit** or **Most one message may cost**, write *go on* or raise the limit.
+- Ask it to use git in the project, so you can go back to an older state.`
   },
   {
     id: 'browser', title: 'Browser and web search', about: 'Searching the web, the agent’s own web browser, and signing in to websites.',
