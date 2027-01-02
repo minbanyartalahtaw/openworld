@@ -4,7 +4,7 @@ import { type Walk, textSizes } from '../../../shared/agent-events'
 import type { Time } from '../../../shared/town'
 import { statusWords } from '../state/live'
 import { brains } from '../state/mind'
-import { type Resident, clock, mine, residents } from '../state/town'
+import { type Resident, clock, mine, ownerAt, residents } from '../state/town'
 import { Design } from './design'
 import { type Item, Many } from './many'
 import { Pace } from './pace'
@@ -14,7 +14,7 @@ import { type Person, style } from './style'
 import { player } from './style/looks'
 import { type V2, Sculpt, isMesh, random } from './style/shapes'
 import { Sky, daylight, paintPools } from './time'
-import { type Place, Village } from './village'
+import { type Place, Village, signOf } from './village'
 
 export type Scene = 'village' | 'room'
 export const twice = 450
@@ -24,7 +24,7 @@ interface Mover { person: Person; look: Resident; path: V2[]; spot: string; seat
 /** Where an agent goes because of its work: whom it still visits, and whose answers it waits for there. */
 interface Trip { next: string[]; waits: Set<string>; out: boolean; rest: number }
 const noTrip = (): Trip => ({ next: [], waits: new Set(), out: false, rest: 0 })
-interface Tag { el: HTMLElement; note: HTMLElement; at: () => THREE.Vector3; where: Scene; pick: Pick | undefined }
+interface Tag { el: HTMLElement; name: HTMLElement; note: HTMLElement; at: () => THREE.Vector3; where: Scene; pick: Pick | undefined }
 
 /** What an agent does for you. Everything else it does, such as walking around, counts as resting. */
 export type Job = 'wait' | 'work' | 'alert' | 'stuck'
@@ -119,6 +119,7 @@ export class Game {
   private leaving = false
   private outside: V2 = [0, 0]
   private floor: THREE.Mesh
+  private names: Tag[] = []
   private tags: Tag[] = []
   private focus = new THREE.Vector3(0, 0, 3)
   private zoom = 1.05
@@ -233,7 +234,7 @@ export class Game {
       el.append(tip)
     }
     this.layer.append(el)
-    const tag: Tag = { el, note, at, where, pick }
+    const tag: Tag = { el, name, note, at, where, pick }
     this.tags.push(tag)
     return tag
   }
@@ -251,7 +252,7 @@ export class Game {
     this.movers.forEach((m) => m.person.root.removeFromParent())
     this.live.clear()
     this.sorted = 9
-    this.untag((tag) => tag.where === 'village' && tag.pick?.id !== 'player')
+    this.untag((tag) => tag.where === 'village' && tag.pick !== undefined && tag.pick.id !== 'player')
     this.crowd.forEach((c) => c.end())
     this.movers = residents.filter((r) => this.placeOf(`home-${r.id}`)).map((look) => {
       const i = look.slot
@@ -872,6 +873,7 @@ export class Game {
       this.down = null
       canvas.style.cursor = 'default'
     })
+    canvas.addEventListener('pointerleave', () => { this.design.over = null })
     canvas.addEventListener('pointercancel', () => {
       this.design.cancel()
       this.down = null
@@ -1242,25 +1244,45 @@ export class Game {
     this.place()
   }
 
+  /** In Layout, the names of what the mouse is over, what you clicked and what you move. */
+  private nameTags() {
+    const labels = this.designing ? this.design.labels : []
+    while (this.names.length < labels.length) this.names.push(this.tag('', 'whose', () => new THREE.Vector3(), 'village'))
+    this.names.forEach((tag, n) => {
+      const label = labels[n]
+      tag.el.hidden = !label
+      if (!label) return
+      const { name, at, color } = signOf(label)
+      if (tag.name.textContent !== name) tag.name.textContent = name
+      if (tag.note.textContent !== label.note) tag.note.textContent = label.note
+      tag.el.classList.toggle('no', !label.ok)
+      tag.el.style.setProperty('--team', color)
+      tag.at = () => at.clone()
+    })
+    return { tags: this.names.slice(0, labels.length), refs: labels.map(({ ref }) => (ref.startsWith('h') ? `home-${ownerAt(Number(ref.slice(1)))?.id}` : ref)) }
+  }
+
   private place() {
+    const names = this.nameTags()
     const where = this.scene
     this.layer.classList.toggle('far', where === 'village' && this.zoom > 2.4)
     const boxes: { l: number; r: number; t: number; b: number }[] = []
+    const panels = names.tags.length ? [...document.querySelectorAll<HTMLElement>('.planner :is(.plate, .files, .tray)')].map((el) => ({ el, box: el.getBoundingClientRect() })) : []
     const same = (a: Pick | null, b: Pick) => a?.id === b.id && a.kind === b.kind
     const time = performance.now()
     const glows = ({ pick }: Tag) => Boolean(pick && (this.glowing.get(`${pick.kind} ${pick.id}`) ?? 0) > time)
-    const lit = (tag: Tag) => Boolean(tag.pick && (same(this.hover, tag.pick) || same(this.picked, tag.pick))) || glows(tag)
+    const lit = (tag: Tag) => Boolean(tag.pick && (same(this.hover, tag.pick) || same(this.picked, tag.pick))) || names.tags.includes(tag) || glows(tag)
     const shown = this.tags.map((tag) => {
       tag.el.classList.toggle('glow', glows(tag))
       tag.el.classList.toggle('picked', Boolean(!this.designing && tag.pick?.kind === 'place' && same(this.picked, tag.pick)))
-      let wanted = tag.where === where && !(this.designing && tag.pick?.kind === 'person')
+      let wanted = tag.where === where && (tag.pick || where !== 'village' ? !(this.designing && (tag.pick?.kind === 'person' || names.refs.includes(tag.pick?.id ?? ''))) : names.tags.includes(tag))
       if (wanted && where === 'village' && !lit(tag)) {
         if (tag.pick!.kind === 'person') wanted = tag.pick!.id === 'player' || this.statusOf(tag.pick!.id) === 'alert' || this.terminals.has(tag.pick!.id) || [...this.live].some((m) => m.tag === tag)
         else wanted = tag.pick!.id in sites || tag.el.classList.contains('meeting') || (this.small || this.designing) && tag.el.classList.contains('shared')
       }
       const p = wanted ? tag.at().project(this.camera) : null
       const [x, y] = p ? [((p.x + 1) / 2) * this.rect.w, ((1 - p.y) / 2) * this.rect.h] : [0, 0]
-      const hidden = !p || x < -80 || x > this.rect.w + 80 || y < 0 || y > this.rect.h + 40
+      const hidden = !p || x < -80 || x > this.rect.w + 80 || y < (names.tags.includes(tag) ? -120 : 0) || y > this.rect.h + 40
       if (tag.el.hidden !== hidden) tag.el.hidden = hidden
       return { tag, x, y, hidden }
     }).filter((s) => !s.hidden)
@@ -1288,6 +1310,16 @@ export class Game {
         const spot = this.placeOf(tag.pick!.id)
         if (top < 160 && spot) top = ((1 - new THREE.Vector3(spot.at[0], 0, spot.at[1] + spot.half * 1.9).project(this.camera).y) / 2) * this.rect.h + 8
         if (Math.abs(x - this.rect.w / 2) < 250 + w / 2) top = Math.min(top, this.rect.h - 200 - h)
+      }
+      if (names.tags.includes(tag)) {
+        x = Math.min(this.rect.w - w / 2 - 10, Math.max(w / 2 + 10, x))
+        top = Math.max(10, top)
+        for (const { el, box } of panels) {
+          if (x - w / 2 > box.right + 8 || x + w / 2 < box.left - 8 || top > box.bottom + 8 || top + h < box.top - 8) continue
+          if (el.matches('.plate')) x = box.right + w / 2 + 12
+          else if (el.matches('.files')) x = box.left - w / 2 - 12
+          else top = box.top - h - 12
+        }
       }
       const must = lit(tag) || tag.pick?.kind !== 'person' || tag.pick.id === 'player' || tag.el.dataset.mood === 'alert'
       const cover = !must && boxes.some((b) => x - w / 2 < b.r && x + w / 2 > b.l && top < b.b && top + h > b.t)

@@ -117,13 +117,7 @@ export const startUi = (game: Game) => {
   const planner = startPlanner(game, hud, maps, () => {
     frame()
     tally()
-  }, (ref, fresh) => {
-    const lot = Number(ref.slice(1))
-    if (fresh) return agents.create(lot)
-    const c = channels.find((o) => o.id === ref)
-    if (c) team.remove(c)
-    else agents.remove(ownerAt(lot)!)
-  }, (ref) => {
+  }, (lot) => agents.create(lot), (ref) => {
     if (ref === 'mine') return { icon: pic('house'), name: 'My house' }
     if (ref === 'library') return { icon: pic('library'), name: 'Library' }
     const c = channels.find((o) => o.id === ref)

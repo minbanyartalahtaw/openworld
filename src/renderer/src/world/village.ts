@@ -32,6 +32,24 @@ export const ghost = (ref: string) => {
   return s.done(style.stuff, 2.2, false)
 }
 
+/** Whose place it is, in words. */
+export const whose = (ref: string) => {
+  if (ref in now.plan.sites) return ref === 'mine' ? 'My house' : 'Library'
+  const channel = channels.find((c) => c.id === ref)
+  const owner = ownerAt(Number(ref.slice(1)))
+  return channel?.name ?? (owner ? `${owner.name}'s house` : 'Empty place')
+}
+const tallOf = (ref: string) => {
+  if (ref in now.plan.sites) return ref === 'mine' ? 5.4 : 4.6
+  const owner = ownerAt(Number(ref.slice(1)))
+  return ref.startsWith('c-') ? 3.2 : owner ? style.roofOf(owner.kind) : 0.4
+}
+/** What a name over a building in Layout needs: the words, the color and where it floats. */
+export const signOf = ({ ref, x, z }: { ref: string; x: number; z: number }) => ({
+  name: whose(ref), at: new THREE.Vector3(x, tallOf(ref), z),
+  color: channels.find((c) => c.id === ref)?.color ?? ownerAt(Number(ref.slice(1)))?.color ?? '#8a5a35'
+})
+
 export const headcount = ({ members }: Channel) => `${members.length} ${members.length === 1 ? 'member' : 'members'}`
 const ringOf = (r: number, n: number) => Array.from({ length: n }, (_, i): V2 => {
   const angle = 0.6 + (n > 1 ? i / (n - 1) : 0.5) * (Math.PI * 2 - 1.2)
@@ -166,8 +184,8 @@ export class Village {
       return { at: [spot.x, spot.z] as V2, turn: spot.turn, half, door: place(spot, [lane, front]), stands: stands.map((s) => place(spot, s)), joined: Boolean(path) }
     }
     const places: Place[] = [
-      { id: 'mine', name: 'My house', about: 'Notes, agents, groups and settings', top: 5.4, number: 0, ...settle('mine', plan.sites.mine, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
-      { id: 'library', name: 'Library', about: 'Files your agents made', top: 4.6, number: 0, ...settle('library', plan.sites.library, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
+      { id: 'mine', name: 'My house', about: 'Notes, agents, groups and settings', top: tallOf('mine'), number: 0, ...settle('mine', plan.sites.mine, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
+      { id: 'library', name: 'Library', about: 'Files your agents made', top: tallOf('library'), number: 0, ...settle('library', plan.sites.library, 0, 2.95, 0.7, 2.15, [-1.7, 1.7, -3.3, 3.3].map((x) => [x, 3.25])) },
       ...residents.filter((r) => !plan.away.has(`h${r.slot}`)).map((owner): Place => {
         const lane = doorX[owner.kind] ?? 0
         return { id: `home-${owner.id}`, name: `${owner.name}'s house`, about: `House ${owner.slot + 1}. ${owner.trait}`, top: style.roofOf(owner.kind), number: owner.slot + 1, owner, ...settle(`h${owner.slot}`, plan.homes[owner.slot], lane, 2.25, 0.52, 1.45, [[lane - 1.45, 2.15], [lane - 2.55, 2.5]]) }

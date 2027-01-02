@@ -52,8 +52,22 @@ export const taken = (plan: Plan) => {
   return map
 }
 
-export const fits = (plan: Plan, ref: string, x: number, z: number, busy = taken(plan)) =>
-  cellsOf(x, z, sizeOf(ref)).map(([i, j]) => ({ i, j, ok: i > 0 && j > 0 && i < cols - 1 && j < rows - 1 && !plan.roads.has(key(i, j)) && (busy.get(key(i, j)) ?? ref) === ref }))
+/** The squares a building needs when you put it somewhere by hand. Only other buildings and the edge are in its way. `gone`: a street or a decoration there makes room. */
+export const landing = (plan: Plan, ref: string, x: number, z: number, busy = taken(plan)) => cellsOf(x, z, sizeOf(ref)).map(([i, j]) => {
+  const k = key(i, j)
+  const there = busy.get(k)
+  return { i, j, ok: i > 0 && j > 0 && i < cols - 1 && j < rows - 1 && (there ?? ref) === ref, gone: !there && (plan.roads.has(k) || plan.decor.has(k)) }
+})
+/** The same for places the app finds by itself: it never builds on a street. */
+export const fits = (plan: Plan, ref: string, x: number, z: number, busy = taken(plan)) => landing(plan, ref, x, z, busy).map(({ i, j, ok }) => ({ i, j, ok: ok && !plan.roads.has(key(i, j)) }))
+/** Puts a building down and takes away the streets and decorations under it. */
+export const buildAt = (plan: Plan, ref: string, spot: Spot) => {
+  settleAt(plan, ref, spot)
+  for (const c of cellsOf(spot.x, spot.z, sizeOf(ref))) {
+    plan.roads.delete(key(...c))
+    plan.decor.delete(key(...c))
+  }
+}
 
 export const place = ({ x, z, turn }: Spot, [a, b]: V2): V2 => {
   const [c, s] = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn]

@@ -1,10 +1,11 @@
 import { type Decor, type Street, freeDecor, freeStreets } from '../../../shared/town'
-import { channels, ownerAt, save as store } from '../state/town'
+import { ownerAt, save as store } from '../state/town'
 import { leftOf, leftText, mayPave, mayPlace, onlyMine } from '../state/purse'
 import type { Brush, Tool } from '../world/design'
 import type { Game } from '../world/game'
 import { decors, isStreet, now, read, streets, write } from '../world/plan'
-import { pic } from './html'
+import { whose } from '../world/village'
+import { pic, safe } from './html'
 import { pavingOf } from './icons'
 import type { Layouts } from './layouts'
 
@@ -24,7 +25,7 @@ const placing = 'Click a thing in the tray, then click the grass. Or drag it fro
 const part = (title: string, body: string, side = '') => `<section class="part"><header><h3>${title}</h3>${side}</header>${body}</section>`
 const plain = (text: string, act: string, off = false, tone = 'plain') => `<button class="btn ${tone}" data-act="${act}" ${off ? 'disabled' : ''}><span>${text}</span></button>`
 
-export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChange: () => void, onPlace: (ref: string, add: boolean) => void, card: (ref: string) => { icon: string; name: string }) => {
+export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChange: () => void, onBuild: (lot: number) => void, card: (ref: string) => { icon: string; name: string }) => {
   const { design } = game
   const box = document.createElement('div')
   box.className = 'planner'
@@ -56,13 +57,14 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
     const stock = design.tray
     if (asking && stock.length) return `<p>${things(stock.length)}. Everything needs a place before you finish.</p>${plain('Place all for me', 'seat', false, 'go')}${plain('Keep editing', 'keep')}`
     const lot = lotOf(design.picked)
-    const extra = !design.picked ? '' : lot >= 0 && !ownerAt(lot) ? plain('Create New Agent here', 'build', false, 'go') : lot >= 0 || channels.some((c) => c.id === design.picked) ? plain(lot >= 0 ? 'Delete agent' : 'Delete group', 'remove', false, 'stop') : ''
+    const extra = lot >= 0 && !ownerAt(lot) ? plain('Create New Agent here', 'build', false, 'go') : ''
+    const name = design.picked ? `<b class="whom">${safe(whose(design.picked))}</b>` : ''
     const away = design.picked ? plain(lot >= 0 && !ownerAt(lot) ? 'Remove this place' : 'Put in tray', 'store', false, 'main') : ''
     if (design.tool === 'move' && stock.length) return `<div class="chips stock">${stock.map((ref) => {
       const { icon, name } = card(ref)
       return `<button class="pickme model" data-stock="${ref}" aria-pressed="${design.held === ref}">${icon}<span>${name}</span></button>`
-    }).join('')}</div>${plain('Turn', 'turn', !design.picked && !design.held, 'info')}${away}${extra}${design.picked ? '' : plain('Place all for me', 'seat')}`
-    if (design.tool === 'move') return design.picked ? `${plain('Turn', 'turn', false, 'info')}${away}${extra}` : ''
+    }).join('')}</div>${name}${plain('Turn', 'turn', !design.picked && !design.held, 'info')}${away}${extra}${design.picked ? '' : plain('Place all for me', 'seat')}`
+    if (design.tool === 'move') return design.picked ? `${name}${plain('Turn', 'turn', false, 'info')}${away}${extra}` : ''
     if (design.tool === 'erase') return eraseParts()
     return design.tool === 'street' ? streetParts() : decorParts()
   }
@@ -153,8 +155,7 @@ export const startPlanner = (game: Game, hud: HTMLElement, maps: Layouts, onChan
     store: () => design.store(),
     keep: draw,
     done: () => { toggle(false) }, save, load,
-    remove: () => design.picked && onPlace(design.picked, false),
-    build: () => design.picked && onPlace(design.picked, true)
+    build: () => { if (lotOf(design.picked) >= 0) onBuild(lotOf(design.picked)) }
   }
 
   box.addEventListener('click', (e) => {

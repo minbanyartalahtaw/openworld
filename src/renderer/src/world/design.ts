@@ -4,13 +4,15 @@ import { decorLimits, goodOf } from '../../../shared/shop'
 import { roomFor } from '../state/purse'
 import { ownerAt } from '../state/town'
 import { clearPlan, seatAll, settleSpots, trayOf } from './homes'
-import { type Plan, type Rect, cellAt, cell, cellsOf, cols, decors, fits, inside, key, middle, now, place, placed, putAway, room, rows, settleAt, sizeOf, spotOf, taken } from './plan'
+import { type Plan, type Rect, buildAt, cellAt, cell, cellsOf, cols, decors, inside, key, landing, middle, now, place, placed, putAway, room, rows, sizeOf, spotOf, taken } from './plan'
 import { type V2, isMesh } from './style/shapes'
 import { ghost, laneOf } from './village'
 
 export type Tool = 'move' | 'street' | 'decor' | 'erase'
 export type Brush = 'thin' | 'wide' | 'area'
-type Mark = { i: number; j: number; ok: boolean }
+type Mark = { i: number; j: number; ok: boolean; gone?: boolean }
+/** A name to show over a building or an empty place. */
+export interface Label { ref: string; x: number; z: number; note: string; ok: boolean }
 
 const copy = (plan: Plan): Plan => ({
   roads: new Map(plan.roads), decor: new Map(plan.decor), homes: plan.homes.map((h) => ({ ...h })), spots: new Map([...plan.spots].map(([k, s]) => [k, { ...s }])),
@@ -18,6 +20,14 @@ const copy = (plan: Plan): Plan => ({
   sites: Object.fromEntries(Object.entries(plan.sites).map(([k, s]) => [k, { ...s }])) as Plan['sites']
 })
 const most = 6000
+const colors = { good: new THREE.Color('#ffdf3d'), bad: new THREE.Color('#ff4a3a'), gone: new THREE.Color('#ff9a1f') }
+const noteOf = (marks: Mark[]) => {
+  if (marks.some(({ ok }) => !ok)) return 'No room here'
+  const cells = marks.filter(({ gone }) => gone).map(({ i, j }) => key(i, j))
+  const things = cells.flatMap((k) => now.plan.decor.get(k) ?? [])
+  const list = [cells.some((k) => now.plan.roads.has(k)) ? 'street' : '', things.length > 1 ? `${things.length} decorations` : things.length ? decors[things[0]] : ''].filter(Boolean)
+  return list.length ? `Removes: ${list.join(', ')}` : ''
+}
 const full = (item: Decor) => (goodOf(item) ? `The town is full: ${decorLimits.shop} things from the Shop. Erase one to place another.` : `The town is full: ${decorLimits.free} free decorations. Erase one to place another.`)
 
 export class Design {
@@ -29,6 +39,7 @@ export class Design {
   picked: string | null = null
   note = ''
   grab: string | null = null
+  over: string | null = null
   onBuild: () => void = () => {}
   onState: () => void = () => {}
   private past: Plan[] = []
@@ -37,8 +48,8 @@ export class Design {
   private cells: THREE.InstancedMesh
   private free = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.7, 3.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.32, depthWrite: false }), room)
   private stroke: { from: V2; last: V2; cells: Map<number, V2> } | null = null
-  private carry: { ref: string; from: V2; spot: Spot; to: Spot; ok: boolean; body: THREE.Group; moved: boolean } | null = null
-  private hand: { ref: string; spot: Spot; ok: boolean; body: THREE.Group } | null = null
+  private carry: { ref: string; from: V2; spot: Spot; to: Spot; ok: boolean; note: string; body: THREE.Group; moved: boolean } | null = null
+  private hand: { ref: string; spot: Spot; ok: boolean; note: string; body: THREE.Group } | null = null
   private landing = false
 
   constructor() {
@@ -60,6 +71,13 @@ export class Design {
   get canRedo() { return this.next.length > 0 }
   get held() { return this.hand?.ref ?? null }
   get tray() { return trayOf(now.plan) }
+  /** Whose place it is: what you drag or hold, else what the mouse is over and what you clicked. */
+  get labels(): Label[] {
+    const { carry, hand } = this
+    if (carry?.moved) return [{ ref: carry.ref, x: carry.to.x, z: carry.to.z, note: carry.note, ok: carry.ok }]
+    if (hand?.body.visible) return [{ ref: hand.ref, x: hand.spot.x, z: hand.spot.z, note: hand.note, ok: hand.ok }]
+    return [...new Set([this.over, this.picked])].filter((ref) => ref !== null && placed(now.plan, ref)).map((ref) => ({ ref: ref!, x: spotOf(now.plan, ref!).x, z: spotOf(now.plan, ref!).z, note: '', ok: true }))
+  }
 
   start() {
     this.busy = taken(now.plan)
@@ -69,7 +87,7 @@ export class Design {
 
   stop() {
     this.drop()
-    this.picked = null
+    this.picked = this.over = null
     this.root.visible = false
   }
 
@@ -110,7 +128,7 @@ export class Design {
       body.rotation.y = (spot.turn * Math.PI) / 2
       body.visible = false
       this.root.add(body)
-      this.carry = { ref, from: at, spot, to: { ...spot }, ok: true, body, moved: false }
+      this.carry = { ref, from: at, spot, to: { ...spot }, ok: true, note: '', body, moved: false }
       return true
     }
     this.stroke = { from: at, last: at, cells: new Map() }
@@ -126,9 +144,10 @@ export class Design {
       const [x, z] = [near(carry.spot.x + at[0] - carry.from[0]), near(carry.spot.z + at[1] - carry.from[1])]
       carry.moved ||= x !== carry.spot.x || z !== carry.spot.z
       if (!carry.moved) return
-      const marks = fits(now.plan, carry.ref, x, z, this.busy)
+      const marks = landing(now.plan, carry.ref, x, z, this.busy)
       Object.assign(carry.to, { x, z })
       carry.ok = marks.every((m) => m.ok)
+      carry.note = noteOf(marks)
       carry.body.visible = true
       carry.body.position.set(x, 0.15, z)
       return this.paint(marks)
@@ -149,7 +168,7 @@ export class Design {
     const { carry, stroke } = this
     if (this.landing) return this.land()
     this.cancel()
-    if (carry?.moved && carry.ok) this.change((plan) => { Object.assign(spotOf(plan, carry.ref), carry.to) })
+    if (carry?.moved && carry.ok) this.change((plan) => buildAt(plan, carry.ref, carry.to))
     else if (stroke) {
       const cells = [...stroke.cells.values()].filter(([i, j]) => this.can(i, j)).map(([i, j]) => key(i, j))
       const { tool, street, decor } = this
@@ -181,7 +200,7 @@ export class Design {
     body.rotation.y = (turn * Math.PI) / 2
     body.visible = false
     this.root.add(body)
-    this.hand = { ref, spot: { x: 0, z: 0, turn }, ok: false, body }
+    this.hand = { ref, spot: { x: 0, z: 0, turn }, ok: false, note: '', body }
     this.onState()
   }
 
@@ -201,7 +220,7 @@ export class Design {
     const { ref, spot } = hand
     const line = this.tray
     const next = line[line.indexOf(ref) + 1] ?? line.find((r) => r !== ref)
-    this.change((plan) => settleAt(plan, ref, spot))
+    this.change((plan) => buildAt(plan, ref, spot))
     if (next) this.hold(next, spot.turn)
     else this.drop()
     this.picked = next ? null : ref
@@ -233,8 +252,9 @@ export class Design {
     const near = (v: number) => Math.round(v / cell) * cell
     const { ref, spot, body } = hand
     Object.assign(spot, { x: near(at[0]), z: near(at[1]) })
-    const marks = fits(now.plan, ref, spot.x, spot.z, this.busy)
+    const marks = landing(now.plan, ref, spot.x, spot.z, this.busy)
     hand.ok = marks.every((m) => m.ok)
+    hand.note = noteOf(marks)
     body.visible = true
     body.position.set(spot.x, 0.15, spot.z)
     const [i, j] = cellAt(...place(spot, [laneOf(ref), sizeOf(ref) + 1]))
@@ -249,7 +269,7 @@ export class Design {
     return open.map(({ i, j, ok }) => ({ i, j, ok: ok && (fine.has(key(i, j)) || decor.get(key(i, j)) === this.decor) }))
   }
 
-  private warn(text = 'No room there. Yellow squares are free, red squares are taken.') {
+  private warn(text = 'No room there. Red squares are taken.') {
     this.note = text
     this.onState()
     this.note = ''
@@ -273,6 +293,7 @@ export class Design {
   }
 
   hover(at: V2, ref: string | null) {
+    this.over = ref
     if (this.grab && this.grab !== this.held) this.hold(this.grab)
     if (this.hand) {
       if (!ref || this.grab) return this.aim(at)
@@ -383,13 +404,13 @@ export class Design {
     this.free.count = open.length
     open.forEach(({ x, z }, n) => this.free.setMatrixAt(n, at.makeTranslation(x, 0.09, z)))
     this.free.instanceMatrix.needsUpdate = true
-    const [good, bad] = [new THREE.Color('#ffdf3d'), new THREE.Color('#ff4a3a')]
     const wipe = this.tool === 'erase'
+    const stuck = this.labels.some((label) => !label.ok)
     this.cells.count = Math.min(most, marks.length)
-    marks.slice(0, most).forEach(({ i, j, ok }, n) => {
+    marks.slice(0, most).forEach(({ i, j, ok, gone }, n) => {
       const [x, z] = middle(key(i, j))
       this.cells.setMatrixAt(n, at.makeTranslation(x, 0.12, z))
-      this.cells.setColorAt(n, ok !== wipe ? good : bad)
+      this.cells.setColorAt(n, stuck || ok === wipe ? colors.bad : gone ? colors.gone : colors.good)
     })
     this.cells.instanceMatrix.needsUpdate = true
     if (this.cells.instanceColor) this.cells.instanceColor.needsUpdate = true
