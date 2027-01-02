@@ -1,7 +1,7 @@
 {
   "name": "openworld",
   "productName": "Open World",
-  "version": "0.1.0-beta.6",
+  "version": "0.1.0-beta.7",
   "private": true,
   "description": "Local AI agents living in a cozy 3D town.",
   "author": "Open World",
