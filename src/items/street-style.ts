@@ -87,7 +87,7 @@ const rainbow = ['#ff6b6b', '#ff9f45', '#ffd93d', '#8fd957', '#43c6a4', '#4aa8f0
 
 export const streetStyles: StreetStyles = {
   stepping: { base: c.grass, curb: false, draw: (g, dice) => spread(g, dice, 4, (roll) => stone(g, roll), 0.12) },
-  leaves: { base: '#b98a55', curb: false, draw: (g, dice) => {
+  leaves: { base: '#b98a55', curb: true, draw: (g, dice) => {
     daub(g, dice, 120, ['rgba(222,176,118,.5)', 'rgba(150,100,55,.3)'], 14, 60)
     spread(g, dice, 9, (roll) => leaf(g, roll))
   } },
