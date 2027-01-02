@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import type { Decor, Spot, Street } from '../../../shared/town'
 import { decorLimits, goodOf } from '../../../shared/shop'
-import { roomFor } from '../state/purse'
+import { leftOf, roomFor } from '../state/purse'
 import { ownerAt } from '../state/town'
 import { clearPlan, seatAll, settleSpots, trayOf } from './homes'
-import { type Plan, type Rect, buildAt, cellAt, cell, cellsOf, cols, decors, inside, key, landing, middle, now, place, placed, putAway, room, rows, sizeOf, spotOf, taken } from './plan'
+import { type Plan, type Rect, buildAt, cellAt, cell, cellsOf, cols, decors, inside, key, landing, middle, now, place, placed, putAway, room, rows, sizeOf, spotOf, streets, taken } from './plan'
 import { type V2, isMesh } from './style/shapes'
 import { ghost, laneOf } from './village'
 
@@ -28,7 +28,7 @@ const noteOf = (marks: Mark[]) => {
   const list = [cells.some((k) => now.plan.roads.has(k)) ? 'street' : '', things.length > 1 ? `${things.length} decorations` : things.length ? decors[things[0]] : ''].filter(Boolean)
   return list.length ? `Removes: ${list.join(', ')}` : ''
 }
-const full = (item: Decor) => (goodOf(item) ? `The town is full: ${decorLimits.shop} things from the Shop. Erase one to place another.` : `The town is full: ${decorLimits.free} free decorations. Erase one to place another.`)
+const full = (item: Decor) => (goodOf(item) ? `The town is full: ${decorLimits.shop} things from the Shop. Erase one to place another.` : `The town is full: ${decorLimits.free} simple decorations. Erase one to place another.`)
 
 export class Design {
   root = new THREE.Group()
@@ -155,7 +155,9 @@ export class Design {
     if (!stroke) return
     if (this.tool === 'street') {
       stroke.cells.clear()
-      for (const c of this.line(stroke.from, at)) stroke.cells.set(key(...c), c)
+      const [a, b] = cellAt(...stroke.from)
+      const far = ([i, j]: V2) => Math.hypot(i - a, j - b)
+      for (const c of this.line(stroke.from, at).sort((one, two) => far(one) - far(two))) stroke.cells.set(key(...c), c)
     } else {
       const steps = Math.max(1, Math.ceil(Math.hypot(at[0] - stroke.last[0], at[1] - stroke.last[1])))
       for (let n = 0; n <= steps; n++) for (const c of this.stamp([stroke.last[0] + ((at[0] - stroke.last[0]) * n) / steps, stroke.last[1] + ((at[1] - stroke.last[1]) * n) / steps])) stroke.cells.set(key(...c), c)
@@ -172,9 +174,8 @@ export class Design {
     else if (stroke) {
       const cells = [...stroke.cells.values()].filter(([i, j]) => this.can(i, j)).map(([i, j]) => key(i, j))
       const { tool, street, decor } = this
-      const { roads, decor: old } = now.plan
-      const put = tool === 'decor' ? roomFor(decor, old, cells) : null
-      const fresh = put?.cells ?? cells.filter((k) => tool !== 'street' || roads.get(k) !== street)
+      const put = this.supply(cells)
+      const fresh = put?.cells ?? cells
       if (fresh.length) this.change((plan) => {
         if (tool === 'erase') for (const k of fresh) {
           const ref = this.busy.get(k)
@@ -187,7 +188,7 @@ export class Design {
           if (tool === 'erase') plan.roads.delete(k)
         }
       })
-      if (put?.short) this.warn(put.short === 'left' ? `No more of this: ${decors[decor]}. Buy another one in the Shop, or erase one.` : full(decor))
+      if (put?.short) this.warn(put.short === 'left' ? `No more of this: ${tool === 'street' ? streets[street] : decors[decor]}. Buy more in the Shop, or erase some.` : full(decor))
     }
     if (carry?.moved && !carry.ok) this.warn()
     this.rest()
@@ -263,10 +264,16 @@ export class Design {
 
   private marks(cells: V2[]): Mark[] {
     const open = cells.map(([i, j]) => ({ i, j, ok: this.can(i, j) }))
-    if (this.tool !== 'decor') return open
-    const { decor } = now.plan
-    const fine = new Set(roomFor(this.decor, decor, open.filter(({ ok }) => ok).map(({ i, j }) => key(i, j))).cells)
-    return open.map(({ i, j, ok }) => ({ i, j, ok: ok && (fine.has(key(i, j)) || decor.get(key(i, j)) === this.decor) }))
+    const put = this.supply(open.filter(({ ok }) => ok).map(({ i, j }) => key(i, j)))
+    if (!put) return open
+    const fine = new Set(put.cells)
+    const same = (k: number) => (this.tool === 'street' ? now.plan.roads.get(k) === this.street : now.plan.decor.get(k) === this.decor)
+    return open.map(({ i, j, ok }) => ({ i, j, ok: ok && (fine.has(key(i, j)) || same(key(i, j))) }))
+  }
+
+  private supply(cells: number[]) {
+    if (this.tool === 'decor') return roomFor(this.decor, now.plan.decor, cells)
+    return this.tool === 'street' ? roomFor(this.street, now.plan.roads, cells) : null
   }
 
   private warn(text = 'No room there. Red squares are taken.') {
@@ -321,7 +328,10 @@ export class Design {
 
   repave() {
     const { street } = this
-    if ([...now.plan.roads.values()].some((s) => s !== street)) this.change((plan) => { for (const k of plan.roads.keys()) plan.roads.set(k, street) })
+    const need = [...now.plan.roads.values()].filter((s) => s !== street).length
+    const left = leftOf(street, now.plan.roads)
+    if (need > left) return this.warn(`All streets need ${need} more squares of ${streets[street]}, and you have ${left} left.`)
+    if (need) this.change((plan) => { for (const k of plan.roads.keys()) plan.roads.set(k, street) })
   }
 
   swap(plan: Plan) {

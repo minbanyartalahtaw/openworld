@@ -1,5 +1,5 @@
 import { channels, ownerAt, residents, setLand } from '../state/town'
-import { type Plan, fits, grow, now, openSpot, pack, putAway, room, settleAt, sites, townPlan, unpack } from './plan'
+import { type Plan, doorway, fits, grow, now, openSpot, pack, placed, putAway, room, settleAt, sites, sizeOf, spotOf, taken, townPlan, unpack } from './plan'
 
 /** Which houses and channels have which place on the map. */
 const free = () => {
@@ -20,6 +20,11 @@ export const seatAll = (plan: Plan) => {
   for (const ref of [...list].sort((a, b) => big(a) - big(b))) seat(plan, ref)
   return trayOf(plan).length
 }
+const streetNote = (ref: string) => {
+  const { plan } = now
+  if (!placed(plan, ref) || doorway(plan, ref, spotOf(plan, ref), 0, 1, sizeOf(ref), taken(plan))) return ''
+  return plan.own || plan.fed.has(ref) ? ' No street yet. Draw one in Layout.' : ' No street yet: too few squares left. Buy more of that street in the Shop.'
+}
 export const clearPlan = (plan: Plan) => {
   for (const ref of [...Object.keys(sites), ...plan.homes.map((_, i) => `h${i}`), ...channels.map((c) => c.id)]) putAway(plan, ref)
   Object.assign(plan, { roads: new Map(), decor: new Map(), fed: new Set(), auto: false, own: true })
@@ -35,8 +40,7 @@ export const settleSpots = (plan: Plan) => {
   }
   const feed = (ref: string) => {
     if (plan.own || plan.away.has(ref) || plan.fed.has(ref)) return
-    grow(plan, ref)
-    plan.fed.add(ref)
+    if (grow(plan, ref)) plan.fed.add(ref)
   }
   for (const ref of plan.fed) if (!(ref in sites) && !plan.spots.has(ref) && !residents.some((r) => `h${r.slot}` === ref)) plan.fed.delete(ref)
   feed('library')
@@ -66,6 +70,7 @@ setLand({
       else if (spot && fits(now.plan, channel, spot.x, spot.z).every((c) => c.ok)) now.plan.spots.set(channel, spot)
     }
   },
+  note: streetNote,
   map: () => pack(now.plan),
   load: (map) => {
     const plan = map && unpack(map)

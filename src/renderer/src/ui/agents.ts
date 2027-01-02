@@ -2,7 +2,7 @@ import { type AgentKind, type Look, limits } from '../../../shared/town'
 import { readFill } from '../state/live'
 import { readSkills } from '../state/shelf'
 import { dropPhoto, photoOf, savePhoto } from '../state/photos'
-import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, tones } from '../state/town'
+import { type Resident, blankAgent, channelsOf, dropAgents, freeSlot, limit, nameTaken, profileOf, residents, saveAgent, streetNote, tones } from '../state/town'
 import { figureOf, houseOf } from './icons'
 import { bare, button, count, face, figurine, flaw, none, pageEnd, pic, safe, switchRow, toneButtons, toneName } from './html'
 import { contextRow, drawContext, drawLeft } from './left'
@@ -176,7 +176,7 @@ export const makeAgents = ({ game, panel, state, desk, open, close, keep, applyS
         game.look(`home-${look.id}`)
         game.select({ kind: 'place', id: `home-${look.id}` })
       }
-      tell(`${name} moved in at house ${look.slot + 1}.`)
+      tell(`${name} moved in at house ${look.slot + 1}.${streetNote(`h${look.slot}`)}`)
     })
   }
   const search = (text: string) => {

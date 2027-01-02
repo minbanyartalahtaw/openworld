@@ -1,7 +1,7 @@
 import { type ChannelStyle, firstStyle, offers, styleNames } from '../../../shared/shop'
 import { type Channel, limits } from '../../../shared/town'
 import { mayMeet } from '../state/purse'
-import { type Resident, channels, dropChannel, most, nameOf, residents, saveChannel, tones } from '../state/town'
+import { type Resident, channels, dropChannel, most, nameOf, residents, saveChannel, streetNote, tones } from '../state/town'
 import { now } from '../world/plan'
 import { headcount } from '../world/village'
 import type { Chat } from './chat'
@@ -132,13 +132,13 @@ export const makeChannels = ({ game, panel, state, desk, open, close, applySoon,
       if (!now.plan.spots.has(id)) return tell(`${name} is ready, but the map has no free place. Make room in Layout.`)
       if (state.view === 'messages') {
         desk.show(id)
-        return tell(`${name} is ready.`)
+        return tell(`${name} is ready.${streetNote(id)}`)
       }
       if (game.room) game.leave()
       frame()
       game.look(id)
       game.gather(id)
-      tell(`${name} is ready.`)
+      tell(`${name} is ready.${streetNote(id)}`)
     })
   }
   return { list, find, show, edit, remove, save, stored, settle, call, search, toggleMember, setLead, meetIn }

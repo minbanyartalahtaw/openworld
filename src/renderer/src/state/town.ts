@@ -30,6 +30,8 @@ export interface Land {
   settle: () => void
   /** Remembers where a channel is, before it goes. Answers how to put it back there. */
   mark: (channel: string) => () => void
+  /** What to tell about a new house or group without a street at its door. Empty when it has one. */
+  note: (ref: string) => string
   map: () => MapSnapshot
   /** Takes over a saved map. False when there is none, or none that makes sense. */
   load: (map: MapSnapshot | null) => boolean
@@ -37,6 +39,9 @@ export interface Land {
 let land: Land
 export const setLand = (next: Land) => { land = next }
 export const freeSlot = () => land.free()
+export const streetNote = (ref: string) => land.note(ref)
+/** More street was bought: houses that wait for one get it. */
+export const growTown = () => land.settle()
 
 /** A new agent to fill in. Main gives it an id when it is saved. */
 export const blankAgent = (slot: number): Resident => {

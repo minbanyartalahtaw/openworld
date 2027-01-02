@@ -1,6 +1,7 @@
 import type { FreeStreet } from '../../../shared/town'
-import { type LayoutName, layouts } from '../world/layouts'
-import { type Plan, cell, cols, grow, middle, now, rows } from '../world/plan'
+import { ownerAt, residents } from '../state/town'
+import { type LayoutName, layoutFor, layouts } from '../world/layouts'
+import { type Plan, cell, cols, firstHomes, grow, middle, now, rows, starters } from '../world/plan'
 import { pic } from './html'
 import type { Shell } from './shell'
 
@@ -31,7 +32,8 @@ const draw = (plan: Plan) => {
     pen.arc(x, y, size, 0, Math.PI * 2)
     pen.fill()
   }
-  const roof = (x: number, z: number, size: number, color: string) => {
+  const roof = (x: number, z: number, size: number, color: string, alpha = 1) => {
+    pen.globalAlpha = alpha
     const [a, b] = at(x, z)
     const half = (size * dot) / 2
     pen.beginPath()
@@ -41,35 +43,35 @@ const draw = (plan: Plan) => {
     pen.strokeStyle = '#3a2114'
     pen.lineWidth = 1.5
     pen.stroke()
+    pen.globalAlpha = 1
   }
-  plan.homes.forEach(({ x, z }, i) => roof(x, z, 2, roofs[i % roofs.length]))
+  const used = (i: number) => i < starters || ownerAt(i) !== undefined
+  plan.homes.forEach(({ x, z }, i) => (used(i) ? roof(x, z, 2, roofs[i % roofs.length]) : roof(x, z, 2, '#ffffff', 0.35)))
   for (const { x, z } of Object.values(plan.sites)) roof(x, z, 4, '#fff3d9')
   return canvas.toDataURL()
 }
 
 export const makeLayouts = ({ open, close }: Shell) => {
-  const photos = new Map<LayoutName, string>()
   const names = Object.keys(layouts) as LayoutName[]
   let use: (plan: Plan, name: string) => void = () => {}
 
   const card = (id: LayoutName) => {
-    const plan = layouts[id].make()
+    const plan = layoutFor(id)
     const on = !now.plan.away.size && JSON.stringify(plan.homes) === JSON.stringify(now.plan.homes)
-    if (!plan.own && !photos.has(id)) for (const ref of ['library', ...plan.homes.map((_, i) => `h${i}`)]) grow(plan, ref)
-    if (!photos.has(id)) photos.set(id, draw(plan))
+    if (!plan.own) for (const ref of [...firstHomes.slice(1), ...residents.map(({ slot }) => `h${slot}`)]) grow(plan, ref)
     const { name, about } = layouts[id]
-    return `<li><button data-map="${id}"${on ? ' aria-current="true"' : ''}><img src="${photos.get(id)}" alt=""><b>${name}</b><span>${about}</span>${on ? '<i>In use</i>' : ''}</button></li>`
+    return `<li><button data-map="${id}"${on ? ' aria-current="true"' : ''}><img src="${draw(plan)}" alt=""><b>${name}</b><span>${about}</span>${on ? '<i>In use</i>' : ''}</button></li>`
   }
   /** Shows the ready layouts. The one you click goes to `then`. */
   const show = (then: typeof use) => {
     use = then
-    open('maps', 'Ready layouts', pic('layout'), `<p>Each one has room for 100 houses. Click one to use it, then change anything you like.</p><ul class="maps">${names.map(card).join('')}</ul>`)
+    open('maps', 'Ready layouts', pic('layout'), `<p>Each one has room for 100 houses, and streets for your first ${starters}. Pale squares are places for later. Click one to use it, then change anything you like.</p><ul class="maps">${names.map(card).join('')}</ul>`)
   }
   const press = ({ map }: DOMStringMap) => {
     if (!map) return false
-    const { name, make } = layouts[map as LayoutName]
+    const id = map as LayoutName
     close()
-    use(make(), name)
+    use(layoutFor(id), layouts[id].name)
     return true
   }
   return { show, press }

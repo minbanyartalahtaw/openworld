@@ -1,5 +1,6 @@
-import type { Decor, FreeStreet, MapSnapshot, Site, Spot, Street } from '../../../shared/town'
-import { type Placed, type StreetStyle, pavingNames, placeOf, scenery, sceneryNames, streetStyles } from '../../../shared/shop'
+import { isStreet, packOf } from '../../../shared/supplies'
+import { type Decor, type MapSnapshot, type Site, type Spot, type Street, decorNames, streetNames } from '../../../shared/town'
+import { leftOf } from '../state/purse'
 import { type V2, random } from './style/shapes'
 
 export const cell = 2
@@ -7,12 +8,12 @@ export const cols = 80
 export const rows = 64
 export const room = 100
 export const reach = 5
+/** A new town is made for this many houses. The user buys what a bigger one needs. */
+export const starters = 10
 
-const freeStreets = { sand: 'Sand brick', cobble: 'Cobblestone', brick: 'Red brick', plank: 'Wood planks', slab: 'White stone', dirt: 'Dirt path' } satisfies Record<FreeStreet, string>
-export const streets = { ...freeStreets, ...(Object.fromEntries(pavingNames.map((item) => [item, streetStyles[item].name])) as Record<StreetStyle, string>) } satisfies Record<Street, string>
-export const isStreet = (name: string): name is Street => name in streets
-const free = { oak: 'Round tree', lime: 'Light tree', pine: 'Pine tree', bush: 'Bush', flower: 'Flowers', rock: 'Rock', stump: 'Stump', lamp: 'Lamp', barrel: 'Barrel', crate: 'Crate' } satisfies Record<Exclude<Decor, Placed>, string>
-export const decors = { ...free, ...(Object.fromEntries(sceneryNames.map((item) => [placeOf(item), scenery[item].name])) as Record<Placed, string>) } satisfies Record<Decor, string>
+export const streets = Object.fromEntries(streetNames.map((item) => [item, packOf(item).name])) as Record<Street, string>
+export { isStreet }
+export const decors = Object.fromEntries(decorNames.map((item) => [item, packOf(item).name])) as Record<Decor, string>
 export const sites = { mine: 4, library: 4 } satisfies Record<Site, number>
 export type Rect = [number, number, number, number]
 export interface Plan { roads: Map<number, Street>; decor: Map<number, Decor>; homes: Spot[]; sites: Record<Site, Spot>; spots: Map<string, Spot>; auto: boolean; own: boolean; fed: Set<string>; away: Set<string> }
@@ -137,6 +138,17 @@ const routes = (() => {
   return roads
 })()
 
+/** Leaves only the decorations close to these buildings. */
+export const around = (plan: Plan, refs: string[]) => {
+  const spots = refs.map((ref) => spotOf(plan, ref))
+  for (const k of plan.decor.keys()) {
+    const [x, z] = middle(k)
+    if (!spots.some((spot) => Math.hypot(spot.x - x, spot.z - z) < 13)) plan.decor.delete(k)
+  }
+}
+export const firstHomes = ['mine', 'library', ...Array.from({ length: starters }, (_, i) => `h${i}`)]
+
+/** Lays a street to a building. Says no when there is not enough street left for it. */
 export const grow = (plan: Plan, ref: string) => {
   const spot = spotOf(plan, ref)
   const size = sizeOf(ref)
@@ -164,7 +176,6 @@ export const grow = (plan: Plan, ref: string) => {
         queue.push(next)
       }
     }
-    const street = (end && plan.roads.get(key(...end))) ?? 'sand'
     const trail: V2[] = []
     for (let at: V2 | null = end ?? starts[0]; at; at = back.get(key(...at)) ?? null) trail.push(at)
     const [i, j] = trail.at(-1)!
@@ -172,17 +183,20 @@ export const grow = (plan: Plan, ref: string) => {
       const side: V2 = spot.turn % 2 ? [i, j + n] : [i + n, j]
       if (good(side)) trail.push(side)
     }
-    for (const at of trail) for (const c of four(at)) {
-      const k = key(...c)
+    const fresh = new Set(trail.flatMap(four).map((c) => key(...c)).filter((k) => !plan.roads.has(k)))
+    const joined = (end && plan.roads.get(key(...end))) ?? 'sand'
+    if (leftOf(joined, plan.roads) < fresh.size) return false
+    for (const k of fresh) {
       plan.decor.delete(k)
-      if (!plan.roads.has(k)) plan.roads.set(k, street)
+      plan.roads.set(k, joined)
     }
   }
-  if (!ref.startsWith('h')) return
+  if (!ref.startsWith('h')) return true
   for (const [name, x, z] of [['lamp', 3, 3], ['flower', -3, 1]] as [Decor, number, number][]) {
     const k = key(...cellAt(...place(spot, [x, z])))
-    if (!plan.roads.has(k) && !busy.has(k) && !plan.decor.has(k)) plan.decor.set(k, name)
+    if (!plan.roads.has(k) && !busy.has(k) && !plan.decor.has(k) && leftOf(name, plan.decor)) plan.decor.set(k, name)
   }
+  return true
 }
 
 const front = (main - 2 - rows / 2) * cell
@@ -236,6 +250,7 @@ export const townPlan = (): Plan => {
     made.push([x, z])
     put(small ? (d < 0.4 ? 'flower' : d < 0.75 ? 'bush' : 'rock') : d < 0.26 ? 'oak' : d < 0.48 ? 'lime' : d < 0.68 ? 'pine' : d < 0.78 ? 'bush' : d < 0.94 ? 'flower' : 'rock', x, z)
   }
+  around(plan, firstHomes)
   return plan
 }
 
@@ -269,6 +284,10 @@ export const unpack = (saved: MapSnapshot): Plan | null => {
     const busy = taken(plan)
     if (!refs.every((ref) => fits(plan, ref, spotOf(plan, ref).x, spotOf(plan, ref).z, busy).every((c) => c.ok))) return null
     if (old) addLibrary(plan)
+    if (plan.auto) {
+      const { decor } = townPlan()
+      plan.auto = [...plan.decor].every(([k, name]) => name === 'lamp' || name === 'flower' || decor.get(k) === name)
+    }
     return plan
   } catch {
     return null

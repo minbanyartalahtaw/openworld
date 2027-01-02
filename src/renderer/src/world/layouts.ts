@@ -1,5 +1,7 @@
-import type { Decor, FreeStreet, Spot } from '../../../shared/town'
-import { type Plan, cell, cellAt, cellsOf, cols, doorway, fits, inside, key, place, room, rows, taken, townPlan } from './plan'
+import type { Decor, FreeStreet, Spot, Street } from '../../../shared/town'
+import { leftOf } from '../state/purse'
+import { residents } from '../state/town'
+import { type Plan, around, cell, cellAt, cellsOf, cols, doorway, fits, inside, key, middle, place, reach, room, rows, sizeOf, spotOf, starters, taken, townPlan } from './plan'
 import { type V2, random } from './style/shapes'
 
 export interface Layout { name: string; about: string; make: () => Plan }
@@ -169,3 +171,44 @@ export const layouts = {
   forest: { name: 'Forest', about: 'Winding paths between many trees.', make: forest }
 } satisfies Record<string, Layout>
 export type LayoutName = keyof typeof layouts
+
+const beside = (k: number) => [k + 1, k - 1, k + cols, k - cols]
+const streetTo = (plan: Plan, ways: ReadonlyMap<number, Street>, ref: string) => {
+  const ahead = (n: number) => [-1, 1].map((x) => key(...cellAt(...place(spotOf(plan, ref), [x, sizeOf(ref) + 1 + n * 2])))).filter((k) => ways.has(k))
+  const starts = range(0, reach - 1).map(ahead).find((list) => list.length) ?? []
+  const back = new Map<number, number | null>(starts.map((k) => [k, null]))
+  let end: number | null = null
+  for (const k of back.keys()) {
+    if (plan.roads.has(k)) {
+      end = k
+      break
+    }
+    for (const next of beside(k)) if (ways.has(next) && !back.has(next)) back.set(next, k)
+  }
+  const trail = new Set(starts)
+  for (let k = end; k !== null; k = back.get(k) ?? null) trail.add(k)
+  const wide = [...trail].flatMap((k) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => k + a + b * cols)))
+  return new Map([...wide].flatMap((k): [number, Street][] => (ways.has(k) && !plan.roads.has(k) ? [[k, ways.get(k)!]] : [])))
+}
+
+/** A layout as it comes to the map: streets and decorations for the houses in use, at least the first ten, and never more than the user has. */
+export const layoutFor = (name: LayoutName): Plan => {
+  const plan = layouts[name].make()
+  if (!plan.own) return plan
+  const refs = new Set(['mine', 'library', ...residents.map(({ slot }) => `h${slot}`)])
+  for (let i = 0; refs.size < starters + 2; i++) refs.add(`h${i}`)
+  const ways = plan.roads
+  plan.roads = new Map()
+  for (const ref of refs) {
+    const fresh = streetTo(plan, ways, ref)
+    const enough = [...new Set(fresh.values())].every((street) => leftOf(street, plan.roads) >= [...fresh.values()].filter((one) => one === street).length)
+    if (enough) for (const [k, street] of fresh) plan.roads.set(k, street)
+  }
+  around(plan, [...refs])
+  const { x, z } = plan.sites.mine
+  const far = (k: number) => Math.hypot(middle(k)[0] - x, middle(k)[1] - z)
+  const all = [...plan.decor].sort(([a], [b]) => far(a) - far(b))
+  plan.decor = new Map()
+  for (const [k, item] of all) if (leftOf(item, plan.decor)) plan.decor.set(k, item)
+  return plan
+}
